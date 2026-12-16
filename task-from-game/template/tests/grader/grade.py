@@ -1,0 +1,495 @@
+"""The shared part of the checker: build, play, save, score. Don't change this file; write checks.py.
+
+  grade.py                      grade C:\\workspace\\exports\\project (what test.bat does)
+  grade.py --quick              only the plays marked "quick" in checks.py: an estimate in quick.json, never a reward
+  grade.py --rescore <folder>   score the plays saved in <folder> again, without building or playing
+                                (with --quick: from its quick plays only, to compare with another quick check)
+  grade.py --update <folder>    make only the plays that are new or changed since <folder> was saved, then score it
+  grade.py --stamp <folder>     note which game and inputs a saved result or model run is made from (run it from the
+                                package folder, before the model run or when the result is saved)
+  grade.py --status <task folder>   what is out of date in results\\ and runs\\, and the least that has to be redone
+  grade.py --remember-start <project folder>   record the untouched starting project, which always scores 0
+  grade.py --check-rubric       check rubric.json against the client's rules
+
+Exit 0: a score was written. Exit 2: the PC, Unreal or this checker failed; there is no score.
+"""
+import argparse
+import hashlib
+import json
+import math
+import os
+import re
+import subprocess
+import sys
+import time
+import traceback
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+TESTS = HERE.parent
+SHARED = HERE / "shared"
+for piece in ("win_engine", "win_game_exit", "win_tesseract"):
+    sys.path.insert(0, str(SHARED / piece))
+sys.path.insert(0, str(HERE))
+
+PROJECT = Path(r"C:\workspace\exports\project")
+REWARD = Path(r"C:\logs\verifier\reward.json")
+ARTIFACTS = Path(r"C:\logs\artifacts")
+START = HERE / "start.json"
+BUILT = {"Binaries", "Intermediate", "Saved", "DerivedDataCache", ".git", ".vs"}
+
+TIME_LIMIT = 115 * 60  # seconds for a whole check; the client stops it at two hours
+CLOCK = {"ends": None, "step": "starting"}
+
+WEIGHTS = {10, 7, 3, -3, -7, -10}
+LEVELS = {0, 0.25, 0.5, 0.75, 1}
+LEVEL_KEYS = {"1", "0.75", "0.5", "0.25", "0"}
+DIMENSIONS = {"完整性", "可玩性", "需求对齐", "美观度与表现质量", "游戏设计与体验", "工程与运行质量"}
+
+
+class CheckerError(Exception):
+    """The PC, Unreal or the checker failed. Never a score."""
+
+
+def say(text):
+    print(time.strftime("%H:%M:%S"), text, flush=True)
+    CLOCK["step"] = text
+
+
+def time_left():
+    """Seconds left for this check. Running out is never a score."""
+    if CLOCK["ends"] is None:
+        return float("inf")
+    left = CLOCK["ends"] - time.monotonic()
+    if left <= 0:
+        raise CheckerError(f"the check ran out of time ({TIME_LIMIT / 60:.0f} minutes); the last step was: {CLOCK['step']}")
+    return left
+
+
+# --- the rubric -------------------------------------------------------------------------------------------------------
+
+def rubric_faults(items):
+    """What the client's specification would refuse in rubric.json."""
+    out = []
+    for n, item in enumerate(items, 1):
+        name = item.get("id", f"item {n}")
+        if item.get("id") != f"R{n:02d}":
+            out.append(f"{name}: ids run R01, R02, ... in order (expected R{n:02d})")
+        if not str(item.get("description", "")).strip() or "FILL" in json.dumps(item, ensure_ascii=False):
+            out.append(f"{name}: not filled in")
+        if item.get("dimension") not in DIMENSIONS:
+            out.append(f"{name}: dimension must be one of {sorted(DIMENSIONS)}")
+        if item.get("criterion_type") not in ("Objective", "Subjective"):
+            out.append(f"{name}: criterion_type is Objective or Subjective")
+        if item.get("criterion_necessity") not in ("Explicit", "Implicit"):
+            out.append(f"{name}: criterion_necessity is Explicit or Implicit")
+        if item.get("weight") not in WEIGHTS:
+            out.append(f"{name}: weight {item.get('weight')} is not one of 10, 7, 3, -3, -7, -10")
+        if item.get("type") == "gradient":
+            levels = item.get("levels") or {}
+            if set(levels) != LEVEL_KEYS or not all(str(v).strip() for v in levels.values()):
+                out.append(f"{name}: a gradient item describes exactly the levels 1, 0.75, 0.5, 0.25 and 0")
+        elif item.get("type") == "binary":
+            if "levels" in item:
+                out.append(f"{name}: a binary item has no levels")
+        else:
+            out.append(f"{name}: type is binary or gradient")
+    weights = [i["weight"] for i in items if i.get("weight") in WEIGHTS]
+    plus, minus = sum(w for w in weights if w > 0), -sum(w for w in weights if w < 0)
+    if weights.count(10) < 2:
+        out.append("at least two items must weigh 10")
+    if not minus:
+        out.append("at least one item must be a deduction")
+    if minus * 2 >= plus:
+        out.append(f"deductions ({minus}) must be less than half of the points ({plus})")
+    return out
+
+
+def load_rubric():
+    items = json.loads((TESTS / "rubric.json").read_text(encoding="utf-8"))
+    faults = rubric_faults(items)
+    if faults:
+        raise CheckerError("rubric.json: " + "; ".join(faults))
+    return items
+
+
+def total(items, levels):
+    """The client's formula: max(0, (points earned - deductions) / all positive points)."""
+    plus = sum(i["weight"] for i in items if i["weight"] > 0)
+    return round(max(0.0, sum(i["weight"] * levels[i["id"]] for i in items) / plus), 4)
+
+
+# --- the project ------------------------------------------------------------------------------------------------------
+
+def digest(folder):
+    """One value for a project's own files, whatever was built in it."""
+    h, n = hashlib.sha256(), 0
+    for p in sorted(Path(folder).rglob("*"), key=lambda p: p.as_posix().lower()):
+        rel = p.relative_to(folder)
+        if p.is_file() and not BUILT & set(rel.parts):
+            h.update(rel.as_posix().lower().encode() + b"\0" + hashlib.sha256(p.read_bytes()).digest())
+            n += 1
+    return {"files": n, "sha256": h.hexdigest()}
+
+
+def mark(value):
+    """A short value that changes when `value` does."""
+    return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()[:16]
+
+
+def play_mark(checks, play):
+    """What a saved play depends on. Whether it is quick, or how many run at once, changes nothing in it."""
+    files = [p for p in sorted((HERE / "inputs").rglob("*")) if p.is_file() and
+             any("{grader}" in a and p.name in a for a in play["args"])]
+    return mark([{k: v for k, v in play.items() if k != "quick"}, checks.ENDED,
+                 checks.WINDOW_TITLE if play.get("timeline") else None,
+                 [hashlib.sha256(p.read_bytes()).hexdigest() for p in files]])
+
+
+def rows_of(path, tail=None):
+    """The JSON rows of a file, however each is spaced. A row cut short by a crash is left out."""
+    if not Path(path).is_file():
+        return []
+    with open(path, "rb") as f:
+        if tail:
+            f.seek(0, 2)
+            f.seek(max(0, f.tell() - tail))
+        text = f.read().decode("utf-8-sig", errors="replace")
+    rows = []
+    for line in text.splitlines():
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(row, dict):
+            rows.append(row)
+    return rows
+
+
+def has_ended(path, ended):
+    return any(all(row.get(k) == v for k, v in ended.items()) for row in rows_of(path, 65536))
+
+
+def fill(args, folder):
+    return [a.replace("{out}", str(folder)).replace("{grader}", str(HERE)) for a in args]
+
+
+def score_mark():
+    """What a score depends on, beside the plays."""
+    return mark([hashlib.sha256((p).read_bytes()).hexdigest() for p in (HERE / "checks.py", TESTS / "rubric.json")])
+
+
+def package_marks():
+    """The finished game and what the model gets, as they are in this package folder now."""
+    root = TESTS.parent
+    game, text, inputs = root / "solution" / "project", root / "instruction.md", root / "environment" / "inputs"
+    if not (game.is_dir() and text.is_file() and inputs.is_dir()):
+        raise CheckerError("run this from the package folder's tests\\grader, not from C:\\tests")
+    return {"game": digest(game)["sha256"], "inputs": mark([hashlib.sha256(text.read_bytes()).hexdigest(), digest(inputs)])}
+
+
+def package():
+    """(game exe, None), or (None, why) when the project itself does not build."""
+    from find_engine import MISSING, find_engine
+    engine = find_engine(log=say)
+    if engine is None:
+        raise CheckerError(MISSING)
+    out = ARTIFACTS / "package"
+    run = subprocess.run([sys.executable, "-X", "utf8", str(SHARED / "win_package" / "package.py"), "--project",
+                          str(PROJECT / "UEGame.uproject"), "--out", str(out), "--engine-root", engine,
+                          "--timeout", str(int(min(3600, time_left())) or 1)],
+                         capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if run.returncode == 0:
+        return Path(run.stdout.strip().splitlines()[-1]), None
+    why = run.stderr.strip()[-1500:]
+    if run.returncode == 1:
+        return None, why
+    raise CheckerError("packaging failed on this PC: " + why)
+
+
+# --- plays ------------------------------------------------------------------------------------------------------------
+
+MARKS = {}  # the plays being made: name -> play_mark
+
+
+class Play:
+    """One saved play, as a check reads it."""
+
+    def __init__(self, folder):
+        self.folder = Path(folder)
+        saved = json.loads((self.folder / "play.json").read_text(encoding="utf-8"))
+        self.name, self.ended, self.seconds = saved["name"], saved["ended"], saved["seconds"]
+
+    @property
+    def ok(self):
+        """The game played to its end. Otherwise `ended` says why: crashed, stalled, timeout, closed (it quit by
+        itself) or no window."""
+        return self.ended == "ok"
+
+    def status(self):
+        """The rows of the status file: what the game says about itself. Never enough alone to earn points."""
+        return rows_of(self.folder / "status.jsonl")
+
+    def waits(self):
+        """What the timeline waited for, and whether it came: [{"wait": {...}, "met": true, "waited_s": 2.1}]."""
+        return rows_of(self.folder / "waits.jsonl")
+
+    def shots(self):
+        return sorted(self.folder.rglob("*.png"))
+
+    def log(self):
+        found = sorted(self.folder.rglob("game.log"))
+        return found[0].read_text(encoding="utf-8", errors="replace") if found else ""
+
+
+def save(folder, name, ended, started):
+    (folder / "play.json").write_text(json.dumps({"name": name, "ended": ended, "mark": MARKS.get(name),
+                                                  "seconds": round(time.monotonic() - started, 1)}), encoding="utf-8")
+    say(f"play {name}: {ended}")
+
+
+def headless(exe, play, folder, ended):
+    """A play without a window. The last row of the status file ends it, not the game closing."""
+    import game_exit
+    cap = min(play.get("cap_s", 900), time_left())
+    folder.mkdir(parents=True)
+    status, started = folder / "status.jsonl", time.monotonic()
+    proc = subprocess.Popen([str(exe), *fill(play["args"], folder), "-nullrhi", "-nosound", "-unattended",
+                             f"-abslog={folder / 'game.log'}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    how = game_exit.wait(proc, lambda: has_ended(status, ended), grace_s=30, stall_s=play.get("stall_s", 180),
+                         output=status, cap_s=cap)
+    if how in ("timeout", "stalled"):
+        time_left()  # cut short by the check's own limit: not the game's fault
+    if isinstance(how, int):
+        how = "ok" if has_ended(status, ended) else "closed" if how == 0 else "crashed"
+    save(folder, play["name"], "ok" if how == "ended" else how, started)
+
+
+def window_ending(why):
+    """How a window play that stopped early ended, or None when the PC and not the game is to blame."""
+    found = re.search(r"game exited during window startup \((-?\d+)\)|ended early \(game=(-?\d+)", why)
+    if found:
+        return "closed" if int(found[1] or found[2]) == 0 else "crashed"
+    return "no window" if re.search(r"no visible \S+ game window|game window did not fit", why) else None
+
+
+def window(exe, play, folder, title):
+    """A play in a window of 1200 by 675 with real key presses and mouse moves."""
+    import game_exit
+    left = time_left()
+    folder.mkdir(parents=True)
+    timeline, started = folder / "timeline.json", time.monotonic()
+    timeline.write_text(json.dumps(play["timeline"]), encoding="utf-8")
+    extra = ["--relative"] if any(row[1] == "relative" for row in play["timeline"]) else []
+    run = subprocess.Popen([sys.executable, "-X", "utf8", str(HERE / "window_play.py"), "--timeline", str(timeline),
+                            "--output", str(folder / "window"), "--title", title, "--warmup", str(play.get("warmup", 5)),
+                            *extra, str(exe), *fill(play["args"], folder)], stdout=subprocess.PIPE,
+                           stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
+    try:
+        said, _ = run.communicate(timeout=None if left == float("inf") else left)
+    except subprocess.TimeoutExpired:
+        game_exit.kill_tree(run)
+        time_left()
+        raise CheckerError(f"play {play['name']} did not end in time") from None
+    ended, why = "ok", said.strip()[-1500:]
+    if run.returncode:
+        (folder / "play-error.txt").write_text(why, encoding="utf-8")
+        ended = window_ending(why)
+        if ended is None:
+            raise CheckerError(f"play {play['name']}: {why}")
+    save(folder, play["name"], ended, started)
+
+
+def play_all(exe, checks, plays, root):
+    MARKS.update({p["name"]: play_mark(checks, p) for p in plays})
+    quiet = [p for p in plays if not p.get("timeline")]
+    with ThreadPoolExecutor(max_workers=getattr(checks, "SIDE_BY_SIDE", 2)) as pool:
+        for job in [pool.submit(headless, exe, p, root / p["name"], checks.ENDED) for p in quiet]:
+            job.result()
+    for p in plays:
+        if p.get("timeline"):
+            window(exe, p, root / p["name"], checks.WINDOW_TITLE)
+
+
+# --- the score --------------------------------------------------------------------------------------------------------
+
+def chosen(checks, quick):
+    plays = [p for p in checks.PLAYS if p.get("quick")] if quick else checks.PLAYS
+    if not plays:
+        raise CheckerError("checks.py has no plays" + (' marked "quick"' if quick else ""))
+    return plays
+
+
+def score(items, checks, folder, quick=False):
+    """Every item's level from the saved plays. A check that breaks is the checker's fault, never a lost point."""
+    names = [p["name"] for p in chosen(checks, quick)]
+    saved = {p.parent.name: p.parent for p in (Path(folder) / "plays").glob("*/play.json")}
+    plays = {name: Play(saved[name]) for name in names if name in saved}
+    missing = [name for name in names if name not in plays]
+    if missing:
+        raise CheckerError("plays were not made: " + ", ".join(missing))
+    rows, levels = [], {}
+    for item in items:
+        check = checks.CHECKS.get(item["id"])
+        if check is None:
+            raise CheckerError(f"{item['id']} has no check in checks.py")
+        try:
+            level, why = check(plays)
+        except Exception:
+            raise CheckerError(f"{item['id']}: the check itself broke:\n{traceback.format_exc()}") from None
+        allowed = {0, 1} if item["type"] == "binary" else LEVELS
+        if level not in allowed:
+            raise CheckerError(f"{item['id']}: level {level!r} is not one of {sorted(allowed)}")
+        levels[item["id"]] = level
+        rows.append({"id": item["id"], "weight": item["weight"], "level": level, "why": why,
+                     "description": item["description"]})
+        say(f"{item['id']} weight {item['weight']:>3} level {level}: {why}")
+    return total(items, levels), rows
+
+
+def finish(reward, rows, reason="", quick=False):
+    if not (isinstance(reward, (int, float)) and math.isfinite(reward) and 0 <= reward <= 1):
+        raise CheckerError(f"the score {reward!r} is not from 0 to 1")
+    ARTIFACTS.mkdir(parents=True, exist_ok=True)
+    (ARTIFACTS / ("quick.json" if quick else "score.json")).write_text(json.dumps({"score": reward, "reason": reason,
+                                                                                        "mark": score_mark(), "items": rows}, indent=1,
+                                                     ensure_ascii=False), encoding="utf-8")
+    if not quick:
+        REWARD.parent.mkdir(parents=True, exist_ok=True)
+        REWARD.write_text(json.dumps({"reward": reward}), encoding="utf-8")
+    say(f"{'estimate' if quick else 'score'} {reward} {reason}")
+
+
+def grade(items, checks, quick):
+    if not START.is_file():
+        raise CheckerError("start.json is missing: run --remember-start on the starting project once")
+    if not (PROJECT / "UEGame.uproject").is_file():
+        return finish(0.0, [], "there is no UEGame.uproject in the hand-back", quick)
+    if digest(PROJECT) == json.loads(START.read_text(encoding="utf-8")):
+        return finish(0.0, [], "the starting project was handed back unchanged", quick)
+    if (ARTIFACTS / "plays").exists():
+        raise CheckerError(f"{ARTIFACTS} still holds an earlier grade: move it away first")
+    ARTIFACTS.mkdir(parents=True, exist_ok=True)
+    (ARTIFACTS / "project.json").write_text(json.dumps(digest(PROJECT)), encoding="utf-8")
+    started = time.monotonic()
+    CLOCK["ends"] = started + TIME_LIMIT
+    exe, why = package()
+    if exe is None:
+        return finish(0.0, [], "the project does not build: " + why, quick)
+    play_all(exe, checks, chosen(checks, quick), ARTIFACTS / "plays")
+    finish(*score(items, checks, ARTIFACTS, quick), quick=quick)
+    say(f"built, played and scored in {(time.monotonic() - started) / 60:.0f} minutes")
+
+
+def out_of_date(folder, checks, quick):
+    """The names of the plays in a saved result that are missing or were made from an older play."""
+    old = []
+    for play in chosen(checks, quick):
+        path = Path(folder) / "plays" / play["name"] / "play.json"
+        if not path.is_file() or json.loads(path.read_text(encoding="utf-8")).get("mark") != play_mark(checks, play):
+            old.append(play["name"])
+    return old
+
+
+def write_rescore(items, checks, folder, quick):
+    reward, rows = score(items, checks, folder, quick)
+    out = folder / f"rescore-{time.strftime('%Y%m%d-%H%M%S')}.json"
+    out.write_text(json.dumps({"score": reward, "mark": score_mark(), "items": rows}, indent=1, ensure_ascii=False),
+                   encoding="utf-8")
+    say(f"{'estimate' if quick else 'score'} {reward}, written to {out}")
+
+
+def update(items, checks, folder, quick):
+    """Bring a saved result up to date with the fewest plays. The same project has to be in C:\\workspace\\exports."""
+    old = out_of_date(folder, checks, quick)
+    if old:
+        if json.loads((folder / "project.json").read_text(encoding="utf-8")) != digest(PROJECT):
+            raise CheckerError(f"{PROJECT} is not the project this result was made from")
+        for name in old:
+            if (folder / "plays" / name).exists():
+                (folder / "plays" / name).rename(folder / f"old-{name}-{time.strftime('%Y%m%d-%H%M%S')}")
+        exe, why = package()
+        if exe is None:
+            raise CheckerError("this project built before and does not now: " + why)
+        play_all(exe, checks, [p for p in chosen(checks, quick) if p["name"] in old], folder / "plays")
+    say(f"{len(old)} plays made, the others kept")
+    write_rescore(items, checks, folder, quick)
+
+
+def status(checks, task):
+    """One line for each saved result and model run: up to date, or the least that has to be redone."""
+    now, todo = package_marks(), 0
+    for kind, depends, redo in (("results", "game", "REMAKE this build from the finished game and check it again"),
+                                ("runs", "inputs", "RUN THE MODEL AGAIN: what it was given has changed")):
+        for folder in sorted(p for p in (task / kind).glob("*") if p.is_dir()):
+            stamp, saved = folder / "made_from.json", folder / "artifacts" if kind == "runs" else folder
+            scores = [p for p in saved.glob("*.json") if re.match(r"(score|quick|rescore-.*)\.json$", p.name)]
+            quick = (saved / "quick.json").is_file() and not (saved / "score.json").is_file()
+            if not stamp.is_file():
+                line = "NOT STAMPED: can't tell what it was made from"
+            elif json.loads(stamp.read_text(encoding="utf-8"))[depends] != now[depends]:
+                line = redo
+            elif not scores:
+                line = "CHECK IT: it has no score yet"
+            elif (saved / "plays").is_dir() and out_of_date(saved, checks, quick):
+                line = "UPDATE: only these plays again: " + ", ".join(out_of_date(saved, checks, quick))
+            elif (saved / "plays").is_dir() and json.loads(max(scores, key=lambda p: p.stat().st_mtime).read_text(
+                    encoding="utf-8")).get("mark") != score_mark():
+                line = "RESCORE: no playing needed"
+            else:
+                line = "up to date"
+            todo += line != "up to date"
+            say(f"{kind}/{folder.name}: {line}")
+    say(f"{todo} to redo" if todo else "everything is up to date")
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--quick", action="store_true")
+    parser.add_argument("--rescore", type=Path)
+    parser.add_argument("--update", type=Path)
+    parser.add_argument("--stamp", type=Path)
+    parser.add_argument("--status", type=Path)
+    parser.add_argument("--remember-start", type=Path)
+    parser.add_argument("--check-rubric", action="store_true")
+    args = parser.parse_args()
+    try:
+        if args.remember_start:
+            START.write_text(json.dumps(digest(args.remember_start)), encoding="utf-8")
+            say(f"remembered {args.remember_start}")
+            return 0
+        if args.stamp:
+            args.stamp.mkdir(parents=True, exist_ok=True)
+            (args.stamp / "made_from.json").write_text(json.dumps(package_marks()), encoding="utf-8")
+            say(f"stamped {args.stamp}")
+            return 0
+        saved = args.rescore or args.update or args.status
+        if not saved and not args.check_rubric and not args.quick and REWARD.exists():
+            REWARD.unlink()
+        if args.status:
+            import checks
+            status(checks, args.status)
+            return 0
+        items = load_rubric()
+        if args.check_rubric:
+            say(f"rubric.json is allowed: {len(items)} items")
+            return 0
+        import checks
+        if args.rescore:
+            write_rescore(items, checks, args.rescore, args.quick)
+            return 0
+        if args.update:
+            update(items, checks, args.update, args.quick)
+            return 0
+        grade(items, checks, args.quick)
+        return 0
+    except CheckerError as error:
+        say(f"CHECKER ERROR, no score: {error}")
+    except Exception:
+        say("CHECKER ERROR, no score:\n" + traceback.format_exc())
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

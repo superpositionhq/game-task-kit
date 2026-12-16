@@ -1,0 +1,36 @@
+[
+ {
+  "id": "R01",
+  "description": "FILL (example): a match can be played to a win.",
+  "dimension": "可玩性",
+  "criterion_type": "Objective",
+  "criterion_necessity": "Explicit",
+  "type": "gradient",
+  "weight": 10,
+  "levels": {
+   "1": "Every match is won.",
+   "0.75": "At least three quarters are won.",
+   "0.5": "At least half are won.",
+   "0.25": "At least a quarter are won.",
+   "0": "Fewer than a quarter are won."
+  }
+ },
+ {
+  "id": "R02",
+  "description": "FILL (example): pressing Enter on the title screen starts a match.",
+  "dimension": "需求对齐",
+  "criterion_type": "Objective",
+  "criterion_necessity": "Explicit",
+  "type": "binary",
+  "weight": 10
+ },
+ {
+  "id": "R03",
+  "description": "FILL (example): the game crashes or freezes while it is played.",
+  "dimension": "完整性",
+  "criterion_type": "Objective",
+  "criterion_necessity": "Implicit",
+  "type": "binary",
+  "weight": -7
+ }
+]

@@ -1,0 +1,40 @@
+# FILL: the game's name and what to build
+
+FILL: one paragraph. The game, Unreal Engine 5.8 for Windows, how it is played.
+
+## What happens when it is played
+
+FILL: numbered G1, G2, ... in the order a player meets them, in a player's words, one thing each.
+
+If you can't finish everything, do these first: FILL: the numbers that matter most.
+
+The game is judged by being played and looked at, as a finished game. It should be free of visible defects.
+
+## Start options, controls and files
+
+FILL: exactly, or point to `C:\workspace\inputs\GDD.md`. The window's title; every control; the start options; the status
+file, field by field, with a row at least every second, also in menus, and a last row whose phase is `ended`; the input
+file's format.
+
+## What you have
+
+- `C:\workspace\inputs\assets\starter\UEGame.uproject`: FILL. Copy it to `C:\workspace\exports\project\` and work there.
+  `C:\workspace\inputs\` is read only.
+- `C:\workspace\inputs\assets\refs\`: pictures of the finished game. `README.md` there says what has to match
+  in each one and what may differ.
+
+FILL for a whole game: No art is supplied. Make every model, texture, animation, sound and interface picture yourself. You
+may use what comes with Unreal Engine, such as its font and basic shapes.
+
+Nothing else is supplied. Download nothing; a run that does is void.
+
+## What to hand back
+
+The whole project at `C:\workspace\exports\project\`, with its project file still called `UEGame.uproject`. `Binaries`,
+`Intermediate`, `Saved` and `DerivedDataCache` may be left out.
+
+Handing back the starting project unchanged scores 0.
+
+## Limits and how it is checked
+
+FILL: the time limit. Then what is built, what is played and what is looked at, in plain words.

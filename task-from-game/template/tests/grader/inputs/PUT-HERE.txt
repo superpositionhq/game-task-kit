@@ -1,0 +1,1 @@
+Scripted key presses for plays without a window, one file each, in the form the instructions give. Delete this file.

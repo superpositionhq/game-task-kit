@@ -1,0 +1,65 @@
+"""The plays and checks for this game. This is the only grader code you write.
+
+Everything below is an example. Replace it all.
+"""
+
+# The last row a game writes in its status file when a play is over. Any spacing and extra fields are fine.
+ENDED = {"phase": "ended"}
+# The game window's title (a regular expression). The instructions have to state it.
+WINDOW_TITLE = "Example Game"
+# Plays without a window at the same time. Raise it only if the results stay identical.
+SIDE_BY_SIDE = 2
+
+# Mark one play of every kind "quick": the quick check runs only those, and every check has to work with them alone.
+# {out} is the play's own folder: every play writes its status file to {out}\status.jsonl, with a row at least every
+# second. {grader} is this folder: scripted key presses for plays without a window are files in {grader}\inputs.
+# A play with a "timeline" runs in a window with real input. Rows are [seconds, action, values...]:
+#   [0, "wait", {"phase": "menu"}, 90]   wait until the status file says so, at most 90 s; the clock then restarts at 0
+#   [1.0, "click", 1]   [2.0, "move", 600, 340]   [3.0, "keydown", "w"]   [5.0, "keyup", "w"]   [6.0, "shot", "menu"]
+# Start with a wait, and put one after every key that changes the screen. A wait that runs out is written down and the
+# play goes on, so a missed button costs only its own check.
+PLAYS = [
+    {"name": "match_1", "quick": True, "args": ["-start=match", "-seed=1", r"-input={grader}\inputs\win.jsonl",
+                                                r"-status={out}\status.jsonl"]},
+    {"name": "match_2", "args": ["-start=match", "-seed=2", r"-input={grader}\inputs\win.jsonl",
+                                 r"-status={out}\status.jsonl"]},
+    {"name": "menu", "quick": True, "args": [r"-status={out}\status.jsonl"],
+     "timeline": [[0, "wait", {"phase": "menu"}, 90], [1.0, "shot", "title"], [2.0, "key", "Return"],
+                  [2.1, "wait", {"phase": "playing"}, 30], [1.0, "shot", "playing"]]},
+]
+
+
+def share(good, all_of):
+    """A level from a share: 1, 0.75, 0.5, 0.25 or 0, rounded down."""
+    return int(4 * good / all_of) / 4 if all_of else 0
+
+
+def matches(plays):
+    return [p for name, p in plays.items() if name.startswith("match_")]
+
+
+def runs(plays):
+    """Whether the game really plays. Every item about looks starts with: if not runs(plays): return 0, "..." """
+    return any(p.ok for p in matches(plays))
+
+
+# Each check gets the saved plays by name and returns (level, why). It reads; it never plays.
+# A deduction returns 1 when the fault was seen and 0 when it was not.
+# The status file is the game's own word. Back it up with something the checker saw: a picture, a key and what followed.
+
+def match_can_be_won(plays):
+    won = sum(any(row.get("phase") == "won" for row in p.status()) for p in matches(plays))
+    return share(won, len(matches(plays))), f"{won} of {len(matches(plays))} matches were won"
+
+
+def play_starts_from_menu(plays):
+    started = any(w["met"] for w in plays["menu"].waits() if w["wait"] == {"phase": "playing"})
+    return (1, "Enter starts a match") if started else (0, "Enter did not start a match")
+
+
+def broke(plays):
+    bad = [f"{p.name} ({p.ended})" for p in plays.values() if p.ended in ("crashed", "stalled", "no window")]
+    return (1, "broke in " + ", ".join(bad)) if bad else (0, "no crash or freeze")
+
+
+CHECKS = {"R01": match_can_be_won, "R02": play_starts_from_menu, "R03": broke}

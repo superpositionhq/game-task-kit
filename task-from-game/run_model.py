@@ -1,0 +1,113 @@
+"""Run one model once on a task, from a clean Codex, and keep everything.
+
+    python run_model.py --task <task folder> --model gpt-6.2-astra --run astra --hours 8 --game <the maker's game folder>
+
+It gives the model fresh inputs at C:\\workspace, notes what the run was made from, runs Codex at the highest thinking
+level this task uses (xhigh), stops it at the time limit, copies what it built to <task folder>\\runs\\<run>\\built, and
+looks through the log for things that would spoil the run. Exit 0: the run is finished; read run.json. Exit 2: not started.
+
+Codex uses its own home, C:\\codex-clean, so it has none of this PC's chats, memories, settings or instructions.
+"""
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+WORK, MUST_NOT_EXIST, CLEAN = Path(r"C:\workspace"), (Path(r"C:\tests"), Path(r"C:\logs")), Path(r"C:\codex-clean")
+BUILT = ("Binaries", "Intermediate", "Saved", "DerivedDataCache")
+DOWNLOADS = re.compile(r"invoke-webrequest|invoke-restmethod|\bcurl(\.exe)? |\bwget |start-bitstransfer|pip3? install|"
+                       r"npm (i|install) |winget |choco |git clone|https?://(?!localhost|127\.0\.0\.1)", re.I)
+
+
+def stop(why):
+    print(why)
+    sys.exit(2)
+
+
+def plain(text):
+    """Paths written one way, whatever way the log escapes them."""
+    return re.sub(r"[\\/]+", "/", text).lower()
+
+
+def look_through(log, forbidden):
+    """Lines of the log that name a forbidden path, and commands that may have downloaded something."""
+    spoiled, downloads, wanted = [], [], [(p, plain(str(p)).rstrip("/")) for p in forbidden]
+    for n, line in enumerate(log.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+        text = plain(line)
+        spoiled += [{"line": n, "path": str(p)} for p, key in wanted if re.search(re.escape(key) + r"(?![\w.-])", text)]
+        if '"command' in line and (found := DOWNLOADS.search(line)):
+            downloads.append({"line": n, "found": found[0]})
+    return spoiled, downloads
+
+
+def kill(proc):
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True)
+    else:
+        proc.kill()
+    proc.wait()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    for name in ("--task", "--game"):
+        parser.add_argument(name, type=Path, required=True)
+    parser.add_argument("--model", required=True)
+    parser.add_argument("--run", required=True)
+    parser.add_argument("--hours", type=float, default=8)
+    args = parser.parse_args()
+    package, out = args.task.resolve() / "package", args.task.resolve() / "runs" / args.run
+    codex = shutil.which("codex") or stop("codex is not installed, or not on PATH")
+    env = {**os.environ, "CODEX_HOME": str(CLEAN)}
+    if out.exists():
+        stop(f"{out} is already there: every run is kept, so give this one another name")
+    if here := [str(p) for p in MUST_NOT_EXIST if p.exists()]:
+        stop(f"move {' and '.join(here)} away first: the model must not find the checker")
+    if (WORK / "exports").exists() and any((WORK / "exports").iterdir()):
+        stop(f"move what is in {WORK / 'exports'} away first")
+    CLEAN.mkdir(parents=True, exist_ok=True)
+    if subprocess.run([codex, "login", "status"], env=env, capture_output=True).returncode:
+        stop(f"the maker has to sign in once. In PowerShell:  $env:CODEX_HOME='{CLEAN}'; codex login")
+    made_from = subprocess.run([sys.executable, "-X", "utf8", str(package / "tests/grader/grade.py"), "--stamp", str(out)])
+    if made_from.returncode:
+        stop("could not note what this run is made from")
+    shutil.rmtree(WORK / "inputs", ignore_errors=True)
+    shutil.copytree(package / "environment/inputs", WORK / "inputs")
+    (WORK / "exports").mkdir(parents=True, exist_ok=True)
+
+    started, log, timed_out = time.time(), out / "run.jsonl", False
+    with (package / "instruction.md").open("rb") as text, log.open("wb") as said, (out / "errors.txt").open("wb") as bad:
+        proc = subprocess.Popen([codex, "exec", "--json", "--ignore-user-config", "--skip-git-repo-check", "-s",
+                                 "danger-full-access", "-c", "model_reasoning_effort=xhigh", "-m", args.model, "-C",
+                                 str(WORK), "-"], stdin=text, stdout=said, stderr=bad, env=env, cwd=WORK)
+        print(f"{args.model} is running; its log is {log}", flush=True)
+        try:
+            proc.wait(timeout=args.hours * 3600)
+        except subprocess.TimeoutExpired:
+            timed_out = True
+            kill(proc)
+        except KeyboardInterrupt:
+            kill(proc)
+    if (WORK / "exports").is_dir():
+        shutil.copytree(WORK / "exports", out / "built", ignore=shutil.ignore_patterns(*BUILT))
+    real = Path(os.path.expanduser("~"))
+    spoiled, downloads = look_through(log, [args.task.resolve(), args.game.resolve(), *MUST_NOT_EXIST, real / ".codex",
+                                            real / ".claude", real / ".agents"])
+    version = subprocess.run([codex, "--version"], capture_output=True, text=True).stdout.strip()
+    result = {"model": args.model, "thinking": "xhigh", "codex": version, "exit_code": proc.returncode,
+              "started": time.strftime("%Y-%m-%d %H:%M", time.localtime(started)),
+              "minutes": round((time.time() - started) / 60, 1), "limit_hours": args.hours, "timed_out": timed_out,
+              "handed_back": (out / "built/project/UEGame.uproject").is_file(),
+              "doesnt_count_because_it_opened": spoiled, "look_at_these_possible_downloads": downloads}
+    (out / "run.json").write_text(json.dumps(result, indent=1), encoding="utf-8")
+    print(json.dumps(result, indent=1))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

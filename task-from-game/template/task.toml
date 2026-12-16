@@ -1,0 +1,42 @@
+version = "1.3"
+artifacts = ["/workspace/exports"]
+
+[metadata]
+task_id = "FILL"                # the task's name for now; we give it its final number
+task_version = "1.0.0"
+expert_time_minutes = 0         # FILL: the maker's real time making the game, in minutes; ask them
+author_name = "Superposition"
+category = "unreal-engine"
+tags = ["ue5.8", "gpu", "integration"]
+domain = "游戏开发"
+# FILL domain_l2 with one of: GA01 动作 (action), GA02 冒险与探索 (adventure), GA03 射击 (shooter), GA04 益智与解谜 (puzzle),
+# GA05 策略 (strategy), GA06 模拟与经营 (management), GA07 竞速与体育 (racing and sports), GA08 角色扮演 (role-playing),
+# GA09 沙盒、生存与建造 (sandbox, survival, building), GA10 音乐与节奏 (rhythm), GA11 休闲与街机 (casual), GA12 其他游戏 (other).
+# Write the number and the Chinese name only.
+domain_l2 = "FILL"
+domain_l3 = "FILL"              # the kind of game, in Chinese
+domain_l4 = "FILL"              # what this task covers, in Chinese
+capabilities = "FILL"           # what it takes to do this task
+vl_dependency = "FILL"          # 是 if the pictures are needed, 否 if not
+source_note = "FILL"            # why this task, and who would be asked to do it in real work
+domain_knowledge = "FILL"       # what someone has to know to do it
+development_type = "FILL"       # T2 for a game from pictures, T3 for a part added to a game that exists
+requirement_form = "detailed"
+starter_project = "environment/inputs/assets/starter/UEGame.uproject"
+ue_version = "5.8.2"            # the client's written version; the instructions say "Unreal Engine 5.8"
+
+[agent]
+timeout_sec = 28800.0           # FILL: the limit the model runs really had, in seconds
+
+[verifier]
+environment_mode = "shared"
+timeout_sec = 7200.0
+
+[environment]
+workdir = "/workspace"
+os = "windows"
+docker_image = "scratch"
+cpus = 16
+memory_mb = 65536
+storage_mb = 204800
+gpus = 1

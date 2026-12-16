@@ -1,0 +1,1 @@
+The finished game with the checker's additions, UEGame.uproject. Delete this file.
