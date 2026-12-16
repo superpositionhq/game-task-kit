@@ -186,12 +186,22 @@ The checker is the slowest part to make, so find out first whether the task is w
 1. **Run Astra once** on the task with `run_model.py` (stage 5, steps 1 to 3; there is no checker yet, so no score). Read
    its log after about 20 minutes: if a file is missing, a tool doesn't work or it has misunderstood the text, stop it,
    fix that and start again under a new name. Otherwise let it finish.
-2. **The maker plays what it made.** If it is about as good as the finished version, the task is too easy. Deepen it or
-   choose another, and start again at stage 1. Otherwise keep the run: it is scored in stage 5. Never take a pass mark
-   from it.
-3. **Make `first-review.zip` for us:** one uncut video of a round of the finished version, the instructions, one sentence
-   on what makes it hard, the shortcut and how you would catch it, and one near miss: a version that is almost right,
-   with how to see what is wrong with it. The maker sends it. **Don't write the checker until we have answered.**
+2. **The maker plays what it made** and answers one question: is it as good as the finished version? Before you ask, check
+   in the log that the run didn't just break; if it did, fix the cause and run again.
+   - **Yes:** the task is too easy. Deepen it or choose another, and start again at stage 1.
+   - **No:** ask what it got wrong, and write it down in their words. Keep the run: it is scored in stage 5. Never take a
+     pass mark from it.
+
+   That is all they decide. Whether it went wrong for a good reason is for us to judge.
+3. **They record themselves playing the finished version:** one round, from the menu to the end, with no cuts and the
+   change being used. Tell them how: start the game, press Windows + Alt + R, play, and press it again to stop. The video
+   is in their `Videos\Captures` folder. Check that it shows the game and not a black screen.
+4. **Make `first-review.zip`:** the video, the instructions, what the maker said Astra got wrong, and two sentences from
+   you: what makes the task hard, and the shortcut a weak model might take and how a test would catch it. Then give it to
+   the maker to send us. The Google Doc they were given says where.
+
+**Stop there until we answer.** We say go ahead, change something, or pick another task. Don't write the checker before
+that.
 
 ## Stages 3 and 4: the checker
 
@@ -258,9 +268,9 @@ that large files are real and not Git LFS pointers. Remove passwords, keys, pers
 **Last test.** Zip it, unzip it somewhere new, clear `C:\workspace`, `C:\tests` and `C:\logs`, and set up from that copy
 alone. Run `solve.ps1` and `grade.py --quick`, which must match the finished version's quick estimate, then `test.bat` on
 the untouched start, which must give 0. If any file in `tests\`, the inputs or the finished version changed since the
-second full check, do the full check again instead. The results in `evidence/` must come from the files you send. Put the
-video of the finished version's longest window play there too, as `playthrough.webm`: one uncut round, from the menu to
-the end.
+second full check, do the full check again instead. The results in `evidence/` must come from the files you send. Put
+the maker's recording from the first review there too, as `playthrough.mp4`. If the finished version has changed since,
+ask them to record it again.
 
 Two zips for each task:
 
