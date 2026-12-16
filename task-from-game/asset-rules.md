@@ -1,35 +1,83 @@
 # What may go in the game
 
-The whole editable project is handed over, to us and to other companies who use it to test and train AI. So "free" is not
-enough: the licence has to let the files themselves be passed on. Read it on the asset's own page before you download.
+**Existing assets and animations are fine, from any site,** if their licence passes the test below. You don't have to make
+everything yourself. The places named here are good starting points, not the only ones allowed.
 
-**Existing assets and animations are fine,** as long as they are on the list below. You don't have to make everything
-yourself.
+## The test
 
-**Use**
+The whole editable project is handed over, to us and to other companies who use it to test and train AI. So "free" and
+"royalty-free" are not enough. Read the licence on the asset's own page before you download. All three have to be yes:
 
-- CC0.
-- CC BY, with the credit its maker asks for. Plain CC BY only: not the versions marked SA, NC or ND.
+1. **May the files themselves be passed on,** not only a finished game made with them?
+2. **May they be used commercially?**
+3. **Is AI use left open?** The licence, the page and its tags don't forbid it.
+
+If one is no, find another asset. If you can't tell, leave it out or ask us.
+
+## Licences
+
+| Use it | Don't use it |
+|---|---|
+| CC0, or public domain stated by whoever made it | CC BY-NC (not commercial), CC BY-ND (no changes), CC BY-SA (share alike), GPL |
+| CC BY 3.0 or 4.0, and OGA-BY, with the credit its maker asks for | "Royalty-free", "standard" or "free for games" licences that don't let you pass on the files. Most don't |
+| SIL Open Font License, for fonts. Keep its licence file with the font | Anything marked NoAI, or for personal or editorial use only |
+| MIT, BSD or Apache 2.0, for icons, shaders and code. Keep the licence file | Anything taken from another game, a film or a brand, whatever licence the uploader gave it |
+
+Also fine:
+
 - The content in the `Templates` and `Samples` folders that are installed with Unreal.
 - MetaHumans made inside Unreal 5.6 or later, by someone who has accepted Epic's newest Unreal licence.
 - Anything the maker made, or their scripts made (Blender, Python).
 
-**Good places to look:** Quaternius for characters and animation, Kenney for props, Poly Haven and ambientCG for surfaces
-and skies. Check each item's page all the same.
+## Where to look
 
-**Never use**
+**One licence for the whole site, so the quickest to use:**
 
-- Fab items under the Fab Standard License, free ones too. Use something from Fab only when its own page says CC BY.
-- Megascans, Epic's sample projects and the Game Animation Sample, or Mixamo.
-- MetaHumans, clothes or hair downloaded from Fab.
-- Anything marked NoAI, for personal or non-commercial use only, or taken from another game or a film.
+| For | Where | Licence |
+|---|---|---|
+| Characters | KayKit; MakeHuman and its Blender add-on MPFB, for realistic people. Extra clothes and hair made by other users each have their own licence | CC0 |
+| Animations | Quaternius Universal Animation Library 1 and 2; KayKit Character Animations; Mesh2Motion | CC0 |
+| Walking and running in 100 styles | 100STYLE, motion capture that has to be fitted to your character | CC BY |
+| Props, buildings, vehicles, nature | Kenney, KayKit, Quaternius; The Base Mesh for plain shapes to build on | CC0 |
+| Surfaces | Poly Haven, ambientCG, 3DTextures.me, TextureCan | CC0 |
+| Skies and light | Poly Haven, ambientCG | CC0 |
+| Sound effects | Kenney | CC0 |
+| Music | Audionautix; Incompetech, under its Creative Commons option | CC BY |
+| Icons | Game-icons.net (CC BY), Lucide and Tabler (MIT) | as shown |
+| Fonts | Google Fonts: most are Open Font License, so check the one you pick | as shown |
 
-**Ask us first** about anything made with an AI art or sound service. If a licence isn't clear, leave the asset out and
-find another.
+**Quaternius is not all CC0 any more.** Newer kits can have its own licence, "QAL", which doesn't let you pass the files on.
+Use a kit only if its page says CC0.
+
+**Every item has its own licence, so check each one:**
+
+| Where | What to choose |
+|---|---|
+| Sketchfab | Downloadable models marked CC0 or CC Attribution, with no NoAI tag |
+| OpenGameArt | CC0, CC BY or OGA-BY. Good for sound and music too |
+| Freesound | CC0 or Attribution, unless its uploader asks for no AI training |
+| itch.io | Asset packs whose page says CC0 or CC BY |
+| Poly Pizza, Blend Swap | Models marked CC0 or CC BY |
+| BlenderKit | CC0 only, not its Royalty Free licence |
+| Fab | Only items whose own page says CC BY |
+
+## These look free but fail the test
+
+- **From Epic:** Fab items under the Fab Standard License, free ones too; Megascans; Epic's sample projects and the Game
+  Animation Sample; MetaHumans, clothes or hair downloaded from Fab.
+- **Characters and animation:** Mixamo, and the Bandai Namco motion dataset.
+- **Surfaces:** Textures.com, ShareTextures and FreePBR.
+- **Sound:** 99Sounds.
+
+**Ask us first** about anything made with an AI art or sound service.
+
+## Keep a record
 
 **Keep `assets.md`** in the project from the first day. One row for every asset that came from outside: name, link, maker,
-licence, version, the day it was added, and where it is in the project. Put the CC BY credits there and in the game's own
-credits. The client refuses anything whose permission can't be shown.
+licence, version, the day it was added, and where it is in the project. Put the credits there and in the game's own
+credits. Save the licence file that came with it, or a copy of the licence page, in a `licences` folder: sites change their
+terms, and the one that counts is the one you downloaded it under. The client refuses anything whose permission can't be
+shown.
 
 ## Everything has to work offline
 
