@@ -105,7 +105,14 @@ touch it. Everything runs on this PC: no virtual machines, no rented ones.
 - **The maker plays the packaged game** for a full round. If something is wrong that isn't going to be the task, fix it
   now. It has to have a full loop: play, win or lose, try again.
 - **The project file has to be called `UEGame.uproject`.** Rename it. Its C++ module can keep its name.
-- **Every asset may be passed on** to us and to other companies. List each one with where it came from and its licence.
+- **Every asset may be passed on as a source file,** to us and to other companies who use it to test and train AI. The
+  task holds the whole project, not only the packaged game. List each one in `assets.md`: where it came from, its licence,
+  and what that licence allows. The client refuses anything whose permission can't be shown.
+  - Fine: what the maker made, what their scripts made (Blender, Python), and CC0.
+  - Ask us first: anything from Fab, Megascans, MetaHuman or another store or library, free or paid, anything that asks for
+    credit, and anything made with an AI art or sound service.
+  - Not allowed: anything marked NoAI, for personal or non-commercial use only, or taken from another game or film.
+  - Replace what isn't allowed before stage 1, in both ends.
 - Restart ten times in a row, use every menu from every state, quit from each, and do nothing for five minutes. Nothing
   breaks.
 - The same start with the same seed plays out the same way twice. If that can't be fixed safely, check results over
@@ -160,7 +167,10 @@ before the keeper can get set", not the speed.
 **Say what ends a round:** what is a win, a loss and a draw. **Be careful with "never" and "always":** if the finished
 version breaks the rule even once, the rule is wrong.
 
-**Name only tools the final machine has:** Unreal 5.8, Blender 5.2, and Python with NumPy, SciPy and Pillow.
+**Any tool may be used to make the game; the task may only count on what the final machine has:** Unreal 5.8, Blender 5.2,
+and Python with NumPy, SciPy and Pillow, with no network. Name the ones it needs in the instructions and in the report,
+because the client has to be told about anything beyond Unreal. They have to be on this PC too, as `blender` and `python`,
+before a model run.
 
 **Lock it when:**
 

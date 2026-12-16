@@ -14,8 +14,12 @@ menus worth copying. If this one is small, say so before you go on, and offer `a
 - **The start** is an empty Unreal C++ project that builds and starts. A plan of the level may be supplied.
 - **The finished version** is the game. You may change it for the sake of the task, with the maker: cut what is only
   volume, deepen what makes it hard, finish what a model would copy badly. They play it again after every change.
-- **No art is supplied.** The model makes every model, texture, animation, sound and interface picture itself, by its own
-  scripts. It may use what comes with Unreal, such as its font and basic shapes.
+- **The model has to be able to make what it is asked for.** By default no art is supplied: it makes every model, texture,
+  animation, sound and interface picture itself, by its own scripts. It may use what comes with Unreal, such as its font
+  and basic shapes.
+- **So the finished version's art has to be made the same way:** by scripts in the project, with Blender and Python, behind
+  one command. Hand-made, scanned, store-bought or AI-generated art sets a target the model can't reach with the tools it
+  has. Replace it, or supply it to the model as files and don't score it.
 
 ## The instructions
 
