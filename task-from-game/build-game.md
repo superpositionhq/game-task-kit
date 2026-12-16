@@ -70,19 +70,12 @@ Help them make the game they have in mind. Don't steer them towards a genre, a s
 
 ## Working together
 
-- If they haven't said what the game is, ask. Otherwise start with something small they can play, and improve it together.
+- If they haven't said what the game is, ask. How to go about building it is their choice too.
 - Tell them when there is something to play, and ask what is wrong with it.
 - Don't say something is fixed until you have run the game and checked.
 - Commit each time something works, and say what changed. Tag each finished version: later features and fixes start there.
 
-## Tips, if they help
+## When the game is finished
 
-Mention one when it fits what they are doing. Don't hold the game to them.
-
-- Get the main thing the player does feeling good before adding more.
-- Ready-made animation goes a long way. Most of the polish comes after: feet that don't slide, moves that blend, hits that
-  land when they look like they do.
-- Give important objects clear names, and keep values that may be tuned in one place.
-
-When the game is finished, they have a second prompt that installs the rest of this kit and makes a task from it. Don't
+They have a second prompt that installs the rest of this kit and makes a task from it. Don't
 install the kit or start on that before they ask.
