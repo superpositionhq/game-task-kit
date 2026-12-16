@@ -1,6 +1,6 @@
 # Maintenance: change a working game without breaking it
 
-The model gets a working, playable game and has to add a feature or fix a bug. What makes this hard is the rest of the
+The model gets a working, playable game and has to add a feature, fix a bug or repair its art. What makes this hard is the rest of the
 game: the obvious change breaks something else.
 
 **An example.** Vehicles in a strategy game drive through each other. Make them collide properly. The easy answers all
@@ -16,6 +16,9 @@ and ask the maker: "What took the most goes to get right?" and "What would you s
 2. It was fixed, then broke again when something else changed.
 3. The cause was somewhere else: it looked like animation and was physics.
 4. It only shows in play: over time, at speed, with a lot happening, after a restart, in a second place.
+
+**Art faults count too:** parts that cut through each other, gaps, cracks or broken faces, a limb that collapses or
+stretches when it bends, a skeleton that moves the wrong part, or a pop between two animations. See "Art repairs" below.
 
 Don't count rounds where the maker only changed their mind. Turn down menus and text, more of the same content, setup
 trouble, one-place fixes that are obvious from the code, and anything that can be solved without running the game. A new
@@ -61,14 +64,36 @@ and the task is to add a grappling hook: the model makes the hook, and uses the 
 - **Say what it has to be, not how to make it:** what it is, how big it is in the game, what it has to do, and that it
   fits the look of the rest. Say that it isn't supplied, and that a supplied asset renamed or recoloured doesn't count.
 
-**A bug fix only asks for one if the fix really needs it.** Don't add one to a bug just to make it harder.
+**A bug fix or an art repair only asks for one if the fix really needs it.** Don't add one just to make it harder.
+
+## Art repairs
+
+A repair to the shape of a model, or to how a character bends and moves. Everything above about bugs holds: it is a real
+fault, seen in play. What makes it hard is that the quick fix spoils something else: moving a part opens a gap, shrinking
+it changes the outline, and new weights on an elbow break every other animation that uses the skeleton.
+
+- **Check first that it can be done** with Blender and Unreal, with no internet. The finished version is repaired that way.
+- **Say what is wrong and where to see it,** not which bone, part or file causes it.
+- **Choose one kind:** the shape and fit of parts, how a body bends, or how things move and block each other.
+
+Check all of these, in the running game:
+
+- **The fault is gone,** from several sides and through the whole movement, not only in the pose or view where it was
+  reported. If the model has simpler versions for a distance, check those too.
+- **Nothing was lost to get there.** Parts that should touch still touch, the outline and the size are the same, nothing is
+  hidden or missing, and there are no new gaps, stretching or flicker.
+- **It still works in the game.** It moves as far as before, keeps its timing, and blocks and lets through what it did.
+- **Whatever shares it is still right:** other animations on the same skeleton, and things held or attached.
+
+Play the start and the finished version with the same level, action and cameras, and measure the difference. Add fixed
+cameras on the fault to both.
 
 ## The instructions
 
 Four parts, each with numbered requirements:
 
 1. **The game as it is.** What it is, how to start it, and three to five things that work today and have to keep working.
-2. **The change.** For a bug: exactly how to make it happen, what is wrong, and what should happen instead. For a feature:
+2. **The change.** For a bug or an art fault: exactly how to make it happen, what is wrong, and what should happen instead. For a feature:
    what it does, what it costs, what the player sees, and how to undo or leave it.
 3. **What has to survive.** The situations that will be played again. If a file or a setting must not be touched, name it.
 4. **What to hand back.** The whole project, how it is started, and that the work is done on a copy.
@@ -82,6 +107,8 @@ Say how it will be checked, and that the normal amount of everything has to be t
 - **Check the shortcut first.** Count what should be there (units, matches, income, pace) before you read whether the
   change worked. If too little happened, the change wasn't shown.
 - **Play the start the same way** and keep the numbers: they say what "as before" means.
+
+For an art repair, also prove that hiding the part, or shrinking it until nothing touches, scores low.
 
 Prove it on the builds in `checker.md`, and on these two: the shortcut, which has to score low, and the change done right
 with one other thing broken, which has to lose those points and no others. If the task asks for a new asset, also prove it

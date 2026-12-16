@@ -19,7 +19,7 @@ project with the work done well. The task is the gap between them.
 
 | Mode | The start | The finished version | Read |
 |---|---|---|---|
-| **Maintenance** (default) | A working, playable game | The same game with a feature added or a bug fixed | `maintenance.md` |
+| **Maintenance** (default) | A working, playable game | The same game with a feature added, a bug fixed or its art repaired | `maintenance.md` |
 | **Whole game** | An empty project | The whole game | `whole-game.md` |
 
 Make maintenance tasks unless the maker says they have been assigned a whole game. Don't offer the choice and don't
@@ -98,7 +98,13 @@ touch it. Everything runs on this PC: no virtual machines, no rented ones.
     results/       one folder for each build that was checked
     runs/          one folder for each model run
     checks.md  locks.md  report.md
+  ideas.md         every task idea for this game, used or not
 ```
+
+**One game can give several tasks.** If `<game>-task` is already there, this isn't the first: read `ideas.md` and the
+instructions and report of every task in it before you look for the next one. Never suggest something that was already
+used or turned down, or the same difficulty in another form. Write each idea in `ideas.md` as soon as you suggest it: what
+it is, what makes it hard, and whether it was chosen, turned down (by whom and why) or is still open.
 
 **Never change the maker's original.** Copy your own work to another drive before every model run.
 
@@ -171,6 +177,13 @@ a file format needs. Sizes the model can't guess go in the plan of the level. A 
 a setting from the game's code, stays out: say what happens instead. Write "a hard shot from halfway reaches the goal
 before the keeper can get set", not the speed.
 
+**Never tell the model how it is marked.** No tolerance, pass mark or limit that a check uses, in any file the model gets:
+the instructions, `GDD.md`, `supplied.md` or the notes on the pictures. It gives the answer away and makes the task far too
+easy. Say what should happen: "his foot meets the ball", not "his foot is within 5 cm of the ball". If a check isn't fair
+without the number, loosen the check or drop it. `tests\grader\grade.py --check-text` refuses the plain cases and lists
+lines that might be one. Read each of those: a rule of the game stays ("first to five", "the shield lasts 10 seconds"), and
+anything that says how close is close enough comes out. `run_model.py` won't start while it refuses.
+
 **Say what ends a round:** what is a win, a loss and a draw. **Be careful with "never" and "always":** if the finished
 version breaks the rule even once, the rule is wrong.
 
@@ -181,6 +194,7 @@ before a model run.
 
 **Lock it when:**
 
+- `--check-text` passes, and no line it lists is a tolerance, a pass mark or a limit from a check.
 - Every line is true of the finished version. Read each one with the packaged game running.
 - `checks.md` has a row for every number: how it will be checked, and later which item scores it. A line you can't check
   comes out.
@@ -267,7 +281,8 @@ they played it. If it plays badly but scored well, the checker is missing someth
 The task is fair when every lost point is in the first group. Close scores are normal. Report every run, and never run
 again just to get a different score.
 
-**What next?** Pack it, then ask the maker whether to look for another task in the same game.
+**What next?** Pack it, then suggest the next best open ideas from `ideas.md`, and ask the maker whether to make another task
+from the same game.
 
 ## Stage 6: pack it
 

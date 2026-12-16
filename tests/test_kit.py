@@ -92,6 +92,25 @@ class Kit(unittest.TestCase):
             change(bad)
             self.assertTrue(faults(bad))
 
+    def test_the_model_is_not_told_how_it_is_marked(self):
+        self.package_folder()
+        text, refs = self.dir / "instruction.md", self.dir / "environment/inputs/assets/refs"
+        refs.mkdir(parents=True)
+        for fine in ("First to five wins.", "The window is 1200 by 675.", "A hard shot from halfway beats the keeper."):
+            text.write_text(fine)
+            self.assertEqual(self.g.told(self.dir), ([], []), fine)
+        for rule in ("The shield lasts at most 10 seconds.", "His foot is within\n5 cm of the ball.", "within half a second of it"):
+            text.write_text(rule)
+            certain, possible = self.g.told(self.dir)
+            self.assertTrue(possible and not certain, rule)
+            self.assertEqual(self.run_("--check-text")[0], 0)
+        for bad in ("A tolerance of 5 cm.", "40 cm ± 3", "It may differ by up to 10%.", "The pass mark is 0.8."):
+            text.write_text(bad)
+            self.assertEqual(self.run_("--check-text")[0], 2, bad)
+        text.write_text("build it")
+        (refs / "README.md").write_text("Colours match, with some tolerance.")
+        self.assertEqual(self.run_("--check-text")[0], 2)
+
     def test_formula(self):
         for levels, want in (((1, 1, 0), 1.0), ((1, 1, 1), 0.65), ((0, 0, 1), 0.0)):
             self.assertEqual(self.g.total(self.rubric, dict(zip(("R01", "R02", "R03"), levels))), want)
@@ -432,6 +451,13 @@ class RunModel(unittest.TestCase):
     def test_the_time_limit(self):
         result = self.run_(hours="0.0005", SLEEPS="30")[1]
         self.assertTrue(result["timed_out"] and result["handed_back"])
+
+    def test_it_refuses_to_start_if_the_text_gives_a_tolerance(self):
+        (self.dir / "task/package/environment/inputs/GDD.md").write_text("The ball lands there, with a tolerance of 10 cm.")
+        ran = self.run_()[0]
+        self.assertEqual(ran.returncode, 2)
+        self.assertIn("must not be told", ran.stdout)
+        self.assertFalse((self.dir / "task/runs/astra").exists())
 
     def test_it_refuses_to_start(self):
         (self.dir / "tests").mkdir()

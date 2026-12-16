@@ -93,7 +93,10 @@ def main():
     clean.mkdir(parents=True, exist_ok=True)
     if subprocess.run([agent, *signed_in], env=env, capture_output=True).returncode:
         stop(f"the maker has to sign in once. In PowerShell:  $env:{setting}='{clean}'; {name} {sign_in}")
-    made_from = subprocess.run([sys.executable, "-X", "utf8", str(package / "tests/grader/grade.py"), "--stamp", str(out)])
+    grade = [sys.executable, "-X", "utf8", str(package / "tests/grader/grade.py")]
+    if subprocess.run([*grade, "--check-text"]).returncode:
+        stop("the model must not be told how it is marked: fix the text first")
+    made_from = subprocess.run([*grade, "--stamp", str(out)])
     if made_from.returncode:
         stop("could not note what this run is made from")
     shutil.rmtree(WORK / "inputs", ignore_errors=True)

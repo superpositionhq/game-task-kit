@@ -10,7 +10,7 @@ These work today and have to keep working:
 
 ## What to change
 
-FILL for a bug: how to make it happen step by step, what is wrong, and what should happen instead.
+FILL for a bug or an art fault: how to make it happen step by step, what is wrong, and what should happen instead.
 FILL for a feature: what it does, what it costs the player, what they see, and how it is undone or left.
 
 - **C1.** FILL: numbered, one thing each, as a player sees it.

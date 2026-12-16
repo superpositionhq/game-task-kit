@@ -10,6 +10,7 @@
   grade.py --status <task folder>   what is out of date in results\\ and runs\\, and the least that has to be redone
   grade.py --remember-start <project folder>   record the untouched starting project, which always scores 0
   grade.py --check-rubric       check rubric.json against the client's rules
+  grade.py --check-text         refuse tolerances and pass marks in what the model is given (from the package folder)
 
 Exit 0: a score was written. Exit 2: the PC, Unreal or this checker failed; there is no score.
 """
@@ -118,6 +119,43 @@ def total(items, levels):
     """The client's formula: max(0, (points earned - deductions) / all positive points)."""
     plus = sum(i["weight"] for i in items if i["weight"] > 0)
     return round(max(0.0, sum(i["weight"] * levels[i["id"]] for i in items) / plus), 4)
+
+
+# --- what the model is told -------------------------------------------------------------------------------------------
+
+UNIT = r"(%|percent|mm|cm|centimet\w+|m|met(er|re)s?|units?|uu|degrees?|°|pixels?|px|frames?|ms|milliseconds?|s|seconds?)(?![\w])"
+AMOUNT = r"(\d[\d.,]*|half|an?|one|two|three|four|five|ten)( an?)?[ -]?"
+TELLS = re.compile(r"toleranc|±|\+/-|plus or minus|give or take|pass[- ]marks?\b|margins? of error|error margin|"
+                   r"\b(differ|vary|deviate|be off|be out) by (up to|at most|no more than|less than) ", re.I)
+MIGHT_TELL = re.compile(r"\b(within|to within|at least|at most|no more than|no less than|less than|more than|under|over|up to|"
+                        r"closer than|accurate to)( about)? " + AMOUNT + UNIT, re.I)
+
+
+def told(root):
+    """Where the files the model gets say how it is marked: (certain, possible). The game's own files are left out."""
+    assets = root / "environment" / "inputs"
+    files = [root / "instruction.md"] + [p for p in sorted(assets.rglob("*")) if p.suffix.lower() in (".md", ".txt")
+                                         and "starter" not in p.relative_to(assets).parts]
+    found = ([], [])
+    for p in files:
+        text = re.sub(r"\s", " ", p.read_text(encoding="utf-8-sig", errors="replace"))  # a sentence can run over two lines
+        lines = p.read_text(encoding="utf-8-sig", errors="replace")
+        for pattern, into in zip((TELLS, MIGHT_TELL), found):
+            for m in pattern.finditer(text):
+                around = text[max(0, m.start() - 60):m.end() + 40].strip()
+                into.append(f"{p.relative_to(root).as_posix()} line {lines.count(chr(10), 0, m.start()) + 1}: ...{around}...")
+    return found
+
+
+def check_text(root):
+    if not (root / "instruction.md").is_file():
+        raise CheckerError("run this from the package folder's tests\\grader, not from C:\\tests")
+    certain, possible = told(root)
+    if possible:
+        say("Read each of these. A rule of the game may stay; how close is close enough may not:\n  " + "\n  ".join(possible))
+    if certain:
+        raise CheckerError("the model is told how it is marked. Take these out:\n  " + "\n  ".join(certain))
+    say("no tolerance or pass mark found" + (", apart from the lines to read above" if possible else ""))
 
 
 # --- the project ------------------------------------------------------------------------------------------------------
@@ -453,11 +491,15 @@ def main():
     parser.add_argument("--status", type=Path)
     parser.add_argument("--remember-start", type=Path)
     parser.add_argument("--check-rubric", action="store_true")
+    parser.add_argument("--check-text", action="store_true")
     args = parser.parse_args()
     try:
         if args.remember_start:
             START.write_text(json.dumps(digest(args.remember_start)), encoding="utf-8")
             say(f"remembered {args.remember_start}")
+            return 0
+        if args.check_text:
+            check_text(TESTS.parent)
             return 0
         if args.stamp:
             args.stamp.mkdir(parents=True, exist_ok=True)

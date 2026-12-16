@@ -46,6 +46,7 @@ If a shared piece has a fault, fix it and say so in the report, so that everyone
 |---|---|
 | `grade.py --remember-start <folder>` | Records the starting project, which always scores 0. Run it once, and again if the start changes |
 | `grade.py --check-rubric` | Checks `rubric.json` against the client's rules below |
+| `grade.py --check-text` | Refuses tolerances and pass marks in what the model gets, and lists lines that might be one. Run it from the package folder |
 | `grade.py --quick` | The build and one play of each kind. An estimate, in `quick.json` |
 | `grade.py --rescore <folder> --quick` | The same estimate from a full check's saved plays, to compare with |
 | `grade.py --rescore <folder>` | Scores saved plays again without playing |
@@ -92,7 +93,7 @@ folder, stamp it, and keep that build's project beside it: `--update` needs it a
 - **If a check is stricter than the text, change the check.** Leave room in every pass mark: don't take it straight from
   the finished version.
 - **If a check needs an exact size the model was never given, loosen the check or drop it.** Never add a tolerance, a pass
-  mark or a centimetre to the text to make a check fair.
+  mark or a centimetre to the text to make a check fair. This has no exceptions: `SKILL.md`, stage 2, says why.
 - **Every check is a measurement.** Never ask an AI model to judge.
 - If something never came up in one match, look at another before failing it.
 - **Count the plays.** Say how many were planned, finished and broke. One that didn't finish is not met: it is never left
@@ -101,7 +102,7 @@ folder, stamp it, and keep that build's project beside it: `--update` needs it a
 - **Look at the peak as well as the average.** A short burst that breaks the rule disappears in an average.
 - **Reading words off the screen is the last resort.** Allow for O and 0 being mixed up, and back it with something else.
 - A check that breaks stops the grade with an error. Handle a play that crashed or is empty, and say why in the result.
-- **Leave small visual faults to us:** flicker, clipping, holes, cut-off text. The instructions ask for a game free of
+- **Leave small visual faults to us, unless repairing one is the task:** flicker, clipping, holes, cut-off text. The instructions ask for a game free of
   visible defects, and we add those checks. Don't list them in the text or score them, and don't count that line as
   missing a check.
 
