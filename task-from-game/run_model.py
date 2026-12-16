@@ -96,6 +96,8 @@ def main():
     grade = [sys.executable, "-X", "utf8", str(package / "tests/grader/grade.py")]
     if subprocess.run([*grade, "--check-text"]).returncode:
         stop("The model was NOT started, because of the text: see above for where and why. No allowance was used.")
+    if subprocess.run([*grade, "--check-assets"]).returncode:
+        stop("The model was NOT started, because assets are missing: see above. No allowance was used.")
     made_from = subprocess.run([*grade, "--stamp", str(out)])
     if made_from.returncode:
         stop("could not note what this run is made from")

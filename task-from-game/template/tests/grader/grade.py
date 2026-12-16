@@ -10,6 +10,7 @@
   grade.py --status <task folder>   what is out of date in results\\ and runs\\, and the least that has to be redone
   grade.py --remember-start <project folder>   record the untouched starting project, which always scores 0
   grade.py --check-rubric       check rubric.json against the client's rules
+  grade.py --check-assets       find assets the package uses but doesn't hold, and supplied ones that aren't listed
   grade.py --check-text         refuse tolerances and pass marks in what the model is given (from the package folder)
 
 Exit 0: a score was written. Exit 2: the PC, Unreal or this checker failed; there is no score.
@@ -188,6 +189,84 @@ def check_text(root):
               "drop the check. If it is really a rule of the game, keep its number and use another word.\nTell the maker now: which file, which line, why, and the new wording.\n", flush=True)
         return 2
     say("no tolerance or pass mark found" + (", apart from what is listed above" if possible or unread else ""))
+    return 0
+
+
+# --- the assets that go with the task ---------------------------------------------------------------------------------
+
+NAMED = re.compile(rb"(?s)(?=(.{4})(/[A-Za-z_]\w*(?:/[\w\-+. ]+)+)\0)")  # how Unreal stores a name: its length, then the text
+LFS = b"version https://git-lfs.github.com/spec/"
+
+
+def plugin_place(name, project, engine):
+    """Where a plugin is: "project", "engine", "added" (installed into the engine from a store) or None."""
+    if any(p.stem.lower() == name for p in (project / "Plugins").rglob("*.uplugin")):
+        return "project"
+    found = [p for p in (Path(engine) / "Engine" / "Plugins").rglob("*.uplugin") if p.stem.lower() == name] if engine else []
+    if not found:
+        return None
+    return "added" if all("Marketplace" in p.parts for p in found) else "engine"
+
+
+def asset_faults(project, engine=None):
+    """What a project uses but doesn't have inside it."""
+    content, missing, outside, out = project / "Content", {}, {}, []
+    if not any(project.glob("*.uproject")):
+        return []
+    files = [p for p in sorted(content.rglob("*")) if p.suffix.lower() in (".uasset", ".umap")]
+    have = {"/game/" + p.relative_to(content).with_suffix("").as_posix().lower() for p in files}
+    have |= {re.sub(r"_\d+$", "", name) for name in have}  # Unreal keeps the number at the end of a name apart
+    for p in files:
+        data = p.read_bytes()
+        if data.startswith(LFS):
+            out.append(f"{p.relative_to(project).as_posix()} is a Git LFS pointer, not the file")
+            continue
+        for size, name in set(NAMED.findall(data)):
+            if int.from_bytes(size, "little") != len(name) + 1:
+                continue
+            name = name.decode().lower().split(".")[0]
+            root = name.split("/")[1]
+            if root in ("engine", "script", "temp", "memory"):
+                continue
+            if root != "game":
+                outside.setdefault(root, p.name)
+            elif name not in have:
+                missing.setdefault(name, p.name)
+    out += [f"{name} is missing; {user} uses it" for name, user in sorted(missing.items())]
+    for name, user in sorted(outside.items()):
+        place = plugin_place(name, project, engine)
+        if place == "added":
+            out.append(f"the plugin {name} was installed into Unreal from a store, so nobody else has it; {user} uses it")
+        elif place is None and engine:
+            out.append(f"the plugin {name} is not in the project or in Unreal; {user} uses it")
+    return out
+
+
+def check_assets(root):
+    """Every asset is inside the package, and what the model is given is listed."""
+    inputs = root / "environment" / "inputs" / "assets"
+    start, finished, listed = inputs / "starter", root / "solution" / "project", inputs / "supplied.md"
+    from find_engine import find_engine
+    engine, faults = find_engine(), []
+    for name, project in (("the start", start), ("the finished version", finished)):
+        faults += [f"{name}: {f}" for f in asset_faults(project, engine)]
+    folders = sorted({p.relative_to(start / "Content").parts[0] for p in (start / "Content").rglob("*")
+                      if p.suffix.lower() in (".uasset", ".umap")} - {"Developers", "Collections"})
+    folders = [f for f in folders if not f.startswith("__")]
+    text = listed.read_text(encoding="utf-8-sig", errors="replace") if listed.is_file() else ""
+    if "FILL" in text:
+        faults.append("supplied.md is not filled in")
+    faults += [f"supplied.md doesn't list {Path(f).stem}, which is in the start's Content folder" for f in folders
+               if Path(f).stem.lower() not in text.lower()]
+    if faults:
+        print("\nSTOPPED: the task doesn't carry everything it needs.\n\nWhat is wrong:\n  " + "\n  ".join(faults[:40]) +
+              (f"\n  and {len(faults) - 40} more" if len(faults) > 40 else "") +
+              "\n\nWhy it matters: the model has no internet, and Unreal shows a plain grey material or nothing at all instead of "
+              "failing.\nWhat to do: move what is missing into the project, or take out what uses it. If it is only an old name, "
+              "open that asset in Unreal and save it again. List everything supplied in supplied.md.\nTell the maker now: what was "
+              "missing and what you did.\n", flush=True)
+        return 2
+    say("every asset is inside the package" + ("" if engine else ", but Unreal wasn't found, so plugins weren't checked"))
     return 0
 
 
@@ -525,6 +604,7 @@ def main():
     parser.add_argument("--remember-start", type=Path)
     parser.add_argument("--check-rubric", action="store_true")
     parser.add_argument("--check-text", action="store_true")
+    parser.add_argument("--check-assets", action="store_true")
     args = parser.parse_args()
     try:
         if args.remember_start:
@@ -533,6 +613,8 @@ def main():
             return 0
         if args.check_text:
             return check_text(TESTS.parent)
+        if args.check_assets:
+            return check_assets(TESTS.parent)
         if args.stamp:
             args.stamp.mkdir(parents=True, exist_ok=True)
             (args.stamp / "made_from.json").write_text(json.dumps(package_marks()), encoding="utf-8")

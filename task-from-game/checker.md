@@ -46,6 +46,7 @@ If a shared piece has a fault, fix it and say so in the report, so that everyone
 |---|---|
 | `grade.py --remember-start <folder>` | Records the starting project, which always scores 0. Run it once, and again if the start changes |
 | `grade.py --check-rubric` | Checks `rubric.json` against the client's rules below |
+| `grade.py --check-assets` | Finds assets that the start or the finished version uses but the package doesn't hold, and supplied ones missing from `supplied.md`. Run it from the package folder |
 | `grade.py --check-text` | Refuses tolerances and pass marks in what the model gets, and lists lines that might be one. Run it from the package folder |
 | `grade.py --quick` | The build and one play of each kind. An estimate, in `quick.json` |
 | `grade.py --rescore <folder> --quick` | The same estimate from a full check's saved plays, to compare with |

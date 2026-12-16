@@ -126,6 +126,38 @@ class Kit(unittest.TestCase):
         (refs.parent / "design.pdf").write_bytes(b"%PDF")
         self.assertEqual(self.g.told(self.dir)[2], ["environment/inputs/assets/design.pdf"])
 
+    def test_a_missing_asset_is_found(self):
+        self.package_folder()
+        inputs, engine = self.dir / "environment/inputs/assets", self.dir / "engine"
+        start, listed = inputs / "starter", inputs / "supplied.md"
+        stored = lambda *names: b"".join(len(n + "x").to_bytes(4, "little") + n.encode() + b"\0" for n in names)
+        for folder in ("Maps", "Props"):
+            (start / "Content" / folder).mkdir(parents=True)
+        (start / "UEGame.uproject").write_text("{}")
+        level, crate = start / "Content/Maps/Level.umap", start / "Content/Props/SM_Crate_02.uasset"
+        level.write_bytes(stored("/Game/Maps/Level", "/Game/Props/SM_Crate", "/Engine/BasicShapes/Cube", "/Script/Engine") +
+                          b"noise/Game/Not/AName\0")
+        crate.write_bytes(stored("/Game/Props/SM_Crate"))
+        listed.write_text("Maps and Props: made for this game")
+        self.assertEqual(self.run_("--check-assets")[0], 0)
+        self.assertEqual(self.g.asset_faults(start), [])
+        listed.write_text("Maps: made for this game")
+        self.assertEqual(self.run_("--check-assets")[0], 2)
+        listed.write_text("Maps and Props: made for this game")
+        crate.unlink()
+        self.assertIn("/game/props/sm_crate is missing; Level.umap uses it", self.g.asset_faults(start))
+        self.assertEqual(self.run_("--check-assets")[0], 2)
+        crate.write_bytes(b"version https://git-lfs.github.com/spec/v1\n")
+        self.assertIn("LFS", self.g.asset_faults(start)[0])
+        crate.write_bytes(stored("/BoughtPack/Wood", "/Inside/Wood", "/BuiltIn/Wood"))
+        for place in (engine / "Engine/Plugins/Marketplace/B/BoughtPack.uplugin", engine / "Engine/Plugins/BuiltIn/BuiltIn.uplugin",
+                      start / "Plugins/Inside/Inside.uplugin"):
+            place.parent.mkdir(parents=True)
+            place.write_text("{}")
+        faults = self.g.asset_faults(start, engine)
+        self.assertEqual(len(faults), 1, faults)
+        self.assertIn("boughtpack was installed into Unreal from a store", faults[0])
+
     def test_formula(self):
         for levels, want in (((1, 1, 0), 1.0), ((1, 1, 1), 0.65), ((0, 0, 1), 0.0)):
             self.assertEqual(self.g.total(self.rubric, dict(zip(("R01", "R02", "R03"), levels))), want)
@@ -386,12 +418,14 @@ print('{"type":"result"}')
 """
 
 
+@unittest.skipUnless(SHARED, "TASK_KIT_SHARED is not set")
 class RunModel(unittest.TestCase):
     def setUp(self):
         self.dir = Path(tempfile.mkdtemp()).resolve()
         self.addCleanup(shutil.rmtree, self.dir)
         package = self.dir / "task/package"
         shutil.copytree(GRADER.parent, package / "tests")
+        shutil.copytree(Path(SHARED) / "win_engine", package / "tests/grader/shared/win_engine")
         for folder in ("solution/project", "environment/inputs"):
             (package / folder).mkdir(parents=True)
         (package / "instruction.md").write_text("build it")
@@ -475,6 +509,16 @@ class RunModel(unittest.TestCase):
                      "Tell the maker", "NOT started"):
             self.assertIn(said, ran.stdout)
         self.assertFalse((self.dir / "task/runs/astra").exists())
+
+    def test_it_refuses_to_start_if_an_asset_is_missing(self):
+        maps = self.dir / "task/package/environment/inputs/assets/starter/Content/Maps"
+        maps.mkdir(parents=True)
+        (maps.parents[1] / "UEGame.uproject").write_text("{}")
+        (maps / "Level.umap").write_bytes((14).to_bytes(4, "little") + b"/Game/Props/A\0")
+        ran = self.run_()[0]
+        self.assertEqual(ran.returncode, 2)
+        for said in ("/game/props/a is missing", "Tell the maker", "NOT started"):
+            self.assertIn(said, ran.stdout)
 
     def test_it_refuses_to_start(self):
         (self.dir / "tests").mkdir()

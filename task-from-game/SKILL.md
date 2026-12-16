@@ -213,7 +213,8 @@ before a model run.
   comes out.
 - The start holds no part of the answer: nothing in its code, settings, names or history gives it away, and no copy or
   early version of the asset the model has to make.
-- `supplied.md` covers every asset in the start, and nothing in the start needs a download.
+- `grade.py --check-assets` passes: both ends hold every asset they use, and `supplied.md` lists what the model is given.
+  Run it as soon as both are in the package. If it stops, tell the maker what was missing and fix it.
 - A fresh agent, given only these files, has listed what it would build and what it would have to guess. Nothing scored
   is in the second list.
 - The maker has read the instructions and agrees with them.
@@ -303,10 +304,11 @@ from the same game.
 leave the others.
 
 Leave out `Binaries`, `Intermediate`, `Saved`, `DerivedDataCache`, `.git`, Python caches and every `PUT-HERE.txt`. Check
-that large files are real and not Git LFS pointers. Remove passwords, keys, personal names and paths from this PC.
+that large files are real and not Git LFS pointers. Keep `assets.md` and the `licences` folder in both ends. Remove passwords, keys, personal names and paths from this PC.
 
 **Last test.** Zip it, unzip it somewhere new, clear `C:\workspace`, `C:\tests` and `C:\logs`, and set up from that copy
-alone. Run `solve.ps1` and `grade.py --quick`, which must match the finished version's quick estimate, then `test.bat` on
+alone. Run `grade.py --check-assets` in it. Build and play its start, and look at it: nothing is missing, grey or
+checkered. Run `solve.ps1` and `grade.py --quick`, which must match the finished version's quick estimate, then `test.bat` on
 the untouched start, which must give 0. If any file in `tests\`, the inputs or the finished version changed since the
 second full check, do the full check again instead. The results in `evidence/` must come from the files you send. Put
 the maker's recording from the first review there too, as `playthrough.mp4`. If the finished version has changed since,
