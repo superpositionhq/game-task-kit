@@ -342,6 +342,16 @@ time.sleep(float(os.environ.get("SLEEPS", 0)))
 """
 
 
+CLAUDE = """#!%s
+import os, sys
+if sys.argv[1:] == ["auth", "status"]: sys.exit(0 if os.path.exists(os.environ["CLAUDE_CONFIG_DIR"] + "/in") else 1)
+if sys.argv[1:] == ["--version"]: print("claude test"); sys.exit()
+assert "build it" in sys.stdin.read() and sys.argv[sys.argv.index("--effort") + 1] == "xhigh" and "CODEX_HOME" not in os.environ
+os.makedirs("exports/project"); open("exports/project/UEGame.uproject", "w").write("{}")
+print('{"type":"result"}')
+"""
+
+
 class RunModel(unittest.TestCase):
     def setUp(self):
         self.dir = Path(tempfile.mkdtemp()).resolve()
@@ -355,19 +365,23 @@ class RunModel(unittest.TestCase):
         (self.dir / "bin").mkdir()
         (self.dir / "bin/codex").write_text(CODEX % sys.executable)
         (self.dir / "bin/codex").chmod(0o755)
-        for name in ("home", "clean"):
+        (self.dir / "bin/claude").write_text(CLAUDE % sys.executable)
+        (self.dir / "bin/claude").chmod(0o755)
+        for name in ("home", "clean", "claude-clean"):
             (self.dir / name).mkdir()
         (self.dir / "clean/in").write_text("")
+        (self.dir / "claude-clean/in").write_text("")
         source = (GRADER.parents[2] / "run_model.py").read_text()
         for old, new in ((r'Path(r"C:\workspace")', f'Path("{self.dir}/workspace")'),
                          (r'Path(r"C:\tests"), Path(r"C:\logs")', f'Path("{self.dir}/tests"), Path("{self.dir}/logs")'),
-                         (r'Path(r"C:\codex-clean")', f'Path("{self.dir}/clean")')):
+                         (r'Path(r"C:\codex-clean")', f'Path("{self.dir}/clean")'),
+                         (r'Path(r"C:\claude-clean")', f'Path("{self.dir}/claude-clean")')):
             self.assertIn(old, source)
             source = source.replace(old, new)
         (self.dir / "run_model.py").write_text(source)
 
-    def run_(self, name="astra", hours="1", **env):
-        ran = subprocess.run([sys.executable, "run_model.py", "--task", "task", "--game", "game", "--model", "m", "--run", name,
+    def run_(self, name="astra", hours="1", model="m", **env):
+        ran = subprocess.run([sys.executable, "run_model.py", "--task", "task", "--game", "game", "--model", model, "--run", name,
                               "--hours", hours], cwd=self.dir, capture_output=True, text=True,
                              env={**os.environ, "HOME": str(self.dir / "home"),
                                   "PATH": f"{self.dir}/bin{os.pathsep}{os.environ['PATH']}", **env})
@@ -385,6 +399,14 @@ class RunModel(unittest.TestCase):
         self.assertFalse((folder / "built/project/Saved").exists())
         self.assertTrue((self.dir / "workspace/inputs/GDD.md").is_file())
         self.assertEqual(self.run_()[0].returncode, 2)  # never written over
+
+    def test_claude_models_run_in_claude_code(self):
+        ran, result = self.run_("opus", model="claude-opus-5-5")
+        self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+        self.assertTrue(result["handed_back"] and result["run_in"].startswith("claude"))
+        (self.dir / "claude-clean/in").unlink()
+        shutil.rmtree(self.dir / "workspace")
+        self.assertIn("claude auth login", self.run_("opus2", model="claude-opus-5-5")[0].stdout)
 
     def test_spoiled_runs_are_found(self):
         for n, (says, key) in enumerate(((f"type {self.dir}/game/Source/a.cpp", "doesnt_count_because_it_opened"),

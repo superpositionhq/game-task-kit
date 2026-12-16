@@ -1,12 +1,13 @@
-"""Run one model once on a task, from a clean Codex, and keep everything.
+"""Run one model once on a task, from a clean Codex or Claude Code, and keep everything.
 
     python run_model.py --task <task folder> --model gpt-6.2-astra --run astra --hours 8 --game <the maker's game folder>
 
-It gives the model fresh inputs at C:\\workspace, notes what the run was made from, runs Codex at the highest thinking
-level this task uses (xhigh), stops it at the time limit, copies what it built to <task folder>\\runs\\<run>\\built, and
+A model whose name starts with "claude" runs in Claude Code, any other in Codex. It gives the model fresh inputs at
+C:\\workspace, notes what the run was made from, runs it at the xhigh thinking level, stops it at the time limit, copies what it built to <task folder>\\runs\\<run>\\built, and
 looks through the log for things that would spoil the run. Exit 0: the run is finished; read run.json. Exit 2: not started.
 
-Codex uses its own home, C:\\codex-clean, so it has none of this PC's chats, memories, settings or instructions.
+Each uses its own home, C:\\codex-clean or C:\\claude-clean, so it has none of this PC's chats, memories, settings or
+instructions.
 """
 import argparse
 import json
@@ -18,7 +19,8 @@ import sys
 import time
 from pathlib import Path
 
-WORK, MUST_NOT_EXIST, CLEAN = Path(r"C:\workspace"), (Path(r"C:\tests"), Path(r"C:\logs")), Path(r"C:\codex-clean")
+WORK, MUST_NOT_EXIST = Path(r"C:\workspace"), (Path(r"C:\tests"), Path(r"C:\logs"))
+CODEX_HOME, CLAUDE_HOME = Path(r"C:\codex-clean"), Path(r"C:\claude-clean")
 BUILT = ("Binaries", "Intermediate", "Saved", "DerivedDataCache")
 DOWNLOADS = re.compile(r"invoke-webrequest|invoke-restmethod|\bcurl(\.exe)? |\bwget |start-bitstransfer|pip3? install|"
                        r"npm (i|install) |winget |choco |git clone|https?://(?!localhost|127\.0\.0\.1)", re.I)
@@ -62,17 +64,26 @@ def main():
     parser.add_argument("--hours", type=float, default=8)
     args = parser.parse_args()
     package, out = args.task.resolve() / "package", args.task.resolve() / "runs" / args.run
-    codex = shutil.which("codex") or stop("codex is not installed, or not on PATH")
-    env = {**os.environ, "CODEX_HOME": str(CLEAN)}
+    if args.model.startswith("claude"):
+        name, setting, clean, signed_in, sign_in = "claude", "CLAUDE_CONFIG_DIR", CLAUDE_HOME, ["auth", "status"], "auth login"
+        command = ["-p", "--model", args.model, "--effort", "xhigh", "--output-format", "stream-json", "--verbose",
+                   "--permission-mode", "bypassPermissions", "--disable-slash-commands", "--strict-mcp-config",
+                   "--disallowedTools", "WebFetch,WebSearch"]
+    else:
+        name, setting, clean, signed_in, sign_in = "codex", "CODEX_HOME", CODEX_HOME, ["login", "status"], "login"
+        command = ["exec", "--json", "--ignore-user-config", "--skip-git-repo-check", "-s", "danger-full-access", "-c",
+                   "model_reasoning_effort=xhigh", "-m", args.model, "-C", str(WORK), "-"]
+    agent = shutil.which(name) or stop(f"{name} is not installed, or not on PATH")
+    env = {**os.environ, setting: str(clean)}
     if out.exists():
         stop(f"{out} is already there: every run is kept, so give this one another name")
     if here := [str(p) for p in MUST_NOT_EXIST if p.exists()]:
         stop(f"move {' and '.join(here)} away first: the model must not find the checker")
     if (WORK / "exports").exists() and any((WORK / "exports").iterdir()):
         stop(f"move what is in {WORK / 'exports'} away first")
-    CLEAN.mkdir(parents=True, exist_ok=True)
-    if subprocess.run([codex, "login", "status"], env=env, capture_output=True).returncode:
-        stop(f"the maker has to sign in once. In PowerShell:  $env:CODEX_HOME='{CLEAN}'; codex login")
+    clean.mkdir(parents=True, exist_ok=True)
+    if subprocess.run([agent, *signed_in], env=env, capture_output=True).returncode:
+        stop(f"the maker has to sign in once. In PowerShell:  $env:{setting}='{clean}'; {name} {sign_in}")
     made_from = subprocess.run([sys.executable, "-X", "utf8", str(package / "tests/grader/grade.py"), "--stamp", str(out)])
     if made_from.returncode:
         stop("could not note what this run is made from")
@@ -82,9 +93,7 @@ def main():
 
     started, log, timed_out = time.time(), out / "run.jsonl", False
     with (package / "instruction.md").open("rb") as text, log.open("wb") as said, (out / "errors.txt").open("wb") as bad:
-        proc = subprocess.Popen([codex, "exec", "--json", "--ignore-user-config", "--skip-git-repo-check", "-s",
-                                 "danger-full-access", "-c", "model_reasoning_effort=xhigh", "-m", args.model, "-C",
-                                 str(WORK), "-"], stdin=text, stdout=said, stderr=bad, env=env, cwd=WORK)
+        proc = subprocess.Popen([agent, *command], stdin=text, stdout=said, stderr=bad, env=env, cwd=WORK)
         print(f"{args.model} is running; its log is {log}", flush=True)
         try:
             proc.wait(timeout=args.hours * 3600)
@@ -98,8 +107,8 @@ def main():
     real = Path(os.path.expanduser("~"))
     spoiled, downloads = look_through(log, [args.task.resolve(), args.game.resolve(), *MUST_NOT_EXIST, real / ".codex",
                                             real / ".claude", real / ".agents"])
-    version = subprocess.run([codex, "--version"], capture_output=True, text=True).stdout.strip()
-    result = {"model": args.model, "thinking": "xhigh", "codex": version, "exit_code": proc.returncode,
+    version = subprocess.run([agent, "--version"], capture_output=True, text=True).stdout.strip()
+    result = {"model": args.model, "thinking": "xhigh", "run_in": f"{name} {version}", "exit_code": proc.returncode,
               "started": time.strftime("%Y-%m-%d %H:%M", time.localtime(started)),
               "minutes": round((time.time() - started) / 60, 1), "limit_hours": args.hours, "timed_out": timed_out,
               "handed_back": (out / "built/project/UEGame.uproject").is_file(),

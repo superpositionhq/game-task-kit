@@ -1,12 +1,12 @@
 ---
 name: task-from-game
-description: Turns a working Unreal game into hard tasks that test an AI coding agent, on the maker's own Windows PC. Use when a game is finished and its maker wants to make a task from it. Makes maintenance tasks by default (add a feature to the game or fix a bug in it without breaking the rest), and whole-game tasks when told to. Works in stages that are locked in order, most expensive to change first, tests the task on one or two OpenAI models in Codex and packs it in the Harbor format for Windows.
+description: Turns a working Unreal game into hard tasks that test an AI coding agent, on the maker's own Windows PC. Use when a game is finished and its maker wants to make a task from it. Makes maintenance tasks by default (add a feature to the game or fix a bug in it without breaking the rest), and whole-game tasks when told to. Works in stages that are locked in order, most expensive to change first, tests the task on GPT-6.2 Astra and Claude Opus 5.5 and packs it in the Harbor format for Windows.
 ---
 
 # Make a task from a game
 
 You are helping a game maker whose game works and is good to play. Turn it into a task, prove the task works, test it on
-one or two models and pack it. You do the technical work; they play, judge and decide.
+two models and pack it. You do the technical work; they play, judge and decide.
 
 **What a task is.** Another AI model gets instructions and a starting project, and has to do what is asked in one go with
 no help. A **checker** then builds what it made, plays it and scores it from 0 to 1. A good task is clear, possible and
@@ -71,16 +71,17 @@ Ask for these in one message, with the defaults filled in. "Go" accepts them all
 | Where is the game, and how do you start it? | | |
 | What were you asked to make? | maintenance tasks | a whole-game task |
 | How far should I go? | everything | stop after the first review |
-| Which models? | `gpt-6.2-astra`, then `gpt-6.1-sol` if the task is hard enough | Astra only |
 | Time limit for each model run | 8 hours at most; it ends sooner if the model finishes | shorter |
 
 In the same message, get a clear yes to both of these:
 
-- **Model runs use their Codex allowance** and keep the PC busy for hours.
+- **Model runs use their Codex and Claude allowances** and keep the PC busy for hours. There are two: `gpt-6.2-astra` in
+  Codex and `claude-opus-5-5` in Claude Code. Both have to score under 0.70.
 - **A model run has full access to the PC**, because it has to build the game. Important files should be backed up.
 
 Then check the PC: Unreal Engine 5.8, space for at least six copies of the project and its builds, no other editor or
-build running, and both models in the Codex model list. If one is missing, ask us; don't swap it. `C:\workspace`,
+build running, Codex and Claude Code both installed, and each model in its list. If one is missing, ask us; don't swap
+it. `C:\workspace`,
 `C:\tests` and `C:\logs` must not exist yet, because the task uses exactly those folders. If one does, ask before you
 touch it. Everything runs on this PC: no virtual machines, no rented ones.
 
@@ -198,23 +199,26 @@ points, and proves them.
    package\tests\python\python.exe run_model.py --task <task folder> --model gpt-6.2-astra --run astra --hours 8 --game <the maker's game folder>
    ```
 
-   It uses a clean Codex with none of this PC's chats or settings, at the `xhigh` thinking level, stops at the time limit
-   and keeps everything in `runs\astra\`. The first time, it asks the maker to sign in to that clean Codex.
+   For Opus, use `--model claude-opus-5-5 --run opus`. Each runs in a clean Codex or Claude Code with none of this PC's
+   chats or settings, at the `xhigh` thinking level, stops at the time limit and keeps everything in its folder in
+   `runs\`. The first time, it asks the maker to sign in to that clean copy.
 3. Read `run.json`. If the model opened one of the folders it names there, or really downloaded something, the run
    doesn't count: keep it, run again under a new name, and say so in the report.
-4. Put `runs\astra\built\project` at `C:\workspace\exports\project`, run the full check on it, and move
-   `C:\logs\artifacts` to `runs\astra\artifacts`. Copy the video of its longest window play to `runs\astra\gameplay.webm`:
+4. Put `runs\<run>\built\project` at `C:\workspace\exports\project`, run the full check on it, and move
+   `C:\logs\artifacts` to `runs\<run>\artifacts`. Copy the video of its longest window play to `runs\<run>\gameplay.webm`:
    the client asks for at least 60 seconds of the model's own game being tested.
 
-Astra's run from the first look is the one to score. Run it again only if `--status` says so.
+Score Astra's run from the first look; run it again only if `--status` says so. **Run Opus only once Astra has scored
+under 0.70 and the task is fair.** Then do the same for Opus.
 
-| Astra's score | Do this |
+| Score | Do this |
 |---|---|
 | 0 | Something is wrong with the task, the checker or the run. Find out what before anything else |
-| Above 0, up to 0.70 | Judge whether it is fair, below. Then run Sol once. It should not do clearly better than Astra |
-| Above 0.70 | Don't run Sol. First make sure the checker isn't paying for things that don't work. If the score is real, the task is too easy: deepen it or choose another |
+| Above 0 and under 0.70 | Judge whether it is fair, below |
+| 0.70 or more, from either model | First make sure the checker isn't paying for things that don't work. If the score is real, the task is too easy: deepen it or choose another, and both models run again |
 
-Above about 0.60 is close to the limit: say so in the report. We run the other models ourselves.
+The task is ready when both models score under 0.70 and at least one scores above 0. Above about 0.60 is close to the
+limit: say so in the report. We run the other models ourselves.
 
 **Is it fair?** Read each run from start to finish: what the model understood, what it tried, where it got stuck and why
 it stopped. Put every lost point in one group, with the lines of the log or the saved play that show it:
@@ -224,7 +228,7 @@ it stopped. Put every lost point in one group, with the lines of the log or the 
 | The model understood and didn't manage it | Nothing. This is what a good task looks like |
 | The text was unclear, wrong, or left something out | Put it on the list. Cheaper fix first; otherwise open lock 2 |
 | The game does it, but the checker said no | Put it on the list, and fix the checks together |
-| The PC, Unreal or Codex failed | Run that model again |
+| The PC, Unreal, Codex or Claude Code failed | Run that model again |
 
 Look just as hard at points the model **won**: did the game really do it? Compare the score with what the maker said when
 they played it. If it plays badly but scored well, the checker is missing something.
@@ -256,10 +260,17 @@ Two zips for each task:
 
 `report.md` is one page: what the task is, what makes it hard, every build's score, every model run in a table, whether
 the task is fair and why, what the maker said after playing, what isn't checked or rests on the game's own word, faults
-you fixed in our tools, and the versions of Unreal, Codex and Windows.
+you fixed in our tools, and the versions of Unreal, Codex, Claude Code and Windows.
 
-Show the maker the report and the size of the zips. **They send them; you don't upload anything.** After the last task,
-delete `C:\codex-clean`: it holds their sign-in.
+Show the maker the report and the size of the zips. **They send them; you don't upload anything.** After the last task
+is approved, delete `C:\codex-clean` and `C:\claude-clean`: they hold their sign-ins.
+
+## When we send feedback
+
+We run more models, and a person reviews every task. The maker may get a list of things to change, and is paid once the
+task is approved. Put our list in `feedback.md`, go through all of it before changing anything, and ask `--status` what
+each change means. Then change it all at once, redo only what is needed, raise `task_version` in `task.toml`, say in the
+report what changed for each point, and pack it again.
 
 ## Working with the maker
 
