@@ -116,6 +116,8 @@ it is, what makes it hard, and whether it was chosen, turned down (by whom and w
 - **Every asset may be passed on as a source file.** Read `asset-rules.md` and check the game's `assets.md` against it: a
   row for every asset from outside, with its licence. If the list is missing, make it. Replace what isn't allowed before
   stage 1, in both ends.
+- **Later chats follow the asset rules too.** If the game's `AGENTS.md` doesn't point to them, add the lines from section 2
+  of `build-game.md`.
 - **It works offline.** Everything the game uses is inside the project. Prove it once: ask the maker to turn the internet
   off, then build and play it from a clean copy.
 - Restart ten times in a row, use every menu from every state, quit from each, and do nothing for five minutes. Nothing

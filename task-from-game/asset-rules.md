@@ -14,6 +14,12 @@ The whole editable project is handed over, to us and to other companies who use 
 
 If one is no, find another asset. If you can't tell, leave it out or ask us.
 
+**If the maker just says "find me something",** these rules still hold, and the checking is your job, not theirs. Search the
+places below first, then anywhere else. Open the asset's own page and read its licence: a search result, a list on another
+site or your own memory doesn't count. Download from the maker's page, not from a copy on another site. Add its row to
+`assets.md` as you add the asset, then tell them what you used and its licence. If they ask for something that fails, or
+send you a file that does, say why and offer the closest one that passes.
+
 ## Licences
 
 | Use it | Don't use it |
