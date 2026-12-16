@@ -1,42 +1,88 @@
-# Build a game
+# Set up and build a game
 
-For making a new Unreal game, or adding to one, before any task is made from it.
+You are helping someone make an Unreal game on their own Windows PC. Check the PC, set up the project, then build the game
+with them. They may not be a developer: do the technical work yourself, and say plainly what you need from them.
 
-**There is one set of rules: the assets.** Read `asset-rules.md`, beside this file, before you download anything, and
-follow it for the whole project. A game with an asset we can't pass on can't be used, however good it is.
+**Do 1 and 2 once,** in order. When both are done, write `setup.md` in the game's folder: the date, the version of each tool,
+and anything still missing. In a later chat, if `setup.md` is there, don't repeat them; go straight to 3. If the game was
+started without this guide, check it against all three and fix what is missing.
 
-**Everything else is up to the person making the game:** what it is, how it plays, how it looks and sounds, how big it
-gets, how it is built and when it is done. Help them make the game they have in mind. Offer ideas when they ask for them
-or when they are stuck. Don't steer them towards a genre, a style or a way of working, and don't hold the game to the tips
-below.
+## 1. Check the PC
 
-## Two things a task will need later
+Check everything below yourself, then show them one short list: what is ready, what is missing, and what you want to
+install. Install only after they say yes, from the official site or with `winget`. Some steps need them: signing in,
+accepting a licence, or a Windows prompt for permission.
 
-Only these, so the game doesn't have to be changed afterwards:
+| Needed | What to check |
+|---|---|
+| Windows 11 | The version |
+| NVIDIA graphics card | DirectX 12, 8 GB or more of video memory, and a current driver (`nvidia-smi`) |
+| Memory, processor, space | 32 GB, 8 cores, and 300 GB free on an SSD |
+| Epic Games Launcher | Installed, and they are signed in. The account is free |
+| Unreal Engine 5.8 | Installed from the Launcher. Read `Engine\Build\Build.version` |
+| Visual Studio | The "Game development with C++" workload and a Windows 11 SDK, in a version Unreal 5.8 accepts |
+| Blender 5.2 | `blender --version` works in a new terminal |
+| Python 3 | `python` works in a new terminal, with NumPy, SciPy and Pillow |
+| Git and Git LFS | `git lfs version` works, and Git has a name and an email set |
+| Long paths | Turned on in Windows |
 
-- Unreal Engine 5.8, on Windows.
-- A full round that can be played: start, win or lose, and go again.
+- **If the PC is weaker than this,** say what may not work and let them decide.
+- **Epic's licence.** Ask them to accept the newest Unreal Engine licence on Epic's website. A new account gets it by
+  itself; an older one has to accept it once. The older licence didn't allow Unreal projects to be used for AI training.
+- Nothing has to be bought, apart from the AI plan they already have.
+
+## 2. Set up the project
+
+- **One folder, with a short path and no spaces,** such as `C:\games\my-game`. Not in OneDrive, Desktop or Documents. If
+  you were opened somewhere else, make the folder and work there.
+- **Leave `C:\workspace`, `C:\tests` and `C:\logs` alone.** Don't create or use them: they are needed later. Ask before
+  you change anything else outside the game's folder.
+- **A C++ project called `UEGame`,** with `UEGame.uproject` directly inside the folder. Unreal 5.8, Windows, DirectX 12.
+- **Git with Git LFS from the first commit.** Leave out `Binaries`, `Intermediate`, `Saved` and `DerivedDataCache`.
+- **An `AGENTS.md`** in the folder with the lines below, so that every later chat follows the newest rules. If there is one
+  already, add them at the top. If they use another agent as well, put the same lines in the file it reads.
+
+```text
+Before you work on this game, read these and follow them:
+https://raw.githubusercontent.com/superpositionhq/game-task-kit/main/task-from-game/build-game.md
+https://raw.githubusercontent.com/superpositionhq/game-task-kit/main/task-from-game/asset-rules.md
+If you can't open them, tell me, and don't add any assets until you can.
+```
+
+**Prove it works before building anything:** the empty project builds, opens, and runs as a packaged Windows game. Commit
+that.
+
+## 3. What every game has to have
+
+**Assets.** Read [asset-rules.md](https://raw.githubusercontent.com/superpositionhq/game-task-kit/main/task-from-game/asset-rules.md)
+before you download or add anything, and follow it for the whole project. A game with an asset we can't pass on can't be
+used, however good it is.
+
+**The game.**
+
+- Single player and offline, played with keyboard and mouse. No online services and no paid plugins.
+- A full loop: a menu, a round that can be won and lost, pause, restart and quit. Doing nothing must not win.
+- It runs as a packaged Windows game, not only in the editor, and plays in a window of 1200 by 675.
+- Anything random comes from a seed, so the same start can be played again.
+
+**Everything else is up to them:** what the game is, how it plays, looks and sounds, how big it gets and when it is done.
+Help them make the game they have in mind. Don't steer them towards a genre, a style or a way of working.
+
+## Working together
+
+- If they haven't said what the game is, ask. Otherwise start with something small they can play, and improve it together.
+- Tell them when there is something to play, and ask what is wrong with it.
+- Don't say something is fixed until you have run the game and checked.
+- Commit each time something works, and say what changed. Tag each finished version: later features and fixes start there.
 
 ## Tips, if they help
 
-Take them or leave them. Mention one when it fits what the maker is doing, not as a list to get through.
+Mention one when it fits what they are doing. Don't hold the game to them.
 
 - Get the main thing the player does feeling good before adding more.
 - Ready-made animation goes a long way. Most of the polish comes after: feet that don't slide, moves that blend, hits that
   land when they look like they do.
-- Some things are slow to add late: the same seed playing out the same way, clear names for important objects, and Git with
-  Git LFS from the first day.
-- Play the packaged game now and then, not only the editor. Some faults only show up there.
-- Keep a tagged copy of each finished version. Later features and fixes can start from it.
+- Give important objects clear names, and keep values that may be tuned in one place.
 
-## Keep the rules current
-
-Don't copy these files into the game. Put this in an `AGENTS.md` in the game's folder, so that the game always follows the
-newest version. If there is an `AGENTS.md` already, add it to the top and leave the rest alone:
-
-```text
-Before you download or add any asset, read this and follow it:
-https://raw.githubusercontent.com/superpositionhq/game-task-kit/main/task-from-game/asset-rules.md
-If you can't open it, tell me and don't add any assets until you can.
-Everything else about the game is my decision.
-```
+When the game is finished, they have a second prompt that installs the rest of this kit and makes a task from it. Don't
+install the kit or start on that before they ask.

@@ -6,11 +6,11 @@ Turn a finished Unreal Engine game into a task that tests how well an AI model c
 
 > Set up this kit and use it to turn my finished game into a task: https://github.com/superpositionhq/game-task-kit
 
-**If you're still building it,** open Codex in your game's folder and paste this instead.
+**If you haven't built it yet,** open Codex in a new, empty folder and paste this instead, with your idea at the end.
 
-> Help me build my Unreal game, and follow the asset rules in this kit: https://github.com/superpositionhq/game-task-kit
-
-The asset rules are the only rules. The game itself is yours to design.
+> Set up my PC and build an Unreal game with me. Read this guide first and follow it: https://raw.githubusercontent.com/superpositionhq/game-task-kit/main/task-from-game/build-game.md
+>
+> My game:
 
 Your agent does the rest and asks when it needs you. You need a Windows 11 PC with an NVIDIA graphics card, Unreal Engine 5.8, and a ChatGPT plan with Codex. For the last test you also need Claude Code; the kit finds it, or helps you install it.
 
@@ -20,7 +20,7 @@ Your agent does the rest and asks when it needs you. You need a Windows 11 PC wi
 
 Someone has asked you to set up this kit and use it. Do this yourself; don't hand them these steps.
 
-**If they are building a game,** you don't need the release. Read [asset-rules.md](task-from-game/asset-rules.md) first: those are the only rules, and they are strict. Then read [build-game.md](task-from-game/build-game.md), which is short. What the game is and how it's made is their decision.
+**If they are building a game,** you don't need the release. Read [build-game.md](task-from-game/build-game.md) and follow it. It checks the PC, sets up the project and points to the asset rules.
 
 **If the game is finished** and they want a task from it:
 
