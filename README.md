@@ -2,9 +2,15 @@
 
 Turn a finished Unreal Engine game into a task that tests how well an AI model can work on it: add a feature or fix a bug without breaking the rest.
 
-**Using it:** paste this into Codex.
+**If your game is finished,** paste this into Codex.
 
 > Set up this kit and use it to turn my finished game into a task: https://github.com/superpositionhq/game-task-kit
+
+**If you're still building it,** open Codex in your game's folder and paste this instead.
+
+> Help me build my Unreal game, and follow the asset rules in this kit: https://github.com/superpositionhq/game-task-kit
+
+The asset rules are the only rules. The game itself is yours to design.
 
 Your agent does the rest and asks when it needs you. You need a Windows 11 PC with an NVIDIA graphics card, Unreal Engine 5.8, and a ChatGPT plan with Codex. For the last test you also need Claude Code; the kit finds it, or helps you install it.
 
@@ -13,6 +19,10 @@ Your agent does the rest and asks when it needs you. You need a Windows 11 PC wi
 ## For the agent
 
 Someone has asked you to set up this kit and use it. Do this yourself; don't hand them these steps.
+
+**If they are building a game,** you don't need the release. Read [asset-rules.md](task-from-game/asset-rules.md) first: those are the only rules, and they are strict. Then read [build-game.md](task-from-game/build-game.md), which is short. What the game is and how it's made is their decision.
+
+**If the game is finished** and they want a task from it:
 
 1. **Download the release, not this repository.** A clone, or GitHub's "Download ZIP", is missing the programs the checker needs (Python, FFmpeg, Tesseract). In PowerShell, in a folder with a short path such as `C:\game-task-kit`:
 
@@ -31,6 +41,6 @@ Before you install anything else, or run an AI model on their PC, ask them and s
 
 | Folder | What it is |
 |---|---|
-| `task-from-game/` | The instructions the agent follows, and the template for a task |
+| `task-from-game/` | The instructions the agent follows, for building a game and for making a task from it, and the template for a task |
 | `tests/` | Tests for the checker and the model runner |
 | `tools/` | Builds the zip for a release |

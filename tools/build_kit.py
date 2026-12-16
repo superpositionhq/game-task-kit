@@ -17,7 +17,7 @@ PIECES = {"win_engine": GRADER, "win_game_exit": GRADER, "win_package": GRADER, 
           "win_tesseract": GRADER, "win_python": "template/tests/"}
 LEAVE_OUT = {"proof", "vm", "__pycache__", "README.md", ".DS_Store", ".gitignore"}
 POINTER = b"version https://git-lfs.github.com/spec/"
-OURS = re.compile(r"\bGA-?\d{3}\b|\bgs://|[A-Za-z]:\\Users\\|/Users/|superpositionhq", re.I)
+OURS = re.compile(r"\bGA-?\d{3}\b|\bgs://|[A-Za-z]:\\Users\\|/Users/|superpositionhq(?!/game-task-kit)", re.I)
 
 
 def main():

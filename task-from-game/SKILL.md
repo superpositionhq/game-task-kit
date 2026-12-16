@@ -25,6 +25,8 @@ project with the work done well. The task is the gap between them.
 Make maintenance tasks unless the maker says they have been assigned a whole game. Don't offer the choice and don't
 switch by yourself. If a game has no good maintenance task in it, read `add-to-game.md`. Read only the file you need.
 
+If there is no finished game yet, read `build-game.md` and make one first.
+
 ## The rule everything follows
 
 Some things cost far more to change than others. Most expensive first:
@@ -105,14 +107,9 @@ touch it. Everything runs on this PC: no virtual machines, no rented ones.
 - **The maker plays the packaged game** for a full round. If something is wrong that isn't going to be the task, fix it
   now. It has to have a full loop: play, win or lose, try again.
 - **The project file has to be called `UEGame.uproject`.** Rename it. Its C++ module can keep its name.
-- **Every asset may be passed on as a source file,** to us and to other companies who use it to test and train AI. The
-  task holds the whole project, not only the packaged game. List each one in `assets.md`: where it came from, its licence,
-  and what that licence allows. The client refuses anything whose permission can't be shown.
-  - Fine: what the maker made, what their scripts made (Blender, Python), and CC0.
-  - Ask us first: anything from Fab, Megascans, MetaHuman or another store or library, free or paid, anything that asks for
-    credit, and anything made with an AI art or sound service.
-  - Not allowed: anything marked NoAI, for personal or non-commercial use only, or taken from another game or film.
-  - Replace what isn't allowed before stage 1, in both ends.
+- **Every asset may be passed on as a source file.** Read `asset-rules.md` and check the game's `assets.md` against it: a
+  row for every asset from outside, with its licence. If the list is missing, make it. Replace what isn't allowed before
+  stage 1, in both ends.
 - Restart ten times in a row, use every menu from every state, quit from each, and do nothing for five minutes. Nothing
   breaks.
 - The same start with the same seed plays out the same way twice. If that can't be fixed safely, check results over
