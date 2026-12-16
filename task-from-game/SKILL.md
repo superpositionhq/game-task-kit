@@ -177,12 +177,23 @@ a file format needs. Sizes the model can't guess go in the plan of the level. A 
 a setting from the game's code, stays out: say what happens instead. Write "a hard shot from halfway reaches the goal
 before the keeper can get set", not the speed.
 
-**Never tell the model how it is marked.** No tolerance, pass mark or limit that a check uses, in any file the model gets:
-the instructions, `GDD.md`, `supplied.md` or the notes on the pictures. It gives the answer away and makes the task far too
-easy. Say what should happen: "his foot meets the ball", not "his foot is within 5 cm of the ball". If a check isn't fair
-without the number, loosen the check or drop it. `tests\grader\grade.py --check-text` refuses the plain cases and lists
-lines that might be one. Read each of those: a rule of the game stays ("first to five", "the shield lasts 10 seconds"), and
-anything that says how close is close enough comes out. `run_model.py` won't start while it refuses.
+**Never tell the model how it is marked.** It gives the answer away and makes the task far too easy. This goes for
+everything the model gets: the instructions, a design document, `supplied.md`, the notes on the pictures, and any document
+inside the starting project.
+
+- **A rule of the game stays, with its number,** even if a check tests it: "the keeper may hold the ball for 6 seconds",
+  "first to five", "the shield costs 50 gold". The model can't guess these, and a player would be told them.
+- **How close is close enough comes out:** "his foot is within 5 cm of the ball", "the restart comes after 6 seconds, give or
+  take half a second". Say what should happen: "his foot meets the ball". If a check isn't fair without the number, loosen
+  the check or drop it.
+- **Not sure?** Ask whether the number is how the game works or how we measure it. Only the first may stay.
+
+`tests\grader\grade.py --check-text` refuses the plain cases and lists lines that might be one. Read each of those and
+decide with the rule above.
+
+**Run it as soon as you have written or changed any of those files,** not only before a model run. `run_model.py` runs it
+again and won't start the model while it refuses. **Never let that pass in silence:** tell the maker straight away that it
+stopped, which file and line, why, and the wording you are changing it to. Then fix it and carry on.
 
 **Say what ends a round:** what is a win, a loss and a draw. **Be careful with "never" and "always":** if the finished
 version breaks the rule even once, the rule is wrong.

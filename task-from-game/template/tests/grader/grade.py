@@ -16,6 +16,7 @@ Exit 0: a score was written. Exit 2: the PC, Unreal or this checker failed; ther
 """
 import argparse
 import hashlib
+import html
 import json
 import math
 import os
@@ -24,6 +25,7 @@ import subprocess
 import sys
 import time
 import traceback
+import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -125,37 +127,68 @@ def total(items, levels):
 
 UNIT = r"(%|percent|mm|cm|centimet\w+|m|met(er|re)s?|units?|uu|degrees?|°|pixels?|px|frames?|ms|milliseconds?|s|seconds?)(?![\w])"
 AMOUNT = r"(\d[\d.,]*|half|an?|one|two|three|four|five|ten)( an?)?[ -]?"
-TELLS = re.compile(r"toleranc|±|\+/-|plus or minus|give or take|pass[- ]marks?\b|margins? of error|error margin|"
-                   r"\b(differ|vary|deviate|be off|be out) by (up to|at most|no more than|less than) ", re.I)
-MIGHT_TELL = re.compile(r"\b(within|to within|at least|at most|no more than|no less than|less than|more than|under|over|up to|"
+TELLS = re.compile(r"toleranc|pass[- ]marks?\b|margins? of error|error margin", re.I)
+MIGHT_TELL = re.compile(r"±|\+/-|plus or minus|give or take|\b(differ|vary|deviate|be off|be out) by (up to|at most|no more "
+                        r"than|less than) |\b(within|to within|at least|at most|no more than|no less than|less than|more than|under|over|up to|"
                         r"closer than|accurate to)( about)? " + AMOUNT + UNIT, re.I)
 
 
+DOCUMENTS = {".md", ".txt", ".docx", ".html", ".htm", ".rtf", ".csv", ".json", ".yaml", ".yml"}
+CANT_READ = {".pdf", ".doc", ".odt", ".pptx", ".xlsx"}
+
+
+def words(path):
+    """A document's text. Word files are zips; their paragraphs become lines."""
+    if path.suffix.lower() != ".docx":
+        return path.read_text(encoding="utf-8-sig", errors="replace")
+    with zipfile.ZipFile(path) as z:
+        return html.unescape(re.sub(r"<[^>]+>", "", re.sub(r"</w:p>", "\n", z.read("word/document.xml").decode("utf-8"))))
+
+
 def told(root):
-    """Where the files the model gets say how it is marked: (certain, possible). The game's own files are left out."""
-    assets = root / "environment" / "inputs"
-    files = [root / "instruction.md"] + [p for p in sorted(assets.rglob("*")) if p.suffix.lower() in (".md", ".txt")
-                                         and "starter" not in p.relative_to(assets).parts]
-    found = ([], [])
-    for p in files:
-        text = re.sub(r"\s", " ", p.read_text(encoding="utf-8-sig", errors="replace"))  # a sentence can run over two lines
-        lines = p.read_text(encoding="utf-8-sig", errors="replace")
-        for pattern, into in zip((TELLS, MIGHT_TELL), found):
+    """Where any document the model gets says how it is marked: (certain, possible, documents this can't read).
+
+    That is the instructions and every document in the inputs, with those inside the starting project. Its code, settings
+    and data are left out, and what a plugin's own documents say is only ever listed."""
+    inputs, certain, possible, unread = root / "environment" / "inputs", [], [], []
+    for p in [root / "instruction.md"] + sorted(inputs.rglob("*")):
+        rel, kind = p.relative_to(root), p.suffix.lower()
+        in_game = "starter" in rel.parts
+        if not p.is_file() or BUILT & set(rel.parts) or (in_game and kind in {".csv", ".json", ".yaml", ".yml"}):
+            continue
+        if kind in CANT_READ:
+            unread.append(rel.as_posix())
+        if kind not in DOCUMENTS:
+            continue
+        try:
+            raw = words(p)
+        except (zipfile.BadZipFile, KeyError, OSError):
+            unread.append(rel.as_posix())
+            continue
+        text = re.sub(r"\s", " ", raw)  # the same length, so places match; a sentence can run over two lines
+        for pattern, into in ((TELLS, possible if "Plugins" in rel.parts else certain), (MIGHT_TELL, possible)):
             for m in pattern.finditer(text):
                 around = text[max(0, m.start() - 60):m.end() + 40].strip()
-                into.append(f"{p.relative_to(root).as_posix()} line {lines.count(chr(10), 0, m.start()) + 1}: ...{around}...")
-    return found
+                into.append(f'{rel.as_posix()}, line {raw.count(chr(10), 0, m.start()) + 1}: "...{around}..."')
+    return certain, possible, unread
 
 
 def check_text(root):
     if not (root / "instruction.md").is_file():
         raise CheckerError("run this from the package folder's tests\\grader, not from C:\\tests")
-    certain, possible = told(root)
+    certain, possible, unread = told(root)
+    if unread:
+        say("This can't open these, so read them yourself, or turn them into .md files:\n  " + "\n  ".join(unread))
     if possible:
-        say("Read each of these. A rule of the game may stay; how close is close enough may not:\n  " + "\n  ".join(possible))
+        say("Read each of these. A rule of the game stays, with its number; how close is close enough comes out:\n  " + "\n  ".join(possible))
     if certain:
-        raise CheckerError("the model is told how it is marked. Take these out:\n  " + "\n  ".join(certain))
-    say("no tolerance or pass mark found" + (", apart from the lines to read above" if possible else ""))
+        print("\nSTOPPED: the model would be told how its work is marked.\n\nWhere:\n  " + "\n  ".join(certain) +
+              "\n\nWhy it matters: a tolerance or a pass mark gives the answer away and makes the task far too easy."
+              "\nWhat to do: say what should happen instead, without the number. If a check isn't fair without it, loosen or "
+              "drop the check. If it is really a rule of the game, keep its number and use another word.\nTell the maker now: which file, which line, why, and the new wording.\n", flush=True)
+        return 2
+    say("no tolerance or pass mark found" + (", apart from what is listed above" if possible or unread else ""))
+    return 0
 
 
 # --- the project ------------------------------------------------------------------------------------------------------
@@ -499,8 +532,7 @@ def main():
             say(f"remembered {args.remember_start}")
             return 0
         if args.check_text:
-            check_text(TESTS.parent)
-            return 0
+            return check_text(TESTS.parent)
         if args.stamp:
             args.stamp.mkdir(parents=True, exist_ok=True)
             (args.stamp / "made_from.json").write_text(json.dumps(package_marks()), encoding="utf-8")

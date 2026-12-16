@@ -93,7 +93,8 @@ folder, stamp it, and keep that build's project beside it: `--update` needs it a
 - **If a check is stricter than the text, change the check.** Leave room in every pass mark: don't take it straight from
   the finished version.
 - **If a check needs an exact size the model was never given, loosen the check or drop it.** Never add a tolerance, a pass
-  mark or a centimetre to the text to make a check fair. This has no exceptions: `SKILL.md`, stage 2, says why.
+  mark or a centimetre to the text to make a check fair. Only a rule of the game keeps its number: see `SKILL.md`,
+  stage 2.
 - **Every check is a measurement.** Never ask an AI model to judge.
 - If something never came up in one match, look at another before failing it.
 - **Count the plays.** Say how many were planned, finished and broke. One that didn't finish is not met: it is never left

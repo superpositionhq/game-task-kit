@@ -15,6 +15,7 @@ import tempfile
 import threading
 import time
 import unittest
+import zipfile
 from pathlib import Path
 
 GRADER = Path(__file__).resolve().parents[1] / "task-from-game/template/tests/grader"
@@ -98,18 +99,32 @@ class Kit(unittest.TestCase):
         refs.mkdir(parents=True)
         for fine in ("First to five wins.", "The window is 1200 by 675.", "A hard shot from halfway beats the keeper."):
             text.write_text(fine)
-            self.assertEqual(self.g.told(self.dir), ([], []), fine)
-        for rule in ("The shield lasts at most 10 seconds.", "His foot is within\n5 cm of the ball.", "within half a second of it"):
+            self.assertEqual(self.g.told(self.dir), ([], [], []), fine)
+        for rule in ("The shield lasts at most 10 seconds.", "His foot is within\n5 cm of the ball.", "within half a second of it",
+                     "Damage is 10 ± 2.", "The keeper may hold the ball for at most 6 seconds.", "It may differ by up to 10%."):
             text.write_text(rule)
-            certain, possible = self.g.told(self.dir)
+            certain, possible, _ = self.g.told(self.dir)
             self.assertTrue(possible and not certain, rule)
             self.assertEqual(self.run_("--check-text")[0], 0)
-        for bad in ("A tolerance of 5 cm.", "40 cm ± 3", "It may differ by up to 10%.", "The pass mark is 0.8."):
+        for bad in ("A tolerance of 5 cm.", "The pass mark is 0.8.", "with a 5% margin of error"):
             text.write_text(bad)
             self.assertEqual(self.run_("--check-text")[0], 2, bad)
         text.write_text("build it")
-        (refs / "README.md").write_text("Colours match, with some tolerance.")
-        self.assertEqual(self.run_("--check-text")[0], 2)
+        game = refs.parent / "starter"
+        (game / "Plugins/x").mkdir(parents=True)
+        (game / "a.cpp").write_text("float Tolerance = 5;")
+        (game / "Plugins/x/README.md").write_text("Sets the tolerance.")
+        self.assertEqual(self.run_("--check-text")[0], 0)
+        for place in (refs / "README.md", refs.parent / "GDD.md", game / "design.md"):
+            place.write_text("Colours match, with some tolerance.")
+            self.assertEqual(self.run_("--check-text")[0], 2, place)
+            place.unlink()
+        with zipfile.ZipFile(game / "design.docx", "w") as z:
+            z.writestr("word/document.xml", "<w:p><w:t>One</w:t></w:p><w:p><w:t>A toler</w:t><w:t>ance of 5 cm</w:t></w:p>")
+        self.assertIn("design.docx, line 2", self.g.told(self.dir)[0][0])
+        (game / "design.docx").unlink()
+        (refs.parent / "design.pdf").write_bytes(b"%PDF")
+        self.assertEqual(self.g.told(self.dir)[2], ["environment/inputs/assets/design.pdf"])
 
     def test_formula(self):
         for levels, want in (((1, 1, 0), 1.0), ((1, 1, 1), 0.65), ((0, 0, 1), 0.0)):
@@ -456,7 +471,9 @@ class RunModel(unittest.TestCase):
         (self.dir / "task/package/environment/inputs/GDD.md").write_text("The ball lands there, with a tolerance of 10 cm.")
         ran = self.run_()[0]
         self.assertEqual(ran.returncode, 2)
-        self.assertIn("must not be told", ran.stdout)
+        for said in ("environment/inputs/GDD.md, line 1", "with a tolerance of 10 cm", "Why it matters", "What to do",
+                     "Tell the maker", "NOT started"):
+            self.assertIn(said, ran.stdout)
         self.assertFalse((self.dir / "task/runs/astra").exists())
 
     def test_it_refuses_to_start(self):
