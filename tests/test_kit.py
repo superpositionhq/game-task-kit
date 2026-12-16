@@ -408,6 +408,18 @@ class RunModel(unittest.TestCase):
         shutil.rmtree(self.dir / "workspace")
         self.assertIn("claude auth login", self.run_("opus2", model="claude-opus-5-5")[0].stdout)
 
+    def test_claude_is_found_where_its_installer_puts_it(self):
+        place = self.dir / "home/.local/bin"
+        place.mkdir(parents=True)
+        shutil.move(self.dir / "bin/claude", place / "claude")
+        path = f"{self.dir}/bin{os.pathsep}/usr/bin{os.pathsep}/bin"
+        self.assertEqual(self.run_("opus", model="claude-opus-5-5", PATH=path)[0].returncode, 0)
+        (place / "claude").unlink()
+        shutil.rmtree(self.dir / "workspace")
+        ran = self.run_("opus2", model="claude-opus-5-5", PATH=path)[0]
+        self.assertEqual(ran.returncode, 2)
+        self.assertIn("winget install Anthropic.ClaudeCode", ran.stdout)
+
     def test_spoiled_runs_are_found(self):
         for n, (says, key) in enumerate(((f"type {self.dir}/game/Source/a.cpp", "doesnt_count_because_it_opened"),
                                          (str(self.dir / "home/.codex/sessions").replace("/", "\\\\"),

@@ -12,7 +12,7 @@ Turn a finished Unreal Engine game into a task that tests how well an AI model c
 
 It makes maintenance tasks unless you tell it you've been assigned a whole-game task.
 
-You need a Windows 11 PC with an NVIDIA graphics card, Unreal Engine 5.8, a ChatGPT plan with Codex and a Claude plan with Claude Code. Back up your important files first: the AI runs get full access to your PC.
+You need a Windows 11 PC with an NVIDIA graphics card, Unreal Engine 5.8, and a ChatGPT plan with Codex. For the last test you also need Claude Code; the kit finds it, or helps you install it. Back up your important files first: the AI runs get full access to your PC.
 
 **This is an early version.** If a tool breaks, tell us what you were doing and what it said.
 

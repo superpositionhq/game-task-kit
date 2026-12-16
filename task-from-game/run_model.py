@@ -31,6 +31,14 @@ def stop(why):
     sys.exit(2)
 
 
+def find(name):
+    """The program, on PATH or where its installer puts it. A program installed a moment ago is not on PATH yet."""
+    home = Path(os.path.expanduser("~"))
+    npm = Path(os.environ.get("APPDATA", home / "AppData/Roaming")) / "npm"
+    places = [home / ".local/bin" / f"{name}.exe", home / ".local/bin" / name, npm / f"{name}.cmd"]
+    return shutil.which(name) or next((str(p) for p in places if p.is_file()), None)
+
+
 def plain(text):
     """Paths written one way, whatever way the log escapes them."""
     return re.sub(r"[\\/]+", "/", text).lower()
@@ -73,7 +81,8 @@ def main():
         name, setting, clean, signed_in, sign_in = "codex", "CODEX_HOME", CODEX_HOME, ["login", "status"], "login"
         command = ["exec", "--json", "--ignore-user-config", "--skip-git-repo-check", "-s", "danger-full-access", "-c",
                    "model_reasoning_effort=xhigh", "-m", args.model, "-C", str(WORK), "-"]
-    agent = shutil.which(name) or stop(f"{name} is not installed, or not on PATH")
+    install = {"claude": "winget install Anthropic.ClaudeCode", "codex": "winget install OpenAI.Codex"}[name]
+    agent = find(name) or stop(f"{name} is not installed. With the maker's OK, in PowerShell:  {install}")
     env = {**os.environ, setting: str(clean)}
     if out.exists():
         stop(f"{out} is already there: every run is kept, so give this one another name")

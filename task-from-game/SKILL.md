@@ -80,8 +80,9 @@ In the same message, get a clear yes to both of these:
 - **A model run has full access to the PC**, because it has to build the game. Important files should be backed up.
 
 Then check the PC: Unreal Engine 5.8, space for at least six copies of the project and its builds, no other editor or
-build running, Codex and Claude Code both installed, and each model in its list. If one is missing, ask us; don't swap
-it. `C:\workspace`,
+build running, and `gpt-6.2-astra` in the Codex model list. If it is missing, ask us; don't swap it. Claude Code is only
+needed for the Opus run: if the maker doesn't have it, ask them to let you install it (`run_model.py` says how) and to
+sign in. If they have no Claude plan that can run it, do everything else and write in the report that we have to run Opus. `C:\workspace`,
 `C:\tests` and `C:\logs` must not exist yet, because the task uses exactly those folders. If one does, ask before you
 touch it. Everything runs on this PC: no virtual machines, no rented ones.
 
@@ -209,7 +210,8 @@ points, and proves them.
    the client asks for at least 60 seconds of the model's own game being tested.
 
 Score Astra's run from the first look; run it again only if `--status` says so. **Run Opus only once Astra has scored
-under 0.70 and the task is fair.** Then do the same for Opus.
+under 0.70 and the task is fair.** Then do the same for Opus. If it stops because their Claude plan ran out, that run
+doesn't count: run it again once the allowance is back, or leave it to us and say so.
 
 | Score | Do this |
 |---|---|
