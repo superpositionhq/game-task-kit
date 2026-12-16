@@ -38,13 +38,10 @@ def matches(plays):
     return [p for name, p in plays.items() if name.startswith("match_")]
 
 
-def runs(plays):
-    """Whether the game really plays. Every item about looks starts with: if not runs(plays): return 0, "..." """
-    return any(p.ok for p in matches(plays))
-
-
 # Each check gets the saved plays by name and returns (level, why). It reads; it never plays.
 # A deduction returns 1 when the fault was seen and 0 when it was not.
+# No evidence never earns a point: with nothing to look at, return 0 and say so. If our own key press never reached the
+# game, raise an error instead: that is the checker's fault. No check reads another check's result.
 # The status file is the game's own word. Back it up with something the checker saw: a picture, a key and what followed.
 
 # Every planned match counts, also one that crashed, so a crash costs points here and is not a deduction as well.

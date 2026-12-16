@@ -308,8 +308,8 @@ that large files are real and not Git LFS pointers. Keep `assets.md` and the `li
 
 **Last test.** Zip it, unzip it somewhere new, clear `C:\workspace`, `C:\tests` and `C:\logs`, and set up from that copy
 alone. Run `grade.py --check-assets` in it. Build and play its start, and look at it: nothing is missing, grey or
-checkered. Run `solve.ps1` and `grade.py --quick`, which must match the finished version's quick estimate, then `test.bat` on
-the untouched start, which must give 0. If any file in `tests\`, the inputs or the finished version changed since the
+checkered. Run `solve.ps1` and `grade.py --quick`, which must match the finished version's quick estimate, then the same on
+the untouched start, which must give 0 and pass `grade.py --baseline C:\logs\artifacts --quick`. If any file in `tests\`, the inputs or the finished version changed since the
 second full check, do the full check again instead. The results in `evidence/` must come from the files you send. Put
 the maker's recording from the first review there too, as `playthrough.mp4`. If the finished version has changed since,
 ask them to record it again.

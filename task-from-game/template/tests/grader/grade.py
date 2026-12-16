@@ -8,7 +8,7 @@
   grade.py --stamp <folder>     note which game and inputs a saved result or model run is made from (run it from the
                                 package folder, before the model run or when the result is saved)
   grade.py --status <task folder>   what is out of date in results\\ and runs\\, and the least that has to be redone
-  grade.py --remember-start <project folder>   record the untouched starting project, which always scores 0
+  grade.py --baseline <folder>  from the untouched start's saved plays: refuse if any item pays or charges it
   grade.py --check-rubric       check rubric.json against the client's rules
   grade.py --check-assets       find assets the package uses but doesn't hold, and supplied ones that aren't listed
   grade.py --check-text         refuse tolerances and pass marks in what the model is given (from the package folder)
@@ -40,7 +40,6 @@ sys.path.insert(0, str(HERE))
 PROJECT = Path(r"C:\workspace\exports\project")
 REWARD = Path(r"C:\logs\verifier\reward.json")
 ARTIFACTS = Path(r"C:\logs\artifacts")
-START = HERE / "start.json"
 BUILT = {"Binaries", "Intermediate", "Saved", "DerivedDataCache", ".git", ".vs"}
 
 TIME_LIMIT = 115 * 60  # seconds for a whole check; the client stops it at two hours
@@ -512,12 +511,8 @@ def finish(reward, rows, reason="", quick=False):
 
 
 def grade(items, checks, quick):
-    if not START.is_file():
-        raise CheckerError("start.json is missing: run --remember-start on the starting project once")
     if not (PROJECT / "UEGame.uproject").is_file():
         return finish(0.0, [], "there is no UEGame.uproject in the hand-back", quick)
-    if digest(PROJECT) == json.loads(START.read_text(encoding="utf-8")):
-        return finish(0.0, [], "the starting project was handed back unchanged", quick)
     if (ARTIFACTS / "plays").exists():
         raise CheckerError(f"{ARTIFACTS} still holds an earlier grade: move it away first")
     ARTIFACTS.mkdir(parents=True, exist_ok=True)
@@ -530,6 +525,22 @@ def grade(items, checks, quick):
     play_all(exe, checks, chosen(checks, quick), ARTIFACTS / "plays")
     finish(*score(items, checks, ARTIFACTS, quick), quick=quick)
     say(f"built, played and scored in {(time.monotonic() - started) / 60:.0f} minutes")
+
+
+def baseline(items, checks, folder, quick):
+    """The untouched start has to earn nothing from the checks themselves. A total of 0 isn't enough: points can hide
+    behind deductions."""
+    _, rows = score(items, checks, folder, quick)
+    paid = [r for r in rows if r["level"]]
+    if paid:
+        print("\nSTOPPED: the checker doesn't give the untouched start a clean zero.\n\nWhich items:\n  " + "\n  ".join(
+            f"{r['id']} ({r['weight']:+}): {r['description']} Level {r['level']}: {r['why']}" for r in paid) +
+              "\n\nWhy it matters: those points measure what was already there, not what the model did.\nWhat to do: make the "
+              "check look for the change itself, or take the item out. Never make the start score 0 by recognising it.\n"
+              "Tell the maker now: which items, and what you changed.\n", flush=True)
+        return 2
+    say(f"the untouched start earns nothing and loses nothing on all {len(rows)} items" + (" (quick plays only)" if quick else ""))
+    return 0
 
 
 def out_of_date(folder, checks, quick):
@@ -601,16 +612,12 @@ def main():
     parser.add_argument("--update", type=Path)
     parser.add_argument("--stamp", type=Path)
     parser.add_argument("--status", type=Path)
-    parser.add_argument("--remember-start", type=Path)
+    parser.add_argument("--baseline", type=Path)
     parser.add_argument("--check-rubric", action="store_true")
     parser.add_argument("--check-text", action="store_true")
     parser.add_argument("--check-assets", action="store_true")
     args = parser.parse_args()
     try:
-        if args.remember_start:
-            START.write_text(json.dumps(digest(args.remember_start)), encoding="utf-8")
-            say(f"remembered {args.remember_start}")
-            return 0
         if args.check_text:
             return check_text(TESTS.parent)
         if args.check_assets:
@@ -620,7 +627,7 @@ def main():
             (args.stamp / "made_from.json").write_text(json.dumps(package_marks()), encoding="utf-8")
             say(f"stamped {args.stamp}")
             return 0
-        saved = args.rescore or args.update or args.status
+        saved = args.rescore or args.update or args.status or args.baseline
         if not saved and not args.check_rubric and not args.quick and REWARD.exists():
             REWARD.unlink()
         if args.status:
@@ -632,6 +639,8 @@ def main():
             say(f"rubric.json is allowed: {len(items)} items")
             return 0
         import checks
+        if args.baseline:
+            return baseline(items, checks, args.baseline, args.quick)
         if args.rescore:
             write_rescore(items, checks, args.rescore, args.quick)
             return 0

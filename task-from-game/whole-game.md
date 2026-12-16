@@ -35,8 +35,9 @@ For T2, the pictures have to matter: each screen, the main view, and anything wh
 ## What the checker has to do
 
 - **Play gets at least half of the points.** Looks and sound get a fifth to a half, depending on how much work they were.
-- **Pay for looks in the running game, never for files.** A check for looks gives 0 unless the game really plays (`runs`
-  in `checks.py`).
+- **Pay for looks in the running game, never for files.** Take every picture for a check about looks during a play with
+  normal input, at the moment it is about. If the game never gets there, there is no picture and that item earns nothing.
+  Don't make it depend on whether another item was met.
 - **Make looks and play depend on each other:** a shot to the head counts where the model's own head is, the foot meets
   the ball when it is struck, players hide behind cover that is really there.
 

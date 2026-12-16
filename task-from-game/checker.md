@@ -15,6 +15,15 @@ behind them. Back every item with something the checker saw itself: a picture, o
 after. We have no tool yet that reads the running game from outside. If an item can only be read from the status file,
 keep its points low and name it in the report.
 
+- **Give each thing its own start.** Use the start options to begin a play right where the thing happens, with what it
+  needs already there. Then one broken menu, launch or early step can't take down the checks that come after it. One full
+  round from the menu still proves that it all works together. Write beside each play which items use it: if one failed
+  play would cost a large part of the points, split it.
+- **Save the proof that the test happened:** the key arrived, the game was in play and not paused, and the situation came
+  about: the two things met, the ball was loose, he had enough gold.
+- **Use seeds the model has never seen.** None of the checker's seeds may be in the text, the project or its tests. Once,
+  put in a new set and see that the finished version still gets all its points.
+- **Take several pictures of any number you have to read:** at least five within a second, while it should stay the same.
 - **Wait for the game, not the clock.** Start every window play with a `wait` row, and put one after each key that changes
   the screen. A fixed delay that is right on this PC is wrong on a slower one.
 - **One missed button costs only its own check.** The play goes on after a wait that runs out. Where the game has a second
@@ -44,7 +53,7 @@ If a shared piece has a fault, fix it and say so in the report, so that everyone
 
 | Command (with `tests\python\python.exe`) | What it does |
 |---|---|
-| `grade.py --remember-start <folder>` | Records the starting project, which always scores 0. Run it once, and again if the start changes |
+| `grade.py --baseline <folder>` | From the untouched start's saved plays: refuses if any item pays it a point or charges it one |
 | `grade.py --check-rubric` | Checks `rubric.json` against the client's rules below |
 | `grade.py --check-assets` | Finds assets that the start or the finished version uses but the package doesn't hold, and supplied ones missing from `supplied.md`. Run it from the package folder |
 | `grade.py --check-text` | Refuses tolerances and pass marks in what the model gets, and lists lines that might be one. Run it from the package folder |
@@ -102,7 +111,14 @@ folder, stamp it, and keep that build's project beside it: `--update` needs it a
   out of the sum, so too few matches can't earn full points.
 - **One fault costs once.** A crash that already lost an item its points is not a deduction as well.
 - **Look at the peak as well as the average.** A short burst that breaks the rule disappears in an average.
-- **Reading words off the screen is the last resort.** Allow for O and 0 being mixed up, and back it with something else.
+- **Check that the test happened before you call it failed.** If our key never reached the game, that is the checker's
+  fault: stop with an error, not a lost point. If the key arrived and the game did nothing, it isn't met.
+- **No evidence is never a pass.** "No overlaps found" counts only if there were things that could overlap. An empty list,
+  a missing picture or a match that never ended earns nothing.
+- **No item reads another item's result,** and none can cancel, cap or scale the points of the rest.
+- **Reading words off the screen is the last resort.** Back it with something else, and allow for O and 0, or 1 and 7, being
+  mixed up. Read a number from all its pictures: use it only if most can be read and those all agree. Blank, unreadable
+  and 0 are three different answers.
 - A check that breaks stops the grade with an error. Handle a play that crashed or is empty, and say why in the result.
 - **Leave small visual faults to us, unless repairing one is the task:** flicker, clipping, holes, cut-off text. The instructions ask for a game free of
   visible defects, and we add those checks. Don't list them in the text or score them, and don't count that line as
@@ -135,20 +151,40 @@ too big: add smaller ones. Ask once more at most, then use the best answer you h
 
 Put all the rows on the same page, so they are asked once. The instructions say what should happen, never the pass mark.
 
+### Have it reviewed blind
+
+Before you prove it, let a fresh agent try to break it. Open a new chat in an empty folder that holds only what each step
+names: never the finished version, the scores or your own notes. Ask in this order, and don't go on until it has answered:
+
+1. **Only what the model gets.** "Describe a solution that does this well. What would you check?"
+2. **Then the plays and checks, without the points.** "What does the text promise that nothing checks? How could a correct
+   solution lose here?"
+3. **Then the points.** "What is the cheapest way to a high score without doing the work?"
+
+For every claim it has to give an example: a correct version that would fail, or a bad one that would pass. Put what is
+right on one list and fix it all before the next step.
+
 ### Prove it
 
-Put `environment\inputs\` at `C:\workspace\inputs\` and `tests\` at `C:\tests\`. Run `grade.py --remember-start` on the
-start once. Deliver the finished version with `solution\solve.ps1`, and make the other builds from copies of it. A full
-check is slow, so only the finished version gets one:
+Put `environment\inputs\` at `C:\workspace\inputs\` and `tests\` at `C:\tests\`. Deliver the finished version with
+`solution\solve.ps1`, and make the other builds from copies of it. A full check is slow, so only the first two get one:
 
 | Build | Check | Should score | If not |
 |---|---|---|---|
+| The untouched start | full, once | 0, and `grade.py --baseline <its results>` passes: no item pays it a point or charges it one | The checker pays for what was already there, so it doesn't measure the change |
 | The finished version | full, twice | 1.0. At least 0.95, with a reason for every lost point | The checker is too strict or unsteady |
-| The untouched start | `test.bat`, takes seconds | 0 | The start wasn't remembered |
-| The start with one harmless file added | quick | 0 | It pays for what was already there |
-| A near miss: up to three of the items worth 10 almost right, the rest as it was | quick | loses points on those items and no others | It can't tell nearly from right |
+| A second correct version | quick | the same as the finished version's quick estimate | It only accepts your way of doing it |
+| One thing broken at a time: each item worth 10, up to four, almost right rather than missing | quick | loses the points you predicted and no others | One fault is charged in several places, or not at all |
+| Two things broken at once, on different items | quick | loses the sum of the two | The items depend on each other |
 | Words only: the right menus, words and status rows with nothing behind them, or a picture that doesn't move | quick | 0 on every item they claim | It believes what the game says |
-| The finished version with its insides renamed and rearranged | quick | the same as its quick estimate | It depends on how the game was made |
+
+- **The start comes first.** It is the baseline: what it does shows what the change has to add, and its numbers say what
+  "as before" means. It has to earn its 0 from the checks. Never make the checker recognise it and give 0.
+- **The second correct version** does everything the text asks in another way: other code, names and layout, other timing
+  where the text allows it. Let a fresh agent make it from the finished version and the instructions. The maker plays it
+  and says whether it is right before you use it.
+- **Write your prediction down before each run:** which items lose points, and how many. Compare item by item, not only the
+  total: two mistakes can cancel out. Break something with a start option when you can, so you don't have to build again.
 
 The mode's file adds two or three more. Start with the quick ones: they find most faults, and the full checks come last,
 when nothing is expected to change. **Run the second full check from a fresh copy of the package folder**, so that it also

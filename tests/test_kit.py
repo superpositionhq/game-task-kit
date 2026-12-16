@@ -46,7 +46,7 @@ class Kit(unittest.TestCase):
         self.g, self.c = importlib.import_module("grade"), importlib.import_module("checks")
         g = self.g
         g.PROJECT, g.REWARD = self.dir / "project", self.dir / "logs/verifier/reward.json"
-        g.ARTIFACTS, g.START = self.dir / "logs/artifacts", self.dir / "start.json"
+        g.ARTIFACTS = self.dir / "logs/artifacts"
         raw = json.loads((self.dir / "tests/rubric.json").read_text(encoding="utf-8"))
         self.raw, self.rubric = raw, json.loads(json.dumps(raw).replace("FILL (example): ", ""))
         g.load_rubric = lambda: self.rubric
@@ -79,7 +79,6 @@ class Kit(unittest.TestCase):
         return code, json.loads(self.g.REWARD.read_text())["reward"] if self.g.REWARD.exists() else None
 
     def ready(self):
-        self.assertEqual(self.run_("--remember-start", self.dir / "start")[0], 0)
         (self.dir / "project/new.txt").write_text("made")
 
     def test_rubric_rules(self):
@@ -163,9 +162,14 @@ class Kit(unittest.TestCase):
             self.assertEqual(self.g.total(self.rubric, dict(zip(("R01", "R02", "R03"), levels))), want)
 
     def test_start(self):
-        self.assertEqual(self.run_(), (2, None))
-        self.run_("--remember-start", self.dir / "start")
-        self.assertEqual(self.run_(), (0, 0.0))
+        """The untouched start is played like any other build, and has to earn its 0 from the checks."""
+        self.assertEqual(self.run_(), (0, 1.0))  # it was never recognised: these checks pay for what was there
+        self.assertEqual(self.run_("--baseline", self.g.ARTIFACTS)[0], 2)
+        self.c.CHECKS = {"R01": lambda plays: (0, "no"), "R02": lambda plays: (1, "there"), "R03": lambda plays: (1, "broke")}
+        self.assertEqual(self.run_("--baseline", self.g.ARTIFACTS)[0], 2)  # points hidden behind a deduction
+        self.c.CHECKS = {i: lambda plays: (0, "not there") for i in ("R01", "R02", "R03")}
+        self.assertEqual(self.run_("--baseline", self.g.ARTIFACTS)[0], 0)
+        self.assertEqual(self.run_("--rescore", self.g.ARTIFACTS)[0], 0)
 
     def test_finished_game_and_rescore(self):
         self.ready()
