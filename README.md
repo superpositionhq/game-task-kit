@@ -6,11 +6,13 @@ Turn a finished Unreal Engine game into a task that tests how well an AI model c
 
 > Set up this kit and use it to turn my finished game into a task: https://github.com/superpositionhq/game-task-kit
 
-**If you haven't built it yet,** open Codex in a new, empty folder and paste this instead, with your idea at the end.
+**If you haven't built it yet,** open Codex and paste this instead, with your idea at the end.
 
 > Set up my PC and build an Unreal game with me. Read this guide first and follow it: https://raw.githubusercontent.com/superpositionhq/game-task-kit/main/task-from-game/build-game.md
 >
-> My game:
+> If you can't open the guide, stop and tell me.
+>
+> My game: [describe it here]
 
 Your agent does the rest and asks when it needs you. You need a Windows 11 PC with an NVIDIA graphics card, Unreal Engine 5.8, and a ChatGPT plan with Codex. For the last test you also need Claude Code; the kit finds it, or helps you install it.
 
