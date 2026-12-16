@@ -47,9 +47,12 @@ def runs(plays):
 # A deduction returns 1 when the fault was seen and 0 when it was not.
 # The status file is the game's own word. Back it up with something the checker saw: a picture, a key and what followed.
 
+# Every planned match counts, also one that crashed, so a crash costs points here and is not a deduction as well.
+
 def match_can_be_won(plays):
     won = sum(any(row.get("phase") == "won" for row in p.status()) for p in matches(plays))
-    return share(won, len(matches(plays))), f"{won} of {len(matches(plays))} matches were won"
+    all_of, finished = len(matches(plays)), sum(p.ok for p in matches(plays))
+    return share(won, all_of), f"{won} of {all_of} matches were won; {finished} finished"
 
 
 def play_starts_from_menu(plays):
@@ -57,9 +60,9 @@ def play_starts_from_menu(plays):
     return (1, "Enter starts a match") if started else (0, "Enter did not start a match")
 
 
-def broke(plays):
-    bad = [f"{p.name} ({p.ended})" for p in plays.values() if p.ended in ("crashed", "stalled", "no window")]
-    return (1, "broke in " + ", ".join(bad)) if bad else (0, "no crash or freeze")
+def menu_broke(plays):
+    missing = [w for w in plays["menu"].waits() if w["wait"] == {"phase": "menu"} and not w["met"]]
+    return (1, "the menu no longer opens") if missing else (0, "the menu still opens")
 
 
-CHECKS = {"R01": match_can_be_won, "R02": play_starts_from_menu, "R03": broke}
+CHECKS = {"R01": match_can_be_won, "R02": play_starts_from_menu, "R03": menu_broke}

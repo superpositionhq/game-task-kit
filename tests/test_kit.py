@@ -110,10 +110,10 @@ class Kit(unittest.TestCase):
     def test_crash_and_freeze_are_scored(self):
         self.ready()
         self.plays(1, 9)
-        self.assertEqual(self.run_(), (0, 0.4))
+        self.assertEqual(self.run_(), (0, 0.75))
         shutil.rmtree(self.dir / "logs")
         self.plays(1, 8, stall_s=3)
-        self.assertEqual(self.run_(), (0, 0.4))
+        self.assertEqual(self.run_(), (0, 0.75))
 
     def test_quick_is_an_estimate(self):
         self.ready()
@@ -122,7 +122,7 @@ class Kit(unittest.TestCase):
         self.assertEqual(json.loads((self.g.ARTIFACTS / "quick.json").read_text())["score"], 1.0)
         self.assertFalse((self.g.ARTIFACTS / "plays/match_2").exists())
         shutil.rmtree(self.dir / "logs")
-        self.assertEqual(self.run_(), (0, 0.4))
+        self.assertEqual(self.run_(), (0, 0.75))
         self.assertEqual(self.run_("--rescore", self.g.ARTIFACTS, "--quick")[0], 0)
         self.assertEqual(json.loads(next(self.g.ARTIFACTS.glob("rescore-*")).read_text())["score"], 1.0)
 
@@ -228,6 +228,17 @@ class Kit(unittest.TestCase):
         self.g.say = lambda text: (said.append(text), keep(text))
         self.assertEqual(self.run_(), (2, None))
         self.assertTrue(any("ran out of time" in s and "last step" in s for s in said))
+
+    def test_a_broken_menu_is_a_deduction(self):
+        self.ready()
+        real = self.g.window
+
+        def broken(exe, play, folder, title):
+            real(exe, play, folder, title)
+            with (folder / "waits.jsonl").open("a") as f:
+                f.write('{"wait": {"phase": "menu"}, "met": false, "waited_s": 90}\n')
+        self.g.window = broken
+        self.assertEqual(self.run_(), (0, 0.65))
 
     def test_window_endings(self):
         for why, want in (("play: game exited during window startup (3)", "crashed"),

@@ -1,16 +1,29 @@
 ---
 name: task-from-game
-description: Turns a finished Unreal game into hard tasks that test an AI coding agent, on the game maker's own Windows PC. Use when a game is finished and its maker wants to make a task from it. Has three modes, tried in order - one-shot the whole game, then parts of it, then suggest what to add when the game is too easy or has no parts left. Works in stages that are locked in order, most expensive to change first, tests the task on one or two OpenAI models in Codex and packs it in the Harbor format for Windows.
+description: Turns a working Unreal game into hard tasks that test an AI coding agent, on the maker's own Windows PC. Use when a game is finished and its maker wants to make a task from it. Makes maintenance tasks by default (add a feature to the game or fix a bug in it without breaking the rest), and whole-game tasks when told to. Works in stages that are locked in order, most expensive to change first, tests the task on one or two OpenAI models in Codex and packs it in the Harbor format for Windows.
 ---
 
-# Make a task from a finished game
+# Make a task from a game
 
-You are helping a game maker whose game is finished. Turn it into a task, prove the task works, test it on one or two
-models and pack it. You do the technical work; they play, judge and decide.
+You are helping a game maker whose game works and is good to play. Turn it into a task, prove the task works, test it on
+one or two models and pack it. You do the technical work; they play, judge and decide.
 
-**What a task is.** Another AI model gets instructions, pictures of the finished game and a starting project, and has to
-build what is asked in one go with no help. A **checker** then builds its game, plays it and scores it from 0 to 1. A
-good task is clear, possible and hard.
+**What a task is.** Another AI model gets instructions and a starting project, and has to do what is asked in one go with
+no help. A **checker** then builds what it made, plays it and scores it from 0 to 1. A good task is clear, possible and
+hard.
+
+**Every task has two ends.** The **start** is the project the model is given. The **finished version** is the same
+project with the work done well. The task is the gap between them.
+
+## Which kind of task
+
+| Mode | The start | The finished version | Read |
+|---|---|---|---|
+| **Maintenance** (default) | A working, playable game | The same game with a feature added or a bug fixed | `maintenance.md` |
+| **Whole game** | An empty project | The whole game | `whole-game.md` |
+
+Make maintenance tasks unless the maker says they have been assigned a whole game. Don't offer the choice and don't
+switch by yourself. If a game has no good maintenance task in it, read `add-to-game.md`. Read only the file you need.
 
 ## The rule everything follows
 
@@ -18,16 +31,17 @@ Some things cost far more to change than others. Most expensive first:
 
 | | If this changes | Redo |
 |---|---|---|
-| 1 | The finished game | The maker's approval, its own results and the builds made from it. Usually the text and pictures too, and then row 2 |
-| 2 | What the model gets: instructions, pictures, starting project | Every model run, and every check that relied on it |
+| 1 | The finished version | The maker's approval, its own results and the builds made from it. Often the text too, and then row 2 |
+| 2 | What the model gets: instructions, pictures, the start | Every model run, and every check that relied on it |
 | 3 | A play, changed or added | That play only, for every build and model run (`grade.py --update`) |
 | 4 | A check, a pass mark or the points | Score the saved plays again (`grade.py --rescore`). Nothing is played |
 
 - **Get the expensive things right first time.** Each stage below ends with a lock. Don't go on until everything in its
   list is true.
-- **Fix a problem as far down as you honestly can.** Suspect the checker before the game. But if the text is unfair, fix
-  the text.
-- **Never move a pass mark or points because you want a different score.**
+- **Before the first lock, change anything that makes a better task.** Move the start, move the finished version, deepen
+  the change. After it, fix a problem as far down the table as you honestly can.
+- **Never change the finished version, a pass mark or the points just to get a different score.** If the text is unfair,
+  fix the text.
 - Keep `locks.md`: what was locked and when, and for every lock you open again, why and what it cost.
 
 ### Redo as little as possible, as late as possible
@@ -44,9 +58,9 @@ run with how things are now, and names the least that has to be redone.
   "not scored in this version" beside the line.
 - **Two changes to the text need no new runs:** that one, and a typing mistake that couldn't change what a model does.
   Stamp the runs again (`grade.py --stamp`) so `--status` stops asking, and say so in the report.
-- **Don't go round in circles.** A check that has been fixed twice and is still wrong is dropped. If the game or the text
-  has to be opened a second time after a model run, stop: read the whole thing afresh, and tell the maker what keeps
-  going wrong and what it would cost to go on.
+- **Don't go round in circles.** A check that has been fixed twice and is still wrong is dropped. If the finished version
+  or the text has to be opened a second time after a model run, stop: read the whole thing afresh, and tell the maker
+  what keeps going wrong and what it would cost to go on.
 
 ## Before you start
 
@@ -55,10 +69,10 @@ Ask for these in one message, with the defaults filled in. "Go" accepts them all
 | Choice | Default | Other options |
 |---|---|---|
 | Where is the game, and how do you start it? | | |
-| Which mode? | 1, one-shot the whole game | 2 or 3, if mode 1 has been done for this game |
-| How far should I go? | everything | stop after the first look, before the checker is written |
-| Which models? | `gpt-6.2-astra`, then `gpt-6.2-sol` if the task is hard enough | Astra only |
-| Time limit for each model run | 8 hours at most; it ends sooner if the model finishes | shorter for one part of a game |
+| What were you asked to make? | maintenance tasks | a whole-game task |
+| How far should I go? | everything | stop after the first review |
+| Which models? | `gpt-6.2-astra`, then `gpt-6.1-sol` if the task is hard enough | Astra only |
+| Time limit for each model run | 8 hours at most; it ends sooner if the model finishes | shorter |
 
 In the same message, get a clear yes to both of these:
 
@@ -74,7 +88,7 @@ touch it. Everything runs on this PC: no virtual machines, no rented ones.
 
 ```text
 <game>-task/
-  finished/        a copy of the game, with its git history. From now on this is the game: fix and add here only
+  game/            a copy of the game, with its history. From now on, work here only
   <task-name>/     one for each task
     package/       a copy of template/ (beside this file): what is sent
     results/       one folder for each build that was checked
@@ -84,29 +98,19 @@ touch it. Everything runs on this PC: no virtual machines, no rented ones.
 
 **Never change the maker's original.** Copy your own work to another drive before every model run.
 
-## Three modes, in this order
+## Get the game ready, once for all its tasks
 
-| Mode | The task | When |
-|---|---|---|
-| **1. One-shot** | Build the whole game from an empty project | Always first. If the whole game isn't hard, its parts won't be either |
-| **2. Parts** | Build one part, starting from the game without it | Mode 1 was hard enough, and you want more tasks |
-| **3. Add to the game** | None yet: suggest what the maker could add | Mode 1 was too easy, or mode 2 found no good part |
+- **The maker plays the packaged game** for a full round. If something is wrong that isn't going to be the task, fix it
+  now. It has to have a full loop: play, win or lose, try again.
+- **The project file has to be called `UEGame.uproject`.** Rename it. Its C++ module can keep its name.
+- **Every asset may be passed on** to us and to other companies. List each one with where it came from and its licence.
+- Restart ten times in a row, use every menu from every state, quit from each, and do nothing for five minutes. Nothing
+  breaks.
+- The same start with the same seed plays out the same way twice. If that can't be fixed safely, check results over
+  several plays.
+- It builds with the checker's own tool, `tests\grader\shared\win_package\package.py --project <file> --out <folder>`.
 
-**Hard enough** means Astra scored above 0 and no more than 0.70, the points were lost fairly, and the maker, having played
-its game, agrees it falls short. A high score on a game that plays badly is a fault in the checker, not an easy task.
-
-Mode 1 goes through the stages below. Read `parts.md` only when you start mode 2, and `add-to-game.md` only for mode 3.
-
-## Stage 1: lock the game
-
-**Say now if the game is too small.** One room, one mode and a few rules has been too easy: Astra rebuilt a game like that
-in 76 minutes and scored 0.96. Games that held up had many systems working on each other, movement and animation polished
-for a long time, and looks, sound and menus worth copying. If this one is small, tell the maker and offer mode 3 first.
-
-**The project file has to be called `UEGame.uproject`.** Rename it now, in `finished/`, with everything that has to change
-with it. Its C++ module can keep its name if the project still builds.
-
-Add what the checker needs to `finished/` **now**, because adding it later means opening this lock:
+Then add what the checker needs. Both the start and the finished version get it:
 
 - **Start options:** go straight into a match or level, set the random seed, choose the starting situation, play for a
   set time, then exit.
@@ -116,66 +120,69 @@ Add what the checker needs to `finished/` **now**, because adding it later means
 - **An input file** the game can be started with: key presses and mouse moves with their times, sent through the game's
   own controls. Plays without a window need it.
 - **Fixed cameras** for pictures, and **a window title** that won't change.
-- **Values that can be changed at the start,** without a rebuild, for the few things the maker says matter most and that
-  are a matter of taste, such as kick power. Only for you: leave them out of the instructions.
+- **Values that can be changed at the start,** without a rebuild, for the few things that matter most and are a matter of
+  taste, such as kick power. Only in your own copy of the finished version: never mention them in the instructions.
 
-How the game looks and plays must not change. The model has to build all but the last too, so keep them few and simple.
+## Stage 1: choose the task and lock both ends
+
+The mode's file says how to find the task and make the two ends.
 
 **Lock it when:**
 
-- It builds with the checker's own tool, `tests\grader\shared\win_package\package.py --project <file> --out <folder>`,
-  and that **packaged** game starts and plays. Test that one, not the editor.
-- Every menu works from every state, including quitting. Nothing breaks when the player does nothing for five minutes.
-- The same start with the same seed plays out the same way twice. If that can't be fixed safely, write it down and plan
-  to check results over several plays.
-- Every asset may be passed on to us and to other companies.
-- **The maker has played the packaged game for a full round and says it is finished.** Write down their words. If
-  something is wrong, fix it now and have them play again, including what they had already approved.
-- The maker has said which things matter most, and which would make the game not worth playing.
+- **You can say what makes it hard in one sentence, and it is an interaction between systems.** "There is a lot of it" and
+  "it is fiddly to set up" don't count.
+- You have named the shortcut a weak model would take, and how a test would catch it.
+- Both ends build from a clean copy, and both packaged games start and play.
+- **The maker has played the finished version for a full round and says the work is done well.** Write down their words.
+  They have also played again whatever they approved before.
+- The maker has said which things matter most.
 
-Then copy it to `package/solution/project/`.
+Then copy the start to `package/environment/inputs/assets/starter/` and the finished version to
+`package/solution/project/`.
 
 ## Stage 2: lock what the model gets
 
-**The instructions**, `package/instruction.md`. The template has the parts. Number every requirement (G1,
-G2, ...), say which ones matter most in case the game is more than a model can finish, and give each "don't" its own
-paragraph. If the
-exact controls, screen words or file formats make it long, put them in `environment/inputs/GDD.md` and point to it.
+**The instructions**, `package/instruction.md`. Number every requirement, say which ones matter most in case it is more
+than a model can finish, and give each "don't" its own paragraph. If exact controls or file formats make it long, put
+them in `environment/inputs/assets/GDD.md` and point to it.
 
-**The pictures**, `environment/inputs/assets/refs/`: real ones from the finished game. Each screen, the main view, and
-anything whose look is scored. The `README.md` there says for each one what has to match and what may differ. If taking a
-picture away would lose nothing, leave it out.
+**Pictures**, `environment/inputs/assets/refs/`, when the look matters: real ones from the finished version. The
+`README.md` there says for each one what has to match and what may differ. If taking a picture away would lose nothing,
+leave it out.
 
-**The starting project**, `environment/inputs/assets/starter/`: it builds and starts, and holds no part of the answer.
+**Which numbers go in the text.** A number a player would say goes in ("first to five", "four minutes"), and so does one
+a file format needs. Sizes the model can't guess go in the plan of the level. A number that only lives inside a check, or
+a setting from the game's code, stays out: say what happens instead. Write "a hard shot from halfway reaches the goal
+before the keeper can get set", not the speed.
 
-**No art is supplied in a whole-game task.** The model makes every model, texture, animation, sound and interface picture
-itself. It may use what comes with Unreal, such as its font and basic shapes. A plan of the level may be supplied. Name
-only tools the final machine has: Unreal 5.8 and what it installs.
+**Say what ends a round:** what is a win, a loss and a draw. **Be careful with "never" and "always":** if the finished
+version breaks the rule even once, the rule is wrong.
 
-**Which numbers go in the text.** A number a player would say goes in ("first to five", "four minutes", "five kinds of
-gun"), and so does one a file format needs. A number that only lives inside a check, or a setting from the game's code,
-stays out: say what happens instead. Write "a hard shot from halfway reaches the goal before the keeper can set himself",
-not the speed. What feels right was found by trying; the model has to find it too. Sizes the
-model can't guess, such as the level's layout, go in the plan of the level, not in the instructions.
+**Name only tools the final machine has:** Unreal 5.8, Blender 5.2, and Python with NumPy, SciPy and Pillow.
 
 **Lock it when:**
 
-- Every line is true of the finished game. Read each one with the packaged game running.
-- `checks.md` has a row for every number (G1, G2, ...): how it will be checked, and later which item scores it. A line you
-  can't check comes out.
+- Every line is true of the finished version. Read each one with the packaged game running.
+- `checks.md` has a row for every number: how it will be checked, and later which item scores it. A line you can't check
+  comes out.
+- The start holds no part of the answer: nothing in its code, settings, names or history gives it away.
 - A fresh agent, given only these files, has listed what it would build and what it would have to guess. Nothing scored
   is in the second list.
-- The maker has read the instructions and agrees they describe their game.
+- The maker has read the instructions and agrees with them.
 
-### First look, before you write a checker
+## First look and first review, before you write a checker
 
-The checker is the slowest part to make, so find out first whether the task is worth one. Run Astra once with
-`run_model.py` (stage 5, steps 1 to 3; there is no checker yet, so no score). Read its log after about 20 minutes: if a
-file is missing, a tool doesn't work or it has misunderstood the text, stop it, fix that and start again under a new
-name. Otherwise let it finish.
+The checker is the slowest part to make, so find out first whether the task is worth one.
 
-Then the maker plays what it built. **If it is about as good as their own game, the task is too easy:** don't write the
-checker, go to mode 3. Otherwise keep the run: it is scored in stage 5. Never take a pass mark from it.
+1. **Run Astra once** on the task with `run_model.py` (stage 5, steps 1 to 3; there is no checker yet, so no score). Read
+   its log after about 20 minutes: if a file is missing, a tool doesn't work or it has misunderstood the text, stop it,
+   fix that and start again under a new name. Otherwise let it finish.
+2. **The maker plays what it made.** If it is about as good as the finished version, the task is too easy. Deepen it or
+   choose another, and start again at stage 1. Otherwise keep the run: it is scored in stage 5. Never take a pass mark
+   from it.
+3. **Make `first-review.zip` for us:** one uncut video of a round of the finished version, the instructions, one sentence
+   on what makes it hard, the shortcut and how you would catch it, and one near miss: a version that is almost right,
+   with how to see what is wrong with it. The maker sends it. **Don't write the checker until we have answered.**
 
 ## Stages 3 and 4: the checker
 
@@ -205,7 +212,7 @@ Astra's run from the first look is the one to score. Run it again only if `--sta
 |---|---|
 | 0 | Something is wrong with the task, the checker or the run. Find out what before anything else |
 | Above 0, up to 0.70 | Judge whether it is fair, below. Then run Sol once. It should not do clearly better than Astra |
-| Above 0.70 | Don't run Sol. First make sure the checker isn't paying for things that don't work. If the score is real: mode 3 |
+| Above 0.70 | Don't run Sol. First make sure the checker isn't paying for things that don't work. If the score is real, the task is too easy: deepen it or choose another |
 
 Above about 0.60 is close to the limit: say so in the report. We run the other models ourselves.
 
@@ -220,12 +227,12 @@ it stopped. Put every lost point in one group, with the lines of the log or the 
 | The PC, Unreal or Codex failed | Run that model again |
 
 Look just as hard at points the model **won**: did the game really do it? Compare the score with what the maker said when
-they played Astra's game. If it plays badly but scored well, the checker is missing something.
+they played it. If it plays badly but scored well, the checker is missing something.
 
 The task is fair when every lost point is in the first group. Close scores are normal. Report every run, and never run
 again just to get a different score.
 
-**What next?** Fair and hard enough: pack it, then ask the maker whether to look for parts (mode 2).
+**What next?** Pack it, then ask the maker whether to look for another task in the same game.
 
 ## Stage 6: pack it
 
@@ -236,29 +243,33 @@ Leave out `Binaries`, `Intermediate`, `Saved`, `DerivedDataCache`, `.git`, Pytho
 that large files are real and not Git LFS pointers. Remove passwords, keys, personal names and paths from this PC.
 
 **Last test.** Zip it, unzip it somewhere new, clear `C:\workspace`, `C:\tests` and `C:\logs`, and set up from that copy
-alone. Run `solve.ps1` and `grade.py --quick`, which must match the finished game's quick estimate, then `test.bat` on
-the untouched start, which must give 0. If any file in `tests\`, the inputs or the finished game changed since the second
-full check, do the full check again instead. The results in `evidence/` must come from the files you send. Put the video of
-the finished game's longest window play there too, as `playthrough.webm`: one uncut round, from the menu to the end.
+alone. Run `solve.ps1` and `grade.py --quick`, which must match the finished version's quick estimate, then `test.bat` on
+the untouched start, which must give 0. If any file in `tests\`, the inputs or the finished version changed since the
+second full check, do the full check again instead. The results in `evidence/` must come from the files you send. Put the
+video of the finished version's longest window play there too, as `playthrough.webm`: one uncut round, from the menu to
+the end.
 
 Two zips for each task:
 
 - `<task-name>.zip`: what is in `package/`, inside one folder called `<task-name>`. **No model runs in it.**
 - `<task-name>-runs.zip`: everything else in the task's folder.
 
-`report.md` is one page: what the task is, every build's score, every model run in a table, whether the task is fair and
-why, what the maker said after playing, what isn't checked or rests on the game's own word, faults you fixed in our
-tools, and the versions of Unreal, Codex and Windows.
+`report.md` is one page: what the task is, what makes it hard, every build's score, every model run in a table, whether
+the task is fair and why, what the maker said after playing, what isn't checked or rests on the game's own word, faults
+you fixed in our tools, and the versions of Unreal, Codex and Windows.
 
-Show the maker the report and the size of the zips. **They send them; you don't upload anything.** Then delete
-`C:\codex-clean`: it holds their sign-in.
+Show the maker the report and the size of the zips. **They send them; you don't upload anything.** After the last task,
+delete `C:\codex-clean`: it holds their sign-in.
 
 ## Working with the maker
 
-- They answer the first questions, choose a part or an addition, play the finished game, read the instructions, play
-  Astra's game, and draw the line on up to three pass marks. Do the rest without them. They can type or dictate.
+- They answer the first questions, choose the task, play the game and the finished version, read the instructions, play
+  Astra's version, send the first review, and draw the line on up to three pass marks. Do the rest without them. They can
+  type or dictate.
 - When you need them, start with **"Waiting on you:"**. Otherwise start with **"Nothing needed from you"** and say what is
   running. Plain words, one question at a time.
+- **Nobody may use the PC while a window play runs:** a click somewhere else sends the key presses to the wrong place.
+  Tell them before you start one.
 - Never guess how long something will take. Time it, or say you don't know.
 - If something unexpected comes up, take the fairer choice, write it down and carry on. Stop only for spending they
   haven't agreed to, opening lock 1 or 2, anything that can't be undone, or a broken PC.

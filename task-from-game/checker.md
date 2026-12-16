@@ -3,7 +3,8 @@
 ## Stage 3: lock what is played and saved
 
 Decide every play the checker makes: set situations, full matches on fixed seeds, one visit to every screen with real key
-and mouse input, and one full round in a window from the menu to the end, at least 60 seconds long.
+and mouse input, and one full round in a window from the menu to the end, at least 60 seconds long. Between them they
+win, lose and try again.
 
 **Save more than you need.** A new check on saved plays costs minutes; a new play costs every build again. Put what you
 might want in the status file now: where the things that matter are, how fast they move, and which keys the game got.
@@ -25,7 +26,7 @@ keep its points low and name it in the report.
 - The whole check must end within 2 hours on a slower PC. `grade.py` stops at 1 hour 55 with an error that names the last
   step, never a score. Aim for 90 minutes here. Drop repeats before kinds of play.
 
-**Lock it when:** every play has been made twice on the finished game, all of them ended properly, and every line of
+**Lock it when:** every play has been made twice on the finished version, all of them ended properly, and every line of
 `checks.md` can be answered from what was saved.
 
 ## Stage 4: checks, pass marks, points
@@ -81,21 +82,21 @@ folder, stamp it, and keep that build's project beside it: `--update` needs it a
 
 **How to choose them well:**
 
-- **Pay for the game working and looking right, not for things existing.** A file, a model or a word on screen earns next
-  to nothing by itself. A check for looks gives 0 unless the game really plays (`runs` in `checks.py`).
-- **Balance play and looks.** Play gets at least half of the points. Looks and sound get a fifth to a half, depending on
-  how much work they were. One task gave them 12% and boxy, flat art still scored 0.96.
-- **Make art and play depend on each other.** Score things that need both: a shot to the head counts where the model's own
-  head is, the foot meets the ball when it is struck, players hide behind cover that is really there. This separates
-  strong models from weak ones better than moving points around.
+- **Pay for things working in play, not for things existing.** A file, a model or a word on screen earns next to nothing
+  by itself. The mode's file says how to split the points.
 - **An item that any build would pass tells you nothing.** Take it out.
 - **Accept other ways of building it.** Never look for a name, a layout or a kind of button the instructions don't give.
 - **If a check is stricter than the text, change the check.** Leave room in every pass mark: don't take it straight from
-  the finished game.
+  the finished version.
 - **If a check needs an exact size the model was never given, loosen the check or drop it.** Never add a tolerance, a pass
   mark or a centimetre to the text to make a check fair.
 - **Every check is a measurement.** Never ask an AI model to judge.
 - If something never came up in one match, look at another before failing it.
+- **Count the plays.** Say how many were planned, finished and broke. One that didn't finish is not met: it is never left
+  out of the sum, so too few matches can't earn full points.
+- **One fault costs once.** A crash that already lost an item its points is not a deduction as well.
+- **Look at the peak as well as the average.** A short burst that breaks the rule disappears in an average.
+- **Reading words off the screen is the last resort.** Allow for O and 0 being mixed up, and back it with something else.
 - A check that breaks stops the grade with an error. Handle a play that crashed or is empty, and say why in the result.
 - **Leave small visual faults to us:** flicker, clipping, holes, cut-off text. The instructions ask for a game free of
   visible defects, and we add those checks. Don't list them in the text or score them, and don't count that line as
@@ -131,24 +132,21 @@ Put all the rows on the same page, so they are asked once. The instructions say 
 ### Prove it
 
 Put `environment\inputs\` at `C:\workspace\inputs\` and `tests\` at `C:\tests\`. Run `grade.py --remember-start` on the
-starting project once. Deliver the finished game with `solution\solve.ps1`, and make the other builds from copies of it.
-A full check is slow, so only the finished game gets one:
+start once. Deliver the finished version with `solution\solve.ps1`, and make the other builds from copies of it. A full
+check is slow, so only the finished version gets one:
 
 | Build | Check | Should score | If not |
 |---|---|---|---|
-| The finished game | full, twice | 1.0. At least 0.95, with a reason for every lost point | The checker is too strict or unsteady |
-| The untouched starting project | `test.bat`, takes seconds | 0 | The start wasn't remembered |
-| The starting project with one harmless file added | quick | 0 | It pays for doing nothing |
-| Words only: right menus, words and status rows, no game behind them | quick | 0 on every item they claim | It believes what the game says |
-| The finished game with its insides renamed and rearranged | quick | the same as the finished game's quick estimate | It depends on how the game was made |
+| The finished version | full, twice | 1.0. At least 0.95, with a reason for every lost point | The checker is too strict or unsteady |
+| The untouched start | `test.bat`, takes seconds | 0 | The start wasn't remembered |
+| The start with one harmless file added | quick | 0 | It pays for what was already there |
 | A near miss: up to three of the items worth 10 almost right, the rest as it was | quick | loses points on those items and no others | It can't tell nearly from right |
-| Looks only: all the art, nothing that plays | quick | under 0.50, and about 0.20 is better | It pays for things existing |
-| Play only: all the looks stripped out | quick | under 0.65 | Looks are worth too little |
-| Every model swapped for a plain box | quick | under 0.70 | Crude art passes |
+| Words only: the right menus, words and status rows with nothing behind them, or a picture that doesn't move | quick | 0 on every item they claim | It believes what the game says |
+| The finished version with its insides renamed and rearranged | quick | the same as its quick estimate | It depends on how the game was made |
 
-Start with the quick ones: they find most faults, and the full checks come last, when nothing is expected to change.
-**Run the second full check from a fresh copy of the package folder**, so that it also proves nothing is missing, and
-keep its results for `evidence\`.
+The mode's file adds two or three more. Start with the quick ones: they find most faults, and the full checks come last,
+when nothing is expected to change. **Run the second full check from a fresh copy of the package folder**, so that it also
+proves nothing is missing, and keep its results for `evidence\`.
 
 The quick scores are estimates, so one within 0.05 of its limit counts as over it. Change the points or the checks until
 they come out right, and score the saved plays again. A check that is still wrong after two fixes is dropped: write down

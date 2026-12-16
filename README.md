@@ -1,6 +1,6 @@
 # Game task kit
 
-Turn a finished Unreal Engine game into a task that tests how well an AI model can build it.
+Turn a finished Unreal Engine game into a task that tests how well an AI model can work on it: add a feature or fix a bug without breaking the rest.
 
 ## Start here
 
@@ -9,6 +9,8 @@ Turn a finished Unreal Engine game into a task that tests how well an AI model c
 3. Paste this:
 
 > Read SKILL.md in this folder and follow it to turn my finished game into a task. Start with your questions.
+
+It makes maintenance tasks unless you tell it you've been assigned a whole-game task.
 
 You need a Windows 11 PC with an NVIDIA graphics card, Unreal Engine 5.8, and a ChatGPT plan with Codex. Back up your important files first: the AI runs get full access to your PC.
 

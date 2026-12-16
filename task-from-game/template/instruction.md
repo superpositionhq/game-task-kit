@@ -1,32 +1,41 @@
-# FILL: the game's name and what to build
+# FILL: the game, and the change in a few words
 
-FILL: one paragraph. The game, Unreal Engine 5.8 for Windows, how it is played.
+## The game as it is
 
-## What happens when it is played
+FILL: one paragraph. The game, Unreal Engine 5.8 for Windows, how it is played, and how to start it.
 
-FILL: numbered G1, G2, ... in the order a player meets them, in a player's words, one thing each.
+These work today and have to keep working:
 
-If you can't finish everything, do these first: FILL: the numbers that matter most.
+- **G1.** FILL: three to five things, one line each.
 
-The game is judged by being played and looked at, as a finished game. It should be free of visible defects.
+## What to change
+
+FILL for a bug: how to make it happen step by step, what is wrong, and what should happen instead.
+FILL for a feature: what it does, what it costs the player, what they see, and how it is undone or left.
+
+- **C1.** FILL: numbered, one thing each, as a player sees it.
+
+If you can't finish everything, do these first: FILL.
+
+How you do it is up to you. The normal amount of everything has to stay: FILL, such as "the same number of vehicles and
+the same pace of play".
+
+FILL: each file or setting that must not be changed, if there are any, in its own paragraph.
 
 ## Start options, controls and files
 
-FILL: exactly, or point to `C:\workspace\inputs\GDD.md`. The window's title; every control; the start options; the status
-file, field by field, with a row at least every second, also in menus, and a last row whose phase is `ended`; the input
-file's format.
+FILL: exactly, or point to `C:\workspace\inputs\assets\GDD.md`. The window's title, the controls, the start options, the
+status file field by field, and the input file's format. The project already has all of these. They have to keep working.
 
 ## What you have
 
-- `C:\workspace\inputs\assets\starter\UEGame.uproject`: FILL. Copy it to `C:\workspace\exports\project\` and work there.
-  `C:\workspace\inputs\` is read only.
-- `C:\workspace\inputs\assets\refs\`: pictures of the finished game. `README.md` there says what has to match
-  in each one and what may differ.
+- `C:\workspace\inputs\assets\starter\UEGame.uproject`: the game. It is read only. Copy the whole folder to
+  `C:\workspace\exports\project\` and work there.
+- FILL if there are pictures: `C:\workspace\inputs\assets\refs\`. `README.md` there says what has to match.
 
-FILL for a whole game: No art is supplied. Make every model, texture, animation, sound and interface picture yourself. You
-may use what comes with Unreal Engine, such as its font and basic shapes.
+Blender 5.2, and Python with NumPy, SciPy and Pillow, are installed. Nothing else is supplied.
 
-Nothing else is supplied. Download nothing; a run that does is void.
+Download nothing. A run that does is void.
 
 ## What to hand back
 
@@ -37,4 +46,5 @@ Handing back the starting project unchanged scores 0.
 
 ## Limits and how it is checked
 
-FILL: the time limit. Then what is built, what is played and what is looked at, in plain words.
+FILL: the time limit. Then what is built, what is played and what is looked at, in plain words: the change, and the rest
+of the game.

@@ -26,10 +26,10 @@
  },
  {
   "id": "R03",
-  "description": "FILL (example): the game crashes or freezes while it is played.",
+  "description": "FILL (example): the title menu, which worked before, no longer opens.",
   "dimension": "完整性",
   "criterion_type": "Objective",
-  "criterion_necessity": "Implicit",
+  "criterion_necessity": "Explicit",
   "type": "binary",
   "weight": -7
  }
