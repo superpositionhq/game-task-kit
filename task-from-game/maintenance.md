@@ -46,6 +46,23 @@ You may edit the game for the sake of the task. Either end can move:
 second place where it has to work, saving and loading it, the computer players using it too. Change what a player has to
 weigh up. More of the same thing is only more work. Never make the text vaguer.
 
+## An asset made from scratch
+
+**A feature asks for at least one new asset** that the model makes itself: a model, an animation, a sound or an effect. It
+makes the task harder, because the model has to make something good and then get it working in the game.
+
+**Supply everything it needs except that asset.** For example, the game comes with its characters, animations and scenery,
+and the task is to add a grappling hook: the model makes the hook, and uses the rest as it is.
+
+- **The feature has to need it,** and a player sees or hears it doing its job: a bridge that units cross, a tackle that
+  meets the ball. Something placed beside the game doesn't count.
+- **The model can make it with what it has:** Unreal, Blender, and Python, with no internet. So the one in the finished
+  version is made that way too, by a script in the project, not downloaded or made by an AI art service.
+- **Say what it has to be, not how to make it:** what it is, how big it is in the game, what it has to do, and that it
+  fits the look of the rest. Say that it isn't supplied, and that a supplied asset renamed or recoloured doesn't count.
+
+**A bug fix only asks for one if the fix really needs it.** Don't add one to a bug just to make it harder.
+
 ## The instructions
 
 Four parts, each with numbered requirements:
@@ -67,4 +84,5 @@ Say how it will be checked, and that the normal amount of everything has to be t
 - **Play the start the same way** and keep the numbers: they say what "as before" means.
 
 Prove it on the builds in `checker.md`, and on these two: the shortcut, which has to score low, and the change done right
-with one other thing broken, which has to lose those points and no others.
+with one other thing broken, which has to lose those points and no others. If the task asks for a new asset, also prove it
+on the finished version with that asset swapped for a plain box, or for a supplied one: it loses the asset's points.

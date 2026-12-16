@@ -23,11 +23,17 @@ file's format.
 - `C:\workspace\inputs\assets\refs\`: pictures of the finished game. `README.md` there says what has to match
   in each one and what may differ.
 
-No art is supplied. Make every model, texture, animation, sound and interface picture yourself, with your own scripts. You
-may use what comes with Unreal Engine, such as its font and basic shapes. Blender 5.2, and Python with NumPy, SciPy and
-Pillow, are installed.
+- `C:\workspace\inputs\assets\supplied.md`: every asset and animation you are given, where it came from, and which ones you may
+  replace. Use any of them.
 
-Nothing else is supplied. Download nothing; a run that does is void.
+FILL: **Make these from scratch:** each one, what it has to be, and how it is found (its name or tag). They aren't supplied.
+A supplied asset renamed or recoloured doesn't count. If no art is supplied, say instead: make every model, texture,
+animation, sound and interface picture yourself, and take out the line about `supplied.md`.
+
+You may also use what comes with Unreal Engine, such as its font and basic shapes. Blender 5.2, and Python with NumPy, SciPy
+and Pillow, are installed.
+
+Nothing else is supplied. There is no internet. Download nothing; a run that does is void.
 
 ## What to hand back
 

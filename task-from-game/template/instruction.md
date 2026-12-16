@@ -31,11 +31,16 @@ status file field by field, and the input file's format. The project already has
 
 - `C:\workspace\inputs\assets\starter\UEGame.uproject`: the game. It is read only. Copy the whole folder to
   `C:\workspace\exports\project\` and work there.
+- `C:\workspace\inputs\assets\supplied.md`: every asset and animation you are given, where it came from, and which ones you may
+  replace. Use any of them.
 - FILL if there are pictures: `C:\workspace\inputs\assets\refs\`. `README.md` there says what has to match.
+
+FILL if there is a new asset to make: **Make this from scratch:** what it is, how big it is in the game, what it has to do,
+and how it is found (its name or tag). It isn't supplied. A supplied asset renamed or recoloured doesn't count.
 
 Blender 5.2, and Python with NumPy, SciPy and Pillow, are installed. Nothing else is supplied.
 
-Download nothing. A run that does is void.
+There is no internet. Download nothing; a run that does is void.
 
 ## What to hand back
 

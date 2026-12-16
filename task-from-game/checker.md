@@ -85,7 +85,10 @@ folder, stamp it, and keep that build's project beside it: `--update` needs it a
 - **Pay for things working in play, not for things existing.** A file, a model or a word on screen earns next to nothing
   by itself. The mode's file says how to split the points.
 - **An item that any build would pass tells you nothing.** Take it out.
+- **Score a new asset in the running game.** It is there, it is the right size, it does its job, and it isn't a plain
+  shape or a supplied asset under another name. Don't score whether it is pretty, or how it was made.
 - **Accept other ways of building it.** Never look for a name, a layout or a kind of button the instructions don't give.
+- **Don't take points for using or replacing supplied assets,** unless `supplied.md` says that one may not be replaced.
 - **If a check is stricter than the text, change the check.** Leave room in every pass mark: don't take it straight from
   the finished version.
 - **If a check needs an exact size the model was never given, loosen the check or drop it.** Never add a tolerance, a pass

@@ -3,6 +3,9 @@
 The whole editable project is handed over, to us and to other companies who use it to test and train AI. So "free" is not
 enough: the licence has to let the files themselves be passed on. Read it on the asset's own page before you download.
 
+**Existing assets and animations are fine,** as long as they are on the list below. You don't have to make everything
+yourself.
+
 **Use**
 
 - CC0.
@@ -27,3 +30,9 @@ find another.
 **Keep `assets.md`** in the project from the first day. One row for every asset that came from outside: name, link, maker,
 licence, version, the day it was added, and where it is in the project. Put the CC BY credits there and in the game's own
 credits. The client refuses anything whose permission can't be shown.
+
+## Everything has to work offline
+
+The AI model that gets the task has no internet. It can't search for an asset or download one, so whatever the game uses
+has to be inside the project: models, textures, animations, sounds and fonts. Copy in what you use from Unreal's
+`Templates` and `Samples` folders too. Only Unreal itself, with the plugins that are installed with it, is already there.

@@ -110,6 +110,8 @@ touch it. Everything runs on this PC: no virtual machines, no rented ones.
 - **Every asset may be passed on as a source file.** Read `asset-rules.md` and check the game's `assets.md` against it: a
   row for every asset from outside, with its licence. If the list is missing, make it. Replace what isn't allowed before
   stage 1, in both ends.
+- **It works offline.** Everything the game uses is inside the project. Prove it once: ask the maker to turn the internet
+  off, then build and play it from a clean copy.
 - Restart ten times in a row, use every menu from every state, quit from each, and do nothing for five minutes. Nothing
   breaks.
 - The same start with the same seed plays out the same way twice. If that can't be fixed safely, check results over
@@ -142,6 +144,8 @@ The mode's file says how to find the task and make the two ends.
 - **The maker has played the finished version for a full round and says the work is done well.** Write down their words.
   They have also played again whatever they approved before.
 - The maker has said which things matter most.
+- **It asks for at least one new asset made from scratch,** if it is a feature or a whole game. `maintenance.md` and
+  `whole-game.md` say how.
 
 Then copy the start to `package/environment/inputs/assets/starter/` and the finished version to
 `package/solution/project/`.
@@ -155,6 +159,12 @@ them in `environment/inputs/assets/GDD.md` and point to it.
 **Pictures**, `environment/inputs/assets/refs/`, when the look matters: real ones from the finished version. The
 `README.md` there says for each one what has to match and what may differ. If taking a picture away would lose nothing,
 leave it out.
+
+**What is supplied**, `environment/inputs/assets/supplied.md`. The model has no internet, so everything it needs comes with
+the task, except the asset it is asked to make. It may use every asset and animation it is given. List them all, from the project's `assets.md` and what the
+maker made: what it is, where it is, where it came from with its licence, and whether the model may replace it. One row
+can cover a folder if everything in it has the same answers. Say "may not be replaced" only for what the task or the
+checker depends on, and say why. Don't list the asset it has to make: say in the instructions that it isn't supplied.
 
 **Which numbers go in the text.** A number a player would say goes in ("first to five", "four minutes"), and so does one
 a file format needs. Sizes the model can't guess go in the plan of the level. A number that only lives inside a check, or
@@ -174,7 +184,9 @@ before a model run.
 - Every line is true of the finished version. Read each one with the packaged game running.
 - `checks.md` has a row for every number: how it will be checked, and later which item scores it. A line you can't check
   comes out.
-- The start holds no part of the answer: nothing in its code, settings, names or history gives it away.
+- The start holds no part of the answer: nothing in its code, settings, names or history gives it away, and no copy or
+  early version of the asset the model has to make.
+- `supplied.md` covers every asset in the start, and nothing in the start needs a download.
 - A fresh agent, given only these files, has listed what it would build and what it would have to guess. Nothing scored
   is in the second list.
 - The maker has read the instructions and agrees with them.

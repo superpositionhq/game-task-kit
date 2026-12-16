@@ -14,12 +14,16 @@ menus worth copying. If this one is small, say so before you go on, and offer `a
 - **The start** is an empty Unreal C++ project that builds and starts. A plan of the level may be supplied.
 - **The finished version** is the game. You may change it for the sake of the task, with the maker: cut what is only
   volume, deepen what makes it hard, finish what a model would copy badly. They play it again after every change.
-- **The model has to be able to make what it is asked for.** By default no art is supplied: it makes every model, texture,
-  animation, sound and interface picture itself, by its own scripts. It may use what comes with Unreal, such as its font
-  and basic shapes.
-- **So the finished version's art has to be made the same way:** by scripts in the project, with Blender and Python, behind
-  one command. Hand-made, scanned, store-bought or AI-generated art sets a target the model can't reach with the tools it
-  has. Replace it, or supply it to the model as files and don't score it.
+- **The model works offline, so it can only use what you supply or what it makes.** For each asset in the finished
+  version, choose one:
+  - **Supply it.** Existing assets and animations are fine if `asset-rules.md` allows them. Put the files in
+    `environment/inputs/assets/` and list them in `supplied.md`. Don't score how a supplied asset looks, only how it is
+    used in the game.
+  - **Ask the model to make it from scratch.** Then the one in the finished version is made the same way: by a script in
+    the project, with Blender and Python. Art that is hand-made, scanned, bought or AI-generated sets a target the model
+    can't reach with the tools it has.
+- **Ask for at least one asset from scratch that matters in play,** such as the main character, a weapon or the ball. It
+  makes the task harder. Asking for all of them is fine too.
 
 ## The instructions
 

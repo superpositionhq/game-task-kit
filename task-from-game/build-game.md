@@ -56,7 +56,8 @@ that.
 
 **Assets.** Read [asset-rules.md](https://raw.githubusercontent.com/superpositionhq/game-task-kit/main/task-from-game/asset-rules.md)
 before you download or add anything, and follow it for the whole project. A game with an asset we can't pass on can't be
-used, however good it is.
+used, however good it is. Existing assets and animations are fine if the rules allow them. Everything the game uses has to
+be inside the project, so that it builds and runs with no internet.
 
 **The game.**
 
