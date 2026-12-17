@@ -1,6 +1,6 @@
 """Run one model once on a task, from a clean Codex or Claude Code, and keep everything.
 
-    python run_model.py --task <task folder> --model gpt-6.2-astra --run astra --hours 8 --game <the maker's game folder>
+    python run_model.py --task <task folder> --model gpt-6.2-astra --run astra --hours 12 --game <the maker's game folder>
 
 A model whose name starts with "claude" runs in Claude Code, any other in Codex. It gives the model fresh inputs at
 C:\\workspace, notes what the run was made from, runs it at the xhigh thinking level, stops it at the time limit, copies what it built to <task folder>\\runs\\<run>\\built, and
@@ -69,7 +69,7 @@ def main():
         parser.add_argument(name, type=Path, required=True)
     parser.add_argument("--model", required=True)
     parser.add_argument("--run", required=True)
-    parser.add_argument("--hours", type=float, default=8)
+    parser.add_argument("--hours", type=float, default=12)
     args = parser.parse_args()
     package, out = args.task.resolve() / "package", args.task.resolve() / "runs" / args.run
     if args.model.startswith("claude"):
@@ -88,8 +88,9 @@ def main():
         stop(f"{out} is already there: every run is kept, so give this one another name")
     if here := [str(p) for p in MUST_NOT_EXIST if p.exists()]:
         stop(f"move {' and '.join(here)} away first: the model must not find the checker")
-    if (WORK / "exports").exists() and any((WORK / "exports").iterdir()):
-        stop(f"move what is in {WORK / 'exports'} away first")
+    for folder in (WORK / "exports", WORK / "work"):
+        if folder.exists() and any(folder.iterdir()):
+            stop(f"move what is in {folder} away first")
     clean.mkdir(parents=True, exist_ok=True)
     if subprocess.run([agent, *signed_in], env=env, capture_output=True).returncode:
         stop(f"the maker has to sign in once. In PowerShell:  $env:{setting}='{clean}'; {name} {sign_in}")
@@ -104,6 +105,7 @@ def main():
     shutil.rmtree(WORK / "inputs", ignore_errors=True)
     shutil.copytree(package / "environment/inputs", WORK / "inputs")
     (WORK / "exports").mkdir(parents=True, exist_ok=True)
+    (WORK / "work").mkdir(exist_ok=True)
 
     started, log, timed_out = time.time(), out / "run.jsonl", False
     with (package / "instruction.md").open("rb") as text, log.open("wb") as said, (out / "errors.txt").open("wb") as bad:

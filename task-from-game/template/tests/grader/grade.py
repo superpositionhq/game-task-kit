@@ -42,7 +42,7 @@ REWARD = Path(r"C:\logs\verifier\reward.json")
 ARTIFACTS = Path(r"C:\logs\artifacts")
 BUILT = {"Binaries", "Intermediate", "Saved", "DerivedDataCache", ".git", ".vs"}
 
-TIME_LIMIT = 115 * 60  # seconds for a whole check; the client stops it at two hours
+TIME_LIMIT = 290 * 60  # seconds for a whole check; the client stops it at five hours
 CLOCK = {"ends": None, "step": "starting"}
 
 WEIGHTS = {10, 7, 3, -3, -7, -10}

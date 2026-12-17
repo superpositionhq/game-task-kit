@@ -6,14 +6,14 @@ FILL: one paragraph. The game, Unreal Engine 5.8 for Windows, how it is played, 
 
 These work today and have to keep working:
 
-- **G1.** FILL: three to five things, one line each.
+- **D01.** FILL: three to five things, one line each, numbered D01, D02, ...
 
 ## What to change
 
 FILL for a bug or an art fault: how to make it happen step by step, what is wrong, and what should happen instead.
 FILL for a feature: what it does, what it costs the player, what they see, and how it is undone or left.
 
-- **C1.** FILL: numbered, one thing each, as a player sees it.
+- **D04.** FILL: carry on the numbering, one thing each, as a player sees it.
 
 If you can't finish everything, do these first: FILL.
 
@@ -30,7 +30,7 @@ status file field by field, and the input file's format. The project already has
 ## What you have
 
 - `C:\workspace\inputs\assets\starter\UEGame.uproject`: the game. It is read only. Copy the whole folder to
-  `C:\workspace\exports\project\` and work there.
+  `C:\workspace\work\` and work there.
 - `C:\workspace\inputs\assets\supplied.md`: every asset and animation you are given, where it came from, and which ones you may
   replace. Use any of them.
 - FILL if there are pictures: `C:\workspace\inputs\assets\refs\`. `README.md` there says what has to match.
@@ -44,12 +44,14 @@ There is no internet. Download nothing; a run that does is void.
 
 ## What to hand back
 
-The whole project at `C:\workspace\exports\project\`, with its project file still called `UEGame.uproject`. `Binaries`,
+A copy of the whole project at `C:\workspace\exports\project\`, with its project file still called `UEGame.uproject`. `Binaries`,
 `Intermediate`, `Saved` and `DerivedDataCache` may be left out.
+
+Only what is in that folder counts, so put a copy there whenever something works, not only at the end.
 
 Handing back the starting project unchanged scores 0.
 
 ## Limits and how it is checked
 
-FILL: the time limit. Then what is built, what is played and what is looked at, in plain words: the change, and the rest
+12 hours. FILL: then what is built, what is played and what is looked at, in plain words: the change, and the rest
 of the game.

@@ -85,7 +85,7 @@ Ask for these in one message, with the defaults filled in. "Go" accepts them all
 | Where is the game, and how do you start it? | | |
 | What were you asked to make? | maintenance tasks | a whole-game task |
 | How far should I go? | everything | stop after the first review |
-| Time limit for each model run | 8 hours at most; it ends sooner if the model finishes | shorter |
+| Time limit for each model run | 12 hours at most, the client's limit; it ends sooner if the model finishes | shorter |
 
 In the same message, get a clear yes to both of these:
 
@@ -267,7 +267,7 @@ points, and proves them.
 2. From a normal PowerShell window on the PC's own desktop, not as administrator:
 
    ```powershell
-   package\tests\python\python.exe run_model.py --task <task folder> --model gpt-6.2-astra --run astra --hours 8 --game <the maker's game folder>
+   package\tests\python\python.exe run_model.py --task <task folder> --model gpt-6.2-astra --run astra --hours 12 --game <the maker's game folder>
    ```
 
    For Opus, use `--model claude-opus-5-5 --run opus`. Each runs in a clean Codex or Claude Code with none of this PC's
@@ -290,7 +290,7 @@ doesn't count: run it again once the allowance is back, or leave it to us and sa
 | 0.70 or more, from either model | First make sure the checker isn't paying for things that don't work. If the score is real, the task is too easy: deepen it or choose another, and both models run again |
 
 The task is ready when both models score under 0.70 and at least one scores above 0. Above about 0.60 is close to the
-limit: say so in the report. We run the other models ourselves.
+limit: say so in the report. We run the client's other models ourselves.
 
 **Is it fair?** Read each run from start to finish: what the model understood, what it tried, where it got stuck and why
 it stopped. Put every lost point in one group, with the lines of the log or the saved play that show it:
@@ -329,7 +329,9 @@ ask them to record it again.
 
 Two zips for each task:
 
-- `<task-name>.zip`: what is in `package/`, inside one folder called `<task-name>`. **No model runs in it.**
+- `<task-name>.zip`: what is in `package/`, inside one folder called `<task-name>`. **No model runs in it,** apart
+  from one video: `evidence/model-gameplay.webm`, at least 60 seconds of the game a tested model made, being played. A video of
+  the finished version doesn't count.
 - `<task-name>-runs.zip`: everything else in the task's folder.
 
 `report.md` is one page: what the task is, what makes it hard, every build's score, every model run in a table, whether

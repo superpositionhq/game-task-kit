@@ -4,7 +4,7 @@ FILL: one paragraph. The game, Unreal Engine 5.8 for Windows, how it is played.
 
 ## What happens when it is played
 
-FILL: numbered G1, G2, ... in the order a player meets them, in a player's words, one thing each.
+FILL: numbered D01, D02, ... in the order a player meets them, in a player's words, one thing each.
 
 If you can't finish everything, do these first: FILL: the numbers that matter most.
 
@@ -18,7 +18,7 @@ file's format.
 
 ## What you have
 
-- `C:\workspace\inputs\assets\starter\UEGame.uproject`: FILL. Copy it to `C:\workspace\exports\project\` and work there.
+- `C:\workspace\inputs\assets\starter\UEGame.uproject`: FILL. Copy it to `C:\workspace\work\` and work there.
   `C:\workspace\inputs\` is read only.
 - `C:\workspace\inputs\assets\refs\`: pictures of the finished game. `README.md` there says what has to match
   in each one and what may differ.
@@ -37,11 +37,13 @@ Nothing else is supplied. There is no internet. Download nothing; a run that doe
 
 ## What to hand back
 
-The whole project at `C:\workspace\exports\project\`, with its project file still called `UEGame.uproject`. `Binaries`,
+A copy of the whole project at `C:\workspace\exports\project\`, with its project file still called `UEGame.uproject`. `Binaries`,
 `Intermediate`, `Saved` and `DerivedDataCache` may be left out.
+
+Only what is in that folder counts, so put a copy there whenever something works, not only at the end.
 
 Handing back the starting project unchanged scores 0.
 
 ## Limits and how it is checked
 
-FILL: the time limit. Then what is built, what is played and what is looked at, in plain words.
+12 hours. FILL: then what is built, what is played and what is looked at, in plain words.

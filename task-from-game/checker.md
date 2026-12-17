@@ -32,8 +32,9 @@ keep its points low and name it in the report.
 - End a play as soon as its result is known, but not before everything in it has been saved.
 - Plays without a window can run side by side: try 2, then 4, and keep the higher number only if the results are
   identical. Plays that need the window, and builds, run alone.
-- The whole check must end within 2 hours on a slower PC. `grade.py` stops at 1 hour 55 with an error that names the last
-  step, never a score. Aim for 90 minutes here. Drop repeats before kinds of play.
+- The client's machine is smaller than most: 8 cores, 32 GB of memory and 64 GB of disk. The whole check must end within
+  5 hours there. `grade.py` stops after 4 hours 50 with an error that names the last step, never a score. Aim for under
+  2 hours here, and drop repeats before kinds of play. Write in the report how long it took and how much disk it used.
 
 **Lock it when:** every play has been made twice on the finished version, all of them ended properly, and every line of
 `checks.md` can be answered from what was saved.

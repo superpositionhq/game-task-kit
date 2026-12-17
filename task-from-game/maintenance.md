@@ -90,7 +90,7 @@ cameras on the fault to both.
 
 ## The instructions
 
-Four parts, each with numbered requirements:
+Four parts. Number the requirements D01, D02 and so on, straight through all four:
 
 1. **The game as it is.** What it is, how to start it, and three to five things that work today and have to keep working.
 2. **The change.** For a bug or an art fault: exactly how to make it happen, what is wrong, and what should happen instead. For a feature:

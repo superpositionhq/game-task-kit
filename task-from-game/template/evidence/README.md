@@ -13,4 +13,6 @@ run `solution\solve.ps1`, then `C:\tests\test.bat`. Do the same with the untouch
 `playthrough.mp4` is one uncut round of the finished game, from the menu to the end. FILL: played by the maker, or by the
 checker with real key presses.
 
+`model-gameplay.webm` is at least 60 seconds of the game a tested model made, being played. FILL: which model.
+
 Each folder in `records/` has `test.log`, `reward.json`, `score.json`, `exit.txt` and `machine.txt`.

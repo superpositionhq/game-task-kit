@@ -21,22 +21,22 @@ vl_dependency = "FILL"          # 是 if the pictures are needed, 否 if not
 source_note = "FILL"            # why this task, and who would be asked to do it in real work
 domain_knowledge = "FILL"       # what someone has to know to do it
 development_type = "T3"         # T3 maintenance; T1 a whole game from text; T2 a whole game from pictures
-requirement_form = "detailed"
+requirement_form = "not_applicable"   # for T3. For a whole game: "detailed"
 starter_project = "environment/inputs/assets/starter/UEGame.uproject"
 ue_version = "5.8.2"            # the client's written version; the instructions say "Unreal Engine 5.8"
 
 [agent]
-timeout_sec = 28800.0           # FILL: the limit the model runs really had, in seconds
+timeout_sec = 43200.0           # the client's limit: 12 hours
 
 [verifier]
 environment_mode = "shared"
-timeout_sec = 7200.0
+timeout_sec = 18000.0           # the client's limit: 5 hours
 
 [environment]
 workdir = "/workspace"
 os = "windows"
 docker_image = "scratch"
-cpus = 16
-memory_mb = 65536
-storage_mb = 204800
+cpus = 8
+memory_mb = 32768
+storage_mb = 65536
 gpus = 1
