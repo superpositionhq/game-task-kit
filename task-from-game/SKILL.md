@@ -402,9 +402,12 @@ report what changed for each point, and pack it again.
   dictate.
 - When you need them, start with **"Waiting on you:"**. Otherwise start with **"Nothing needed from you"** and say what is
   running. Plain words, one question at a time.
-- **Nobody may use the PC while a window play runs:** a click somewhere else sends the key presses to the wrong place.
-  Tell them before you start one. Before leaving it unattended, run the short desktop preflight in
-  `checker.md` with the actual packaged game. Use the guarded runner for every desktop trial, including ladders.
+- **Keep the desktop free by default.** Run probes locally. Use headless replays for rules and
+  `offscreen_probe.py` for rendered probes and ladder clips as described in `checker.md`. No cloud account needed.
+  Never silently switch a background probe to desktop input. Batch necessary real-input checks and hands-on
+  comparisons into agreed desktop sessions. Tell the maker when the desktop is free again.
+- **Nobody may use the PC during a real-input window play.** Tell them before you start one. Run the short
+  desktop preflight in `checker.md` with the actual packaged game before unattended window plays.
 - **A popup interrupts a play, not the whole task.** Let the runner retry, then follow the desktop recovery steps
   in `checker.md`. Keep doing independent work, recheck the desktop after each batch and resume missing trials
   as soon as it clears. Never score an interruption or send blind clicks or keys to dismiss a window.

@@ -2,9 +2,37 @@
 
 ## Stage 3: lock what is played and saved
 
+### Keep local probes in the background
+
+Start with a timed `-nullrhi` replay for mechanics. When you need to see the result, use
+`tests/grader/offscreen_probe.py` with the package's Python and FFmpeg. Use it for visual exploration,
+calibration, diagnostic replays and ladder clips. It needs no cloud service. It launches one packaged
+game at a time with DX12, a private user directory and a fixed simulation step. It reads the engine's
+frames directly. It never drives the keyboard or mouse or records the desktop.
+
+From the package root, substitute the actual paths, seed, clock rate and duration. Use a new output folder
+outside the package on each attempt. Pass gameplay switches as repeated `--option Name=Value` or `--option Play`.
+
+```powershell
+.\tests\python\python.exe .\tests\grader\offscreen_probe.py --exe "$binary" --inputs "$replay" --out "$freshFolder" --seed 714 --duration 4 --fps 60
+```
+
+- Use a packaged development binary under Binaries/Win64, a replay file and a status stream with simulation
+  seconds in `time`. Match the game's actual replay rate. First run a short moving sample. Check the clip
+  for real movement, visible HUD and intended camera. Check the log for the intended GPU. Compare input
+  timing, state and visible consequences with the same seed and actions from a retained real play.
+  A successful encode alone proves none of these. Document gaps including missing Slate UI or audio.
+- Keep probes short. PNG readback is expensive. Allow about 4 MB per frame plus 1 GB free. The tool
+  verifies the frame count, dimensions, final time and decoded clip length before removing raw frames.
+  Use `--keep-frames` for pixel inspection. Clips have one padding row. Do not measure live performance from
+  a fixed-step replay. Avoid competing GPU loads during timing-sensitive work.
+- On failure or missing evidence, put only that comparison on a list for the next agreed desktop slot.
+  Continue independent work. Preserve mandatory real input, screen coverage, full rounds and model video.
+  Never count a probe as a scored window play, a test of physical controls or proof from an independent capture.
+
 ### Before unattended desktop tests
 
-Use the package's `grade.py` and `window_play.py` for all automated desktop plays, including pilots and ladders.
+Use the package's `grade.py` and `window_play.py` for the remaining automated desktop plays.
 The underlying input library alone lacks the guard. Keep the package output root stable. Reuse a verified build
 for its plays. The grader keeps build caches separate and moves fresh archives to a path based on their executable
 hashes when free. Never run a stale destination or replace a running build. The launch flags disable Unreal UDP
@@ -176,23 +204,27 @@ light must be to the pictures. Don't guess these. Show the maker and let them dr
    real attempt gets the points. There is no set number: most tasks have some, a task about feel has more, and a task about
    rules may have none. Don't ask about sound, or about anything with a plain right answer, such as the score going up by
    one. Write in `checks.md` which items you asked about, and for the other close ones why you didn't.
-2. **Show five settings of one build, not five builds.** Start the same packaged game five times with one value changed
-   (stage 1): the game as it is, then four steps to plainly wrong. Start with small steps and make them bigger. If too
-   much and too little are both wrong, make a row for each. **Never rebuild the game for this.** If something can't be
-   changed when the game starts, leave it out, set a generous pass mark and say so in the report.
+2. **Use one ladder per adjustable quantity.** Use the same packaged build and change only one setting.
+   For a one-sided question, use the original and four increasingly large steps to plainly wrong. When both
+   extremes can be wrong, put four steps on each side of a single shared original, ordered from low to high.
+   Render that original once. Combine only identical scenarios, inputs, seed and camera. Keep distinct effects
+   separate. Never rebuild for a ladder. If a setting cannot change at launch, leave it out, use a generous
+   pass mark and disclose it in the report.
 3. **Show them in order on one page**, numbered, and say exactly what changes. Same moment, same seed, same camera. Use
    pictures for looks and clips of a few seconds for movement. For how something feels, see below.
-4. **Ask one question:** "Which is the last one you would accept?"
-5. **Put the pass mark halfway** between that setting and the next, as the check measures them. Write their words beside
-   it in `checks.md`.
+4. For two sides ask "Which range would you accept?" Record the lowest and highest acceptable settings.
+   For one side ask "Which is the last one you would accept?" Keep provisional reviewer answers private.
+5. At each boundary put the pass mark halfway between the accepted setting and the adjacent rejected one
+   in the check's measured units. Record both boundaries independently and the maker's words in `checks.md`.
+   If the accepted settings have gaps, investigate the comparison before treating them as a continuous range.
 
 **Feel is decided by playing.** The clips only narrow it down: from them the maker says roughly where it goes wrong. Then
-they play the two settings on either side of that point, one straight after the other, and say whether each is
+they play the two settings bracketing each boundary, one straight after the other, and say whether each is
 acceptable. If both are or neither is, they play the next one along. If the clips all look the same to them, start with
 the middle setting and work outwards.
 
-If they accept all five, the last one wasn't wrong enough: add a worse one. If they accept only the first, the steps were
-too big: add smaller ones. Ask once more at most, then use the best answer you have and say so in the report.
+On each side separately, extend an accepted extreme or add a smaller step when the first change already fails.
+Reuse existing clips. Ask once more at most, then use the best answer you have and say so in the report.
 
 Put all the rows on the same page, so they are asked once. The instructions say what should happen, never the pass mark.
 
