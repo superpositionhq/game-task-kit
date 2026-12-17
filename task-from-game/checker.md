@@ -110,13 +110,25 @@ the driver got to separately from what the game did. A completed script proves o
 
 **The status file is the game's own word, so it never earns points alone.** A game could write the right rows with nothing
 behind them. Back every item with something the checker saw itself: a picture, or a key it pressed and what changed
-after. If a claim depends entirely on self-report, add independent evidence or leave it unscored and report
-the gap. A key press proves an attempt. Check its consequence and an opposite case, such as a miss.
+after. If a claim depends entirely on self-report, obtain independent evidence. A key press proves
+an attempt. Check its consequence and an opposite case, such as a miss.
+
+**When evidence is missing, run the next useful probe.** For each material gap describe in
+`checks.md` the situation, the observable difference and what would disprove the prediction. If the
+recording already shows it, implement and test a measurement on that recording. Otherwise create
+and execute the smallest play that exposes it, off-screen where possible. Inspect what was captured.
+If the route missed the event, repair the route. If the event was obscured, change the view or timing.
+If a known failure still earns credit, challenge the measurement with a controlled change and try a
+different observable. Recheck legitimate alternatives. Preserve genuine ties.
+
+Continue while a feasible test could settle the question. When blocked, document what you tried,
+the observed limitation, why alternatives cannot settle it and the smallest decision or access needed.
+Continue unrelated work. Missing evidence cannot earn a pass or a zero. A material gap blocks sign-off.
 
 - **Give each thing its own start.** Use the start options to begin a play right where the thing happens, with what it
   needs already there. Then one broken menu, launch or early step can't take down the checks that come after it. One full
-  round from the menu still proves that it all works together. Write beside each play which items use it: if one failed
-  play would cost a large part of the points, split it.
+  round from the menu still proves that it all works together. Record which outcomes use each play.
+  Split a play if one missed event would obscure several independent outcomes.
 - **Save the proof that the test happened:** the key arrived, the game was in play and not paused, and the situation came
   about: the two things met, the ball was loose, he had enough gold.
 - **Use seeds the model has never seen.** None of the checker's seeds may be in the text, the project or its tests.
@@ -139,6 +151,18 @@ the gap. A key press proves an attempt. Check its consequence and an opposite ca
 If the reference alone cannot demonstrate a contrast, name the existing clip or control that will test it.
 
 ## Stage 4: checks, pass marks, points
+
+**Measure before allocating points.** Start with the outcomes promised in the brief and their importance
+to play. Keep the first experiments unweighted. Run each proposed measurement on a valid example and
+a contrasting failure. Check that a legitimate alternative keeps its credit and repeatability is adequate.
+Use the Stage 3 probe guidance for any gap uncovered here. Reopen only affected plays and refresh their
+evidence on each applicable build with `--update`. A change to measurement logic alone uses `--rescore`
+when a grader already exists. Never discard a requirement because another one is easier to measure.
+
+Only after the pilots establish what the measurements distinguish, finalize the independent criteria,
+choose scales and allocate the client's allowed weights by importance. Record the evidence in the existing
+`checks.md`. Freeze the rubric before formal validation. Point predictions below apply to scored validation
+runs. During unweighted pilots predict the observable result instead.
 
 **Most of the checker is already written.** `tests\grader\grade.py` and `tests\grader\shared\` find Unreal, build and
 package the game, run the plays, send real keys and mouse moves, know when a play has ended, save everything, apply the
@@ -211,7 +235,7 @@ corrections. Never fit weights or cutoffs to the score gap, nor require a gap wh
 
 **How to choose them well:**
 
-1. Before coding checks, map the numbered requirements to independently valuable outcomes. For each
+1. Map the numbered requirements to independently valuable outcomes before piloting. For each
    proposed item describe a plausible game that delivers one result but misses another. If the first
    still deserves credit, split them and test each independently. A jump, a dodge and a roll can work
    separately. Input, contact and recoil may together corroborate a single hit. Do not award one item

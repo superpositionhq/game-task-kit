@@ -314,9 +314,12 @@ proves their measurements. Preserve the first review, including the maker's qual
 For a requested retrospective use a private revision starting here. Preserve earlier locks, reuse valid
 captures and keep the new results separate from any scored attempt.
 
-For grading, use one criterion per independent outcome. Choose binary for clear-cut results and
+When a material outcome lacks evidence, design and run a targeted probe. Improve it until the evidence
+settles the question or a specific blocker requires escalation. A list of gaps cannot complete Stage 4.
+Pilot deterministic measurements before deciding the final criteria or assigning points. Then use
+one criterion per independent outcome. Choose binary for clear-cut results and
 consider five anchored gradient levels for measurable degrees of quality. Follow the rubric review
-in [checker.md](checker.md#stage-4-checks-pass-marks-points) before implementing and locking checks.
+in [checker.md](checker.md#stage-4-checks-pass-marks-points) before finalizing and locking checks.
 
 For variable routes, freeze the task-specific rules in Stage 3. In Stage 4 test a second valid route or
 implementation as well as a broken one. Reuse saved evidence when it covers both cases.
