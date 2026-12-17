@@ -510,7 +510,9 @@ def headless(exe, play, folder, ended):
     if isinstance(how, int):
         how = "ok" if has_ended(status, ended) else "closed" if how == 0 else "crashed"
     if route and not route.finish():
-        how = "incomplete route"
+        # An empty starter may have no adapter. A conversation that broke mid-play
+        # needs diagnosis before it can be used to decide a gameplay requirement.
+        how = "incomplete route" if route.frame or route.error else "no route"
     save(folder, play["name"], "ok" if how == "ended" else how, started)
 
 
@@ -625,7 +627,12 @@ def score(items, checks, folder, quick=False):
     if missing:
         raise CheckerError("plays were not made: " + ", ".join(missing))
     for play in chosen(checks, quick):
-        if "route" in play and plays[play["name"]].ok:
+        if "route" not in play:
+            continue
+        result = plays[play["name"]]
+        if result.ended == "incomplete route":
+            raise CheckerError(f"{play['name']}: interrupted input exchange, check route.json before scoring")
+        if result.ok:
             import reactive
             try:
                 reactive.verify(play["route"], saved[play["name"]])

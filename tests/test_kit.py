@@ -111,7 +111,7 @@ class Kit(unittest.TestCase):
             self.assertEqual(self.g.told(self.dir), ([], [], []), fine)
         for rule in ("The shield lasts at most 10 seconds.", "His foot is within\n5 cm of the ball.", "within half a second of it",
                      "Damage is 10 ± 2.", "The keeper may hold the ball for at most 6 seconds.", "It may differ by up to 10%."):
-            text.write_text(rule)
+            text.write_text(rule, encoding="utf-8")
             certain, possible, _ = self.g.told(self.dir)
             self.assertTrue(possible and not certain, rule)
             self.assertEqual(self.run_("--check-text")[0], 0)
@@ -461,6 +461,9 @@ class RunModel(unittest.TestCase):
         (self.dir / "bin/codex").chmod(0o755)
         (self.dir / "bin/claude").write_text(CLAUDE % sys.executable)
         (self.dir / "bin/claude").chmod(0o755)
+        if os.name == "nt":
+            for fake in ("codex", "claude"):
+                (self.dir / "bin" / fake).rename(self.dir / "bin" / (fake + ".py"))
         for name in ("home", "clean", "claude-clean"):
             (self.dir / name).mkdir()
         (self.dir / "clean/in").write_text("")
@@ -471,12 +474,20 @@ class RunModel(unittest.TestCase):
                          (r'Path(r"C:\codex-clean")', f'Path("{self.dir}/clean")'),
                          (r'Path(r"C:\claude-clean")', f'Path("{self.dir}/claude-clean")')):
             self.assertIn(old, source)
-            source = source.replace(old, new)
+            source = source.replace(old, new.replace("\\", "/"))
+        if os.name == "nt":
+            # Windows cannot execute a Python shebang. Keep the real discovery and arguments,
+            # and only run the fixture with the current interpreter.
+            source = source.replace("[agent,", "[sys.executable, agent,")
         (self.dir / "run_model.py").write_text(source)
         shutil.copy(GRADER.parents[2] / "review_numbers.py", self.dir)
         shutil.copy(GRADER.parents[2] / "run_audit.py", self.dir)
 
     def run_(self, name="astra", hours="1", model="m", **env):
+        if os.name == "nt":
+            env.update(USERPROFILE=str(self.dir / "home"), APPDATA=str(self.dir / "home/AppData"),
+                       PATHEXT=".PY;.EXE", PATH=os.pathsep.join(
+                           [str(self.dir / "bin"), str(Path(os.environ["SystemRoot"]) / "System32")]))
         ran = subprocess.run([sys.executable, "run_model.py", "--task", "task", "--game", "game", "--model", model, "--run", name,
                               "--hours", hours], cwd=self.dir, capture_output=True, text=True,
                              env={**os.environ, "HOME": str(self.dir / "home"),
@@ -508,7 +519,7 @@ class RunModel(unittest.TestCase):
     def test_claude_is_found_where_its_installer_puts_it(self):
         place = self.dir / "home/.local/bin"
         place.mkdir(parents=True)
-        shutil.move(self.dir / "bin/claude", place / "claude")
+        shutil.move(self.dir / ("bin/claude.py" if os.name == "nt" else "bin/claude"), place / "claude")
         path = f"{self.dir}/bin{os.pathsep}/usr/bin{os.pathsep}/bin"
         self.assertEqual(self.run_("opus", model="claude-opus-5-5", PATH=path)[0].returncode, 0)
         (place / "claude").unlink()
@@ -532,6 +543,17 @@ class RunModel(unittest.TestCase):
 
     def test_it_refuses_to_start_if_the_text_gives_a_tolerance(self):
         (self.dir / "task/package/environment/inputs/GDD.md").write_text("The ball lands there, with a tolerance of 10 cm.")
+        pending = self.run_()[0]
+        self.assertEqual(pending.returncode, 2)
+        self.assertIn("review_numbers.py", pending.stdout)
+        # Exercise the independent text check even if the reviewer missed the leak.
+        subprocess.run([sys.executable, "review_numbers.py", "--task", "task", "--draft"],
+                       cwd=self.dir, capture_output=True, check=True)
+        review = self.dir / "task/number-review.json"
+        entries = json.loads(review.read_text())
+        for entry in entries.values():
+            entry.update(kind="rule", reason="Simulate a mistaken approval in the fixture")
+        review.write_text(json.dumps(entries))
         ran = self.run_()[0]
         self.assertEqual(ran.returncode, 2)
         for said in ("environment/inputs/GDD.md, line 1", "with a tolerance of 10 cm", "Why it matters", "What to do",

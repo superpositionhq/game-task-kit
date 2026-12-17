@@ -50,7 +50,10 @@ const auto Result = Route.Step(*PC, Row, {EKeys::W, EKeys::LeftMouseButton});
   visual responsiveness or a UI that consumes keys before the player controller.
 - The grader starts this play with null rendering. Confirm the same decisions and consequences
   on clean repeated plays before using it. Compare with a rendered play and ordinary controls.
-  An exchange failure, unknown keys or divergent traces require diagnosis before sign-off.
+  A play without any exchange is marked `no route` so the empty starter can still be graded.
+  Once an exchange begins, an incomplete handshake blocks scoring. Investigate unknown keys,
+  missing fields, a missing route on a playable build or divergent traces before sign-off.
+  Keep all ordinary plays available. Use `play.ok` before reading any reactive evidence.
   This adapter has no generic audiovisual proof. Do not use it alone to score any feature.
 
 ## Author one policy per task in checks.py
@@ -79,7 +82,8 @@ Choose strategies and limits from the game's design. Never hardcode one submissi
 1. Record intended preconditions, the input, expected consequence and an opposite control per item.
    Compare decisions.jsonl, route.json, status, actual input effects and independent evidence.
    "complete" only means all steps exchanged. It does not imply reaching the target or winning.
-2. Repeat each critical play from a fresh start twice. Compare action sequences, transitions and
+2. Repeat each critical play from a fresh start twice. Use `reactive.verify(plan, play.folder)`
+   to recompute decisions from observations. Compare the returned sequences, transitions and
    decisions on scored items. Change legal spacing or timing and demonstrate a second valid success
    with the same policy. Break or withhold the action and require the predicted loss.
 3. Distinguish missed preconditions, failed actions, absent effects and infrastructure faults.

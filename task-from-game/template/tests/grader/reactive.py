@@ -24,6 +24,13 @@ def number(v):
     return type(v) in (int, float) and -1e12 <= v <= 1e12 and math.isfinite(v)
 
 
+def unique_fields(pairs):
+    row = dict(pairs)
+    if len(row) != len(pairs):
+        raise ValueError("Duplicate observation field")
+    return row
+
+
 class Route:
     """First matching rule wins. A frame with no match releases all controls."""
     def __init__(self, plan, folder):
@@ -33,28 +40,33 @@ class Route:
         self.plan = plan
         self.error = None
         self.held = []
+        if set(plan) != {"fps", "frames", "states"}:
+            raise ValueError("Expected fps, frames and states")
         states = plan["states"]
         if (type(plan["frames"]) is not int or not 2 <= plan["frames"] <= 7200
                 or type(plan["fps"]) is not int or not 1 <= plan["fps"] <= 120
-                or "start" not in states or not isinstance(states, dict)):
+                or not isinstance(states, dict) or "start" not in states
+                or any(not isinstance(s, str) or not s or len(s) > 64 for s in states)):
             raise ValueError("Invalid reactive budget or initial state")
         for rules in states.values():
             if not isinstance(rules, list):
                 raise ValueError("Expected ordered rules")
             for rule in rules:
-                if (set(rule) - {"when", "hold", "goto"} or rule.get("goto", "start") not in states
-                        or not isinstance(rule.get("hold", []), list)):
+                if (not isinstance(rule, dict) or set(rule) - {"when", "hold", "goto"}
+                        or not isinstance(rule.get("when"), list) or rule.get("goto", "start") not in states
+                        or not isinstance(rule.get("hold", []), list) or len(rule.get("hold", [])) > 64):
                     raise ValueError("Invalid transition")
                 for key in rule.get("hold", []):
-                    if not re.fullmatch("[A-Za-z][A-Za-z0-9_]{0,47}", key):
+                    if not isinstance(key, str) or not re.fullmatch("[A-Za-z][A-Za-z0-9_]{0,47}", key):
                         raise ValueError("Invalid key")
                 for field, op, value in rule["when"]:
                     if not isinstance(field, str) or op not in OPS or not number(value):
                         raise ValueError("Invalid condition")
 
     def step(self, obs):
-        if self.frame >= self.plan["frames"] or not isinstance(obs, dict) or type(obs.get("frame")) is not int \
-                or obs["frame"] != self.frame or not all(number(x) for x in obs.values()):
+        # Unreal JSON stores numbers as doubles. Accept 1.0 as frame 1, never bool or 1.5.
+        if (self.frame >= self.plan["frames"] or not isinstance(obs, dict) or "age" in obs
+                or obs.get("frame") != self.frame or not all(number(x) for x in obs.values())):
             raise ValueError("Invalid or out-of-order observation")
         row = dict(obs, age=self.frame - self.entered)
         before = self.state
@@ -86,7 +98,7 @@ class Route:
                 raw = f.read(16385)
             if len(raw) > 16384:
                 raise ValueError("Oversized observation")
-            decision = self.step(json.loads(raw))
+            decision = self.step(json.loads(raw, object_pairs_hook=unique_fields))
         except (ValueError, RecursionError, OverflowError) as exc:
             self.error = str(exc)[:200]
             return
@@ -120,7 +132,7 @@ def verify(plan, folder):
             line = f.readline(65537)
             if not line or len(line) > 65536:
                 raise ValueError("Missing or oversized route decision")
-            record = json.loads(line)
+            record = json.loads(line, object_pairs_hook=unique_fields)
             if route.step(record["observation"]) != record:
                 raise ValueError(f"Decision mismatch at frame {route.frame - 1}")
             actions.append((record["state"], record["rule"], record["after"], record["changes"]))

@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -56,6 +57,40 @@ if '-noack' not in sys.argv:(p/'complete.txt').write_bytes(str(i+1).encode())
 
 
 class Controller(unittest.TestCase):
+    def test_wire_numbers_and_reserved_fields(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d)
+            route = reactive.Route(PLAN, p)
+            obs = p / "observe.json"
+            obs.write_text('{"frame":0.0,"range_cm":180.0}')
+            route.pump()
+            self.assertEqual((p/"reply.txt").read_text().splitlines(), ["0", "down W"])
+            (p/"reply.txt").unlink()
+            obs.write_text('{"frame":1,"range_cm":130,"range_cm":180}')
+            route.pump()
+            self.assertIn("Duplicate", route.error)
+            self.assertFalse((p/"reply.txt").exists())
+            for bad in ({"age": 0}, {"frame": False}, {"frame": .25}):
+                with self.assertRaises(ValueError):
+                    reactive.Route(PLAN, p).step(dict({"frame": 0, "range_cm": 120}, **bad))
+
+    def test_interruption_cannot_score(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            folder = root/"plays"/"test"
+            folder.mkdir(parents=True)
+            (folder/"play.json").write_text(json.dumps(dict(name="test", ended="incomplete route", seconds=1)))
+            with self.assertRaisesRegex(grade.CheckerError, "interrupted"):
+                grade.score([], SimpleNamespace(PLAYS=[dict(name="test", route=PLAN)]), root)
+
+    def test_nonreactive_play_keeps_legacy_cache_key(self):
+        play = {"name": "menu", "args": [], "timeline": [[1, "key", "Return"]]}
+        checks = SimpleNamespace(ENDED={"phase":"ended"}, WINDOW_TITLE="Game")
+        legacy = grade.mark([play, checks.ENDED, checks.WINDOW_TITLE, []])
+        self.assertEqual(legacy, grade.play_mark(checks, play))
+        with self.assertRaises(grade.CheckerError):
+            grade.play_mark(checks, dict(play, route=PLAN))
+
     def test_bounds_and_missing_data(self):
         with tempfile.TemporaryDirectory() as d:
             for sample in ({"frame": 0}, {"frame": 0, "range_cm": float("nan")},
