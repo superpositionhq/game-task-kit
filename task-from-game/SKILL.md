@@ -250,8 +250,8 @@ points, and proves them.
 
 ## Stage 5: test it on models, then judge if it is fair
 
-1. Check that `audit.md` is there and every claim in it has a decision. If not, do the audit in `checker.md` first.
-   Then move `C:\tests`, `C:\logs` and what is in `C:\workspace\exports` away. Copy your own work to another drive.
+1. Check that `audit.md` is there and every claim in it has a decision. If not, do the audit in `checker.md` first. Skip
+   this for the first look, when there is no checker yet. Then move `C:\tests`, `C:\logs` and what is in `C:\workspace\exports` away. Copy your own work to another drive.
 2. From a normal PowerShell window on the PC's own desktop, not as administrator:
 
    ```powershell
