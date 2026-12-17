@@ -68,6 +68,15 @@ def sources(task):
 def reconcile(task, score=None, review=None, draft=False, diagnostic=False):
     feedback, audit, rubric, stamps = sources(task)
     issues = [f"Open audit {key}" for key, row in audit.items() if row[1] == "open"]
+    if not diagnostic:
+        comparisons = {k: row for k, row in feedback.items() if re.fullmatch(r"C\d+", k)}
+        if not any(row[1] != "outside" for row in comparisons.values()):
+            issues.append("Missing Stage 3 comparison in calibration.md")
+        for key, (_, _, detail) in comparisons.items():
+            match = re.fullmatch(r"Reference=(.*?)\s+Attempt=(.*?)\s+Expect=(.*)", detail)
+            if not match or any(x.strip().lower() in {"", "-", "?", "todo", "tbd", "n/a"}
+                                for x in match.groups()):
+                issues.append(f"{key} needs Reference=, Attempt= and Expect= evidence")
     design = task / "rubric-review.json"
     if design.exists():
         import review_rubric

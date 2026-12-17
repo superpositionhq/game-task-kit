@@ -308,8 +308,11 @@ that.
 
 ## Stages 3 and 4: the checker
 
-Read `checker.md` now, not before. Stage 3 locks what is played and saved. Stage 4 writes the checks, pass marks and
-points, and proves them.
+Read `checker.md` now, not before. Stage 3 compares the two implementations across the full brief, then
+locks the resulting plays and evidence. Stage 4 derives independent outcomes from that comparison and
+proves their measurements. Preserve the first review, including the maker's qualitative verdict.
+For a requested retrospective use a private revision starting here. Preserve earlier locks, reuse valid
+captures and keep the new results separate from any scored attempt.
 
 For grading, use one criterion per independent outcome. Choose binary for clear-cut results and
 consider five anchored gradient levels for measurable degrees of quality. Follow the rubric review

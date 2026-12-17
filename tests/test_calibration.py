@@ -19,7 +19,8 @@ class TestCalibration(unittest.TestCase):
         self.audit = self.root / "audit.md"
         self.audit.write_text("- A01 | Status exploit | fixed | paired miss and hit in trial 2")
         (self.root / "calibration.md").write_text(
-            "- F1 | Bad contact | defect | D1 clip 12s\n- F2 | Blue sky | outside | unspecified")
+            "- F1 | Bad contact | defect | D1 clip 12s\n- F2 | Blue sky | outside | unspecified\n"
+            "- C01 | D1 collision | unclear | Reference=clip 3 Attempt=clip 4 Expect=compare recoil")
         package = self.root / "package"
         grader = package / "tests/grader"
         grader.mkdir(parents=True)
@@ -52,10 +53,17 @@ class TestCalibration(unittest.TestCase):
         draft = json.loads(self.review.read_text())
         for row in draft["items"].values():
             row.update(verdict="supported", evidence="paired control 4 and clip 12")
-        draft["items"]["R01"].update(feedback=["F1"], verdict="resolved",
+        draft["items"]["R01"].update(feedback=["F1", "C01"], verdict="resolved",
                                     evidence="Contact visible in other angle at 12s")
         self.review.write_text(json.dumps(draft))
         return draft
+
+    def test_comparison(self):
+        path = self.root / "calibration.md"
+        path.write_text("- F1 | Solo | defect | D1 clip")
+        self.assertIn("Missing Stage 3", str(c.reconcile(self.root)))
+        path.write_text("- C01 | Solo | defect | Reference=clip Attempt=? Expect=fail")
+        self.assertIn("needs Reference", str(c.reconcile(self.root)))
 
     def test_complete_then_stale(self):
         self.ready()

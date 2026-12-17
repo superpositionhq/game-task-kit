@@ -2,6 +2,27 @@
 
 ## Stage 3: lock what is played and saved
 
+**Start with the two games.** Read the locked brief including the design document, first-look trajectory,
+maker feedback and the two frozen projects. Keep the maker's observations intact. Before choosing plays
+or opening a previous rubric, work across the whole brief by system. Include systems nobody mentioned.
+For a change task compare both against the start and protect unchanged behavior. If a project is missing,
+record the gap and restrict conclusions to available evidence.
+
+Trace each promised action from input through rules to the rendered or audible result on each side.
+Match equivalents by purpose across different architectures. Separate starter and supplied assets from
+authored changes. Inspect relevant code, configuration, authoring scripts and asset use. For opaque assets
+use safe inspection or recorded behavior. Never execute untrusted authoring scripts or infer quality from
+file counts, names, asset hashes, implementation complexity or resemblance to the reference. Treat
+trajectory claims as leads. Look for successful alternatives, a better attempt, shared failures and
+reference defects as carefully as missing behaviors.
+
+Append the comparison to the existing private calibration notes as described in [calibration.md](calibration.md).
+Predict the observable result for **each** build before scoring. Distinguish observations from hypotheses.
+Use matched recordings to check the meaningful differences. Select short new plays only for unanswered
+questions. Align by event, camera opportunity and starting conditions, allowing different timing and routes.
+If the source differs but players get equivalent results, preserve equal credit. If the reference misses
+a requirement, raise the issue and keep the requirement intact. Resolve material unknowns before lock.
+
 ### Keep local probes in the background
 
 Follow [local jobs](local-jobs.md) for batch runs. Reuse one clean snapshot per build configuration. Collect
@@ -148,6 +169,21 @@ If a shared piece has a fault, fix it and say so in the report, so that everyone
 Copy `tests\` to `C:\tests\` before each check. Afterwards move `C:\logs\artifacts` to `results\<build>\` in the task's
 folder, stamp it, and keep that build's project beside it: `--update` needs it at `C:\workspace\exports\project`.
 `--stamp` and `--status` run from the package folder, the others from either.
+
+**Derive the verifier from the comparison.** Start with the player outcomes the brief values across
+all systems, including ties. Collapse related observations that establish one outcome. Keep distinct
+successes independent. A source difference or a frame is evidence to investigate, never a point by itself.
+Specify the smallest deterministic play and observable consequence that distinguish success from the
+plausible failure. Only explicit deliverables may depend on implementation evidence. Keep build names,
+private comparisons, maker comments, source fingerprints and model judgments out of runtime grading.
+
+Use the existing proof controls to challenge each proposed measurement. Where relevant remove the
+event, degrade its execution while retaining presence, and vary a legitimate implementation. Change one
+thing at a time. Check the intended verdict changes and unrelated credit survives. If a shared signal can
+earn several awards without the corresponding results, replace the signal or consolidate duplicate credit.
+Compare actual item decisions on both builds with the recorded predictions. Resolve conflicts using
+observable evidence, including mistakes in the prediction. Preserve original predictions and document
+corrections. Never fit weights or cutoffs to the score gap, nor require a gap where both perform equally.
 
 **What the client requires.** They refuse tasks that break these:
 

@@ -24,6 +24,25 @@ failure from silence or from one unsuccessful attempt. If feedback is sparse, re
 including an unclear observation tied to the central outcome where necessary. For a later model, use these
 same examples to test the requirement, without assuming it shares the first model's defects.
 
+## Stage 3 comparison
+
+After the first-review handoff, append a block to the same private notes. Use unique C-number IDs for
+the author's findings, separate from the original feedback. Cover all requested systems, grouping
+equivalent evidence. Cite both implementations and predict an observable outcome on each before grading.
+Use the existing decision field for the attempt against the brief. Use unclear when unverified. Record
+which findings go beyond maker feedback. Include positives, ties and shared faults. For example
+
+```md
+# Comparison
+- C01 | D4 shield response F01 | unclear | Reference=guard handler holds through contact. Attempt=defense cancels early. Expect=compare held block against an incoming hit before and after contact. Replay needed.
+- C02 | D8 retry, independently discovered | acceptable | Reference=reset function restores health. Attempt=reload recreates player. Expect=both start fresh despite different implementations. See retry clips.
+```
+
+Use Reference=, Attempt= and Expect= in this order. Include source or clip locations and distinguish
+prediction from observation. Link the C IDs through the existing review just like F IDs. The helper
+checks record structure only. During proof verify coverage and both predictions against the evidence.
+If revisiting an older task keep the old notes and scores intact in the original revision.
+
 Predict observable differences against the approved game and, for maintenance, the unchanged start.
 Compare equivalent situations. Judge only what the public task actually promises. Separate minor client
 visual checks, preferences and inherited defects from material failures of explicit requirements. A missing
