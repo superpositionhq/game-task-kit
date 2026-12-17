@@ -305,6 +305,9 @@ all job files and instrumented builds out of the game and submission. Formal val
 
 ## Stage 5: test it on models, then judge if it is fair
 
+Keep the weights locked in stage 4. If a model score exposes a faulty check, follow the correction
+and revalidation guidance in [checker.md](checker.md#prove-it). Never tune the rubric to the model's score.
+
 1. Check that `audit.md` is there and every claim in it has a decision. If not, do the audit in `checker.md` first. Skip
    this for the first look, when there is no checker yet. Then move `C:\tests`, `C:\logs` and what is in `C:\workspace\exports` away.
    Inventory private copies before launch. The local runner checks the original, the whole task tree

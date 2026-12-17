@@ -277,9 +277,18 @@ its `environment\inputs\` at `C:\workspace\inputs\` and its `tests\` at `C:\test
 - **The four quick ones come first,** because they find most faults. Do the two full checks when nothing is expected to
   change. Keep their results for `evidence\`, and keep this unzipped copy: the final zip is compared with it.
 
-The quick scores are estimates, so one within 0.05 of its limit counts as over it. Change the points or the checks until
-they come out right, and score the saved plays again. A check that is still wrong after two fixes is dropped: write down
-why, and mark its line "not scored in this version".
+The quick scores are estimates, so one within 0.05 of its limit counts as over it.
+
+**Stage 4 only, before the verifier is locked.** If a controlled validation build misses its prediction,
+inspect the individual items. Fix a check that measures the wrong thing. Change an item's weight only
+when the controls show that its weight misrepresents the importance of the published requirement.
+Use only the client's permitted weights and keep the scoring formula unchanged. Record the evidence
+and reason in `checks.md`, then rescore the saved plays. If a check is still wrong after two fixes,
+drop it, record why and mark its line "not scored in this version".
+
+**Stage 5 uses the locked weights.** Never adjust weights, pass marks or checks to move a model's score
+across the eligibility cutoff. If the fairness review exposes a measurement error, correct the check
+and revalidate it consistently across all affected builds and model attempts.
 
 For numerical cutoffs, run a local threshold audit on repeated positive and negative controls. Review every
 flag. Report unresolved gaps, and never change the line to force a desired score. A second rescore of the
