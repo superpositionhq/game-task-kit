@@ -85,8 +85,8 @@ and audit still has to pass.
 to 12 hours for a model run, which is the client's limit. Ask only if you can't find the game, or find two that fit.
 
 One thing needs a clear yes, once: **a model run uses their Codex allowance, and later their Claude allowance, keeps the PC
-busy for hours and has full access to it,** because it has to build the game. Say so, and that important files should be
-backed up. The models are `gpt-6.2-astra` in Codex and `claude-opus-5-5` in Claude Code, and both have to score under 0.70.
+busy for hours and has full access to it,** because it has to build the game. Explain this before asking.
+The models are `gpt-6.2-astra` in Codex and `claude-opus-5-5` in Claude Code, and both have to score under 0.70.
 
 Then check the PC: Unreal Engine 5.8, space for at least six copies of the project and its builds, no other editor or
 build running, and `gpt-6.2-astra` in the Codex model list. If it is missing, ask us; don't swap it. Claude Code is only
@@ -113,7 +113,9 @@ instructions and report of every task in it before you look for the next one. Ne
 used or turned down, or the same difficulty in another form. Write each idea in `ideas.md` as soon as you suggest it: what
 it is, what makes it hard, and whether it was chosen, turned down (by whom and why) or is still open.
 
-**Never change the maker's original.** Copy your own work to another drive before every model run.
+**Never change the maker's original.** Work in the separate task copy on the same PC. One drive is enough.
+No extra checkpoint, backup or cloud storage account is required. Keep the original, reference solution, private
+notes and prior runs out of the model's workspace.
 
 ## Get the game ready, once for all its tasks
 
@@ -126,8 +128,10 @@ it is, what makes it hard, and whether it was chosen, turned down (by whom and w
   stage 1, in both ends.
 - **Later chats follow the asset rules too.** If the game's `AGENTS.md` doesn't point to them, add the lines from section 2
   of `build-game.md`.
-- **It works offline.** Everything the game uses is inside the project. Prove it once: ask the maker to turn the internet
-  off, then build and play it from a clean copy.
+- **Keep the PC online.** Do not request, run or schedule a network isolation test. The game must work
+  without downloads or online services. Build, package and play from a clean copy. Check the project, settings
+  and logs for dependencies outside the supplied files and allowed tools. Fix missing dependencies and run
+  the asset check in stage 2.
 - Restart three times in a row, use every menu, and quit. Nothing breaks.
 - The same start with the same seed plays out the same way twice. If that can't be fixed safely, check results over
   several plays.
@@ -175,7 +179,7 @@ them in `environment/inputs/assets/GDD.md` and point to it.
 `README.md` there says for each one what has to match and what may differ. If taking a picture away would lose nothing,
 leave it out.
 
-**What is supplied**, `environment/inputs/assets/supplied.md`. The model has no internet, so everything it needs comes with
+**What is supplied**, `environment/inputs/assets/supplied.md`. The model must work without downloads. Everything it needs comes with
 the task, except the asset it is asked to make. It may use every asset and animation it is given. List them all, from the project's `assets.md` and what the
 maker made: what it is, where it is, where it came from with its licence, and whether the model may replace it. One row
 can cover a folder if everything in it has the same answers. Say "may not be replaced" only for what the task or the
@@ -239,7 +243,9 @@ The checker is the slowest part to make, so find out first whether the task is w
    - where it was misled, guessed, or read a line differently from how you meant it;
    - where it got stuck, how long for, and whether the cause was the task, the tools or its own work;
    - what it never tried, what it gave up on, and why it stopped;
-   - whether it found a shortcut, or something in the start that gave the answer away.
+   - whether it found a shortcut or the start gave the answer away;
+   - what the commands and their outputs show about access to the original game, task copy, solution,
+     private checks, other runs or chats. Cite the evidence for any suspected leakage, even on a low score.
 
    Then say for each problem whether it was fair: the model understood and couldn't do it, or the task let it down. Fix
    what the task did wrong: the text, the start, a missing asset. If a fix would have changed what the model did, this run
@@ -269,7 +275,7 @@ points, and proves them.
 ## Stage 5: test it on models, then judge if it is fair
 
 1. Check that `audit.md` is there and every claim in it has a decision. If not, do the audit in `checker.md` first. Skip
-   this for the first look, when there is no checker yet. Then move `C:\tests`, `C:\logs` and what is in `C:\workspace\exports` away. Copy your own work to another drive.
+   this for the first look, when there is no checker yet. Then move `C:\tests`, `C:\logs` and what is in `C:\workspace\exports` away.
 2. From a normal PowerShell window on the PC's own desktop, not as administrator:
 
    ```powershell
@@ -279,8 +285,11 @@ points, and proves them.
    For Opus, use `--model claude-opus-5-5 --run opus`. Each runs in a clean Codex or Claude Code with none of this PC's
    chats or settings, at the `xhigh` thinking level, stops at the time limit and keeps everything in its folder in
    `runs\`. The first time, it asks the maker to sign in to that clean copy.
-3. Read `run.json`. If the model opened one of the folders it names there, or really downloaded something, the run
-   doesn't count: keep it, run again under a new name, and say so in the report.
+3. Review the full trajectory alongside `run.json` for every run, including the first. The runner flags path mentions
+   and possible downloads. Check the commands and outputs. A mention alone does not prove access, and no flag
+   does not guarantee a clean run. Record unresolved concerns for review. If the model opened a forbidden folder,
+   saw private answers or actually downloaded material, keep the evidence, exclude the run, fix the cause and
+   rerun under a new name. Document it in the report.
 4. Put `runs\<run>\built\project` at `C:\workspace\exports\project`, run the full check on it, and move
    `C:\logs\artifacts` to `runs\<run>\artifacts`. Copy the video of its longest window play to `runs\<run>\gameplay.webm`:
    the client asks for at least 60 seconds of the model's own game being tested.
