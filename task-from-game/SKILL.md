@@ -64,6 +64,18 @@ run with how things are now, and names the least that has to be redone.
   or the text has to be opened a second time after a model run, stop: read the whole thing afresh, and tell the maker
   what keeps going wrong and what it would cost to go on.
 
+## Admin mode
+
+Only when the person says "admin mode". Never suggest it, and don't ask whether they want it. Write `admin mode` at the top
+of `ideas.md` so that later chats keep it, until they turn it off. It means they review the work themselves:
+
+- They don't record themselves playing. Use the checker's own video of a full round of the finished version as
+  `playthrough.mp4`, from the last full check.
+- No `first-review.zip`, and no waiting for us. Once they have played Astra's version and said it isn't as good, go on.
+
+Everything else stays the same, with them in the maker's place: they still play, judge and choose, and every check, lock
+and audit still has to pass.
+
 ## Before you start
 
 Ask for these in one message, with the defaults filled in. "Go" accepts them all.
@@ -233,14 +245,14 @@ The checker is the slowest part to make, so find out first whether the task is w
      pass mark from it.
 
    That is all they decide. Whether it went wrong for a good reason is for us to judge.
-3. **They record themselves playing the finished version:** one round, from the menu to the end, with no cuts and the
+3. **They record themselves playing the finished version** (not in admin mode)**:** one round, from the menu to the end, with no cuts and the
    change being used. Tell them how: start the game, press Windows + Alt + R, play, and press it again to stop. The video
    is in their `Videos\Captures` folder. Check that it shows the game and not a black screen.
-4. **Make `first-review.zip`:** the video, the instructions, what the maker said Astra got wrong, and two sentences from
+4. **Make `first-review.zip`** (not in admin mode)**:** the video, the instructions, what the maker said Astra got wrong, and two sentences from
    you: what makes the task hard, and the shortcut a weak model might take and how a test would catch it. Then give it to
    the maker to send us. The Google Doc they were given says where.
 
-**Stop there until we answer.** We say go ahead, change something, or pick another task. Don't write the checker before
+**Stop there until we answer,** unless this is admin mode. We say go ahead, change something, or pick another task. Don't write the checker before
 that.
 
 ## Stages 3 and 4: the checker
@@ -312,7 +324,7 @@ alone. Run `grade.py --check-assets` in it. Build and play its start, and look a
 checkered. Run `solve.ps1` and `grade.py --quick`, which must match the finished version's quick estimate, then the same on
 the untouched start, which must give 0 and pass `grade.py --baseline C:\logs\artifacts --quick`. If any file in `tests\`, the inputs or the finished version changed since the
 second full check, do the full check again instead. The results in `evidence/` must come from the files you send. Put
-the maker's recording from the first review there too, as `playthrough.mp4`. If the finished version has changed since,
+the maker's recording from the first review there too, as `playthrough.mp4` (in admin mode, the checker's video). If the finished version has changed since,
 ask them to record it again.
 
 Two zips for each task:

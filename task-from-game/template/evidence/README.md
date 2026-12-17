@@ -10,6 +10,7 @@ run `solution\solve.ps1`, then `C:\tests\test.bat`. Do the same with the untouch
 | Finished game | 1.0 | FILL | FILL | FILL |
 | Untouched start | 0.0 | FILL | FILL | FILL |
 
-`playthrough.mp4` is the maker playing one uncut round of the finished game, from the menu to the end.
+`playthrough.mp4` is one uncut round of the finished game, from the menu to the end. FILL: played by the maker, or by the
+checker with real key presses.
 
 Each folder in `records/` has `test.log`, `reward.json`, `score.json`, `exit.txt` and `machine.txt`.
