@@ -298,6 +298,11 @@ that.
 Read `checker.md` now, not before. Stage 3 locks what is played and saved. Stage 4 writes the checks, pass marks and
 points, and proves them.
 
+Read `local-jobs.md` for development. Use the shared machine slots and verified build cache. Put unattended
+replay, frame extraction and measurement jobs in private plans. Start the worker once and track its progress
+while doing independent work. Before closing stage 4, review fragile boundaries on repeated controls. Keep
+all job files and instrumented builds out of the game and submission. Formal validation still starts clean.
+
 ## Stage 5: test it on models, then judge if it is fair
 
 1. Check that `audit.md` is there and every claim in it has a decision. If not, do the audit in `checker.md` first. Skip

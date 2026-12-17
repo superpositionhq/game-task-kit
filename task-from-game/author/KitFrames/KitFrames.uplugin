@@ -1,0 +1,9 @@
+{
+  "FileVersion": 3,
+  "Version": 1,
+  "VersionName": "0.7.0",
+  "FriendlyName": "Kit Frames (private development probes)",
+  "EnabledByDefault": false,
+  "CanContainContent": false,
+  "Modules": [{"Name":"KitFrames","Type":"Runtime","LoadingPhase":"PostEngineInit","PlatformAllowList":["Win64"]}]
+}

@@ -4,6 +4,11 @@
 
 ### Keep local probes in the background
 
+Follow [local jobs](local-jobs.md) for batch runs. Reuse one clean snapshot per build configuration. Collect
+many event frames and measurements from one play. Prefer sparse event captures for individual moments and
+continuous clips when the motion between frames matters. Use the shared `probes.py` functions from
+`checks.py` where appropriate. Record missing data separately from a failed gameplay requirement.
+
 Start with a timed `-nullrhi` replay for mechanics. When you need to see the result, use
 `tests/grader/offscreen_probe.py` with the package's Python and FFmpeg. Use it for visual exploration,
 calibration, diagnostic replays and ladder clips. It needs no cloud service. It launches one packaged
@@ -91,8 +96,9 @@ the gap. A key press proves an attempt. Check its consequence and an opposite ca
   way to do the same thing, use it next, so that the rest can still be scored.
 - **Read a value once it has settled,** not in the moment it changes.
 - End a play as soon as its result is known, but not before everything in it has been saved.
-- Plays without a window can run side by side: try 2, then 4, and keep the higher number only if the results are
-  identical. Plays that need the window, and builds, run alone.
+- The shared scheduler permits up to two CPU replays across kit sessions when resources allow. Check that
+  parallel results match serial ones. Window plays and builds run alone. Run one formal grade at a time on
+  the fixed submission paths. The worker's separate output folders are for development.
 - The client's machine is smaller than most: 8 cores, 32 GB of memory and 64 GB of disk. The whole check must end within
   5 hours there. `grade.py` stops after 4 hours 50 with an error that names the last step, never a score. Aim for under
   2 hours here, and drop repeats before kinds of play. Write in the report how long it took and how much disk it used.
@@ -274,6 +280,10 @@ its `environment\inputs\` at `C:\workspace\inputs\` and its `tests\` at `C:\test
 The quick scores are estimates, so one within 0.05 of its limit counts as over it. Change the points or the checks until
 they come out right, and score the saved plays again. A check that is still wrong after two fixes is dropped: write down
 why, and mark its line "not scored in this version".
+
+For numerical cutoffs, run a local threshold audit on repeated positive and negative controls. Review every
+flag. Report unresolved gaps, and never change the line to force a desired score. A second rescore of the
+same recording checks deterministic code but cannot measure variation between plays.
 
 **Lock it when** every build comes out right. Rescore the same saved evidence twice and compare each item's
 decision and the reward exactly. Repeat the critical plays from the same seeds and inputs in a fresh process.

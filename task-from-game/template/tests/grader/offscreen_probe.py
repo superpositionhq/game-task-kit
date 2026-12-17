@@ -12,6 +12,7 @@ import subprocess
 import time
 
 from desktop_guard import NO_UDP
+from job_slots import slot
 
 BIN = Path(__file__).resolve().parent / "shared/win_real_input/bin"
 RESERVE = 1024 ** 3
@@ -29,7 +30,8 @@ def command(exe, out, inputs, duration, fps, seed, options):
         if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*(=[-A-Za-z0-9_.]+)?", key):
             raise ValueError("Use one simple gameplay parameter per --option, without the leading dash")
         if key.split("=")[0].lower() in {"userdir", "duration", "fps", "inputfile", "statusfile", "seed",
-                                        "exec", "execcmds", "nullrhi", "fullscreen", "abslog", "renderoffscreen"}:
+                                        "exec", "execcmds", "nullrhi", "fullscreen", "abslog", "renderoffscreen",
+                                        "kitframes", "dumpmovie", "resx", "resy", "usefixedtimestep", "windowed"}:
             raise ValueError("Reserved parameter: " + key)
     return [str(exe), "-RenderOffscreen", "-unattended", "-nosplash", "-nosound", "-notraceserver", NO_UDP,
             "-dx12", "-windowed", "-ForceRes", "-ResX=1200", "-ResY=675", "-UseFixedTimeStep", f"-FPS={fps}",
@@ -85,7 +87,7 @@ def validate(out, seconds, fps):
     return frames
 
 
-def probe(exe, out, inputs, duration, fps, seed, option, timeout, keep_frames):
+def probe(exe, out, inputs, duration, fps, seed, option, timeout, keep_frames, report=None):
     exe, out, inputs = exe.resolve(), out.resolve(), inputs.resolve()
     args = command(exe, out, inputs, duration, fps, seed, option)
     if not 1 <= timeout <= 3600:
@@ -96,7 +98,8 @@ def probe(exe, out, inputs, duration, fps, seed, option, timeout, keep_frames):
         raise RuntimeError("Insufficient space for temporary PNG frames")
     start = time.monotonic()
     (out / "launch.json").write_text(json.dumps(args), encoding="utf-8")
-    render(args, out, timeout, frames_cap)
+    with slot("render", report=report):
+        render(args, out, timeout, frames_cap)
     frames = validate(out, duration, fps)
     clip = out / "probe.mp4"
     subprocess.run([str(BIN / "ffmpeg.exe"), "-nostdin", "-loglevel", "error", "-xerror", "-framerate", str(fps),

@@ -17,6 +17,7 @@
 Exit 0: a score was written. Exit 2: the PC, Unreal or this checker failed; there is no score.
 """
 import argparse
+import functools
 import hashlib
 import html
 import json
@@ -39,6 +40,7 @@ for piece in ("win_engine", "win_game_exit", "win_tesseract"):
     sys.path.insert(0, str(SHARED / piece))
 sys.path.insert(0, str(HERE))
 from desktop_guard import INTERRUPTED, NO_UDP, Interrupted
+import job_slots
 
 PROJECT = Path(r"C:\workspace\exports\project")
 REWARD = Path(r"C:\logs\verifier\reward.json")
@@ -346,7 +348,8 @@ def fill(args, folder):
 
 def score_mark():
     """What a score depends on, beside the plays."""
-    return mark([hashlib.sha256((p).read_bytes()).hexdigest() for p in (HERE / "checks.py", TESTS / "rubric.json")])
+    return mark([hashlib.sha256(p.read_bytes()).hexdigest()
+                 for p in (HERE / "checks.py", HERE / "probes.py", TESTS / "rubric.json")])
 
 
 def package_marks():
@@ -390,6 +393,19 @@ def stable_archive(exe, out):
     return moved
 
 
+def scheduled(kind):
+    def wrap(fn):
+        @functools.wraps(fn)
+        def call(*args, **kwargs):
+            with job_slots.slot(kind, timeout=min(time_left(), TIME_LIMIT),
+                                report=lambda state, why: say(f"{kind} {state}: {why}")):
+                time_left()
+                return fn(*args, **kwargs)
+        return call
+    return wrap
+
+
+@scheduled("build")
 def package():
     """(game exe, None), or (None, why) when the project itself does not build."""
     from find_engine import MISSING, find_engine
@@ -450,6 +466,7 @@ def save(folder, name, ended, started):
     say(f"play {name}: {ended}")
 
 
+@scheduled("headless")
 def headless(exe, play, folder, ended):
     """A play without a window. The last row of the status file ends it, not the game closing."""
     import game_exit
@@ -476,6 +493,7 @@ def window_ending(why):
     return "no window" if re.search(r"no visible \S+ game window|game window did not fit", why) else None
 
 
+@scheduled("desktop")
 def window(exe, play, folder, title):
     """A play in a window of 1200 by 675 with real key presses and mouse moves."""
     import game_exit
