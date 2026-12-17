@@ -171,9 +171,13 @@ Then copy the start to `package/environment/inputs/assets/starter/` and the fini
 
 ## Stage 2: lock what the model gets
 
-**The instructions**, `package/instruction.md`. Number every requirement, say which ones matter most in case it is more
-than a model can finish, and give each "don't" its own paragraph. If exact controls or file formats make it long, put
+**The instructions**, `package/instruction.md`. Number every requirement. State what to build first while keeping all
+requirements mandatory. Give each "don't" its own paragraph. If exact controls or file formats make it long, put
 them in `environment/inputs/assets/GDD.md` and point to it.
+
+Keep solver wall time in `task.toml` and the launch settings. Check they agree before launching. Leave it out of
+the game brief unless the client expressly requires disclosure. Do not assume the solver sees a clock. Keep
+in-game time rules and the direction to export working versions throughout development.
 
 **Pictures**, `environment/inputs/assets/refs/`, when the look matters: real ones from the finished version. The
 `README.md` there says for each one what has to match and what may differ. If taking a picture away would lose nothing,
@@ -185,10 +189,22 @@ maker made: what it is, where it is, where it came from with its licence, and wh
 can cover a folder if everything in it has the same answers. Say "may not be replaced" only for what the task or the
 checker depends on, and say why. Don't list the asset it has to make: say in the instructions that it isn't supplied.
 
-**Which numbers go in the text.** A number a player would say goes in ("first to five", "four minutes"), and so does one
-a file format needs. Sizes the model can't guess go in the plan of the level. A number that only lives inside a check, or
-a setting from the game's code, stays out: say what happens instead. Write "a hard shot from halfway reaches the goal
-before the keeper can get set", not the speed.
+**Write the play before reading out constants.** For every quantity, ask whether two equally good games could
+differ here. If so, describe the outcome instead. Default to relative placement, visible cues, reach and pace.
+For example, require an approach that alerts one opponent alone and another that alerts both. Check both routes
+using the submitted layout. Check interaction beside a valid object and clearly out of reach. Never substitute a
+hidden reference radius, path, frame count or speed. Adding "about" does not fix unnecessary precision.
+
+Keep a number only for a genuine rule (what decision changes at another value?), an external interface (what
+would fail to interoperate?), or a documented client constraint (where is it specified?). A source constant,
+the reference's appearance or a convenient replay script is insufficient. This applies to the GDD too.
+
+Before approval run `python review_numbers.py --task <task folder> --draft` from the kit. It lists candidate
+sentences from the instructions and GDD in private `number-review.json` beside `package`. Rewrite unnecessary
+values in the public files. For each retained sentence set `kind` to `rule`, `interface` or `client` and
+`reason` to the specific consequence or source for each quantity. Refresh the draft after edits. The local
+launcher refuses missing or stale decisions. This scan cannot judge intent or find every number. Also review
+quantities written in words, other public files and all proposed observations in `checks.md`.
 
 **Never tell the model how it is marked.** It gives the answer away and makes the task far too easy. This goes for
 everything the model gets: the instructions, a design document, `supplied.md`, the notes on the pictures, and any document
@@ -219,7 +235,12 @@ before a model run.
 **Lock it when:**
 
 - `--check-text` passes, and no line it lists is a tolerance, a pass mark or a limit from a check.
+- `python review_numbers.py --task <task folder>` passes. Have the fresh reader challenge retained precision
+  before seeing private reasons. For each disputed value, describe a fair alternative and how the check accepts
+  it, or identify the explicit rule it would break. Resolve disagreements before asking the maker to sign off.
 - Every line is true of the finished version. Read each one with the packaged game running.
+- Demonstrate a full success and a reachable failure with ordinary controls or equivalent replay on the packaged
+  reference, including recovery where offered. Developer shortcuts may help debugging but cannot establish this.
 - `checks.md` has a row for every number: how it will be checked, and later which item scores it. A line you can't check
   comes out.
 - The start holds no part of the answer: nothing in its code, settings, names or history gives it away, and no copy or

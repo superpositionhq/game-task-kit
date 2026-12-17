@@ -463,6 +463,7 @@ class RunModel(unittest.TestCase):
             self.assertIn(old, source)
             source = source.replace(old, new)
         (self.dir / "run_model.py").write_text(source)
+        shutil.copy(GRADER.parents[2] / "review_numbers.py", self.dir)
 
     def run_(self, name="astra", hours="1", model="m", **env):
         ran = subprocess.run([sys.executable, "run_model.py", "--task", "task", "--game", "game", "--model", model, "--run", name,

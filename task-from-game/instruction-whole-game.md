@@ -1,18 +1,23 @@
 # FILL: the game's name and what to build
 
-FILL: one paragraph. The game, Unreal Engine 5.8 for Windows, how it is played.
+FILL: name the game, Windows and Unreal Engine 5.8. Say who the player controls, the goal, what stands
+in the way, what the player sees coming and how they respond. Name the actors and equipment involved.
 
 ## What happens when it is played
 
 FILL: numbered D01, D02, ... in the order a player meets them, in a player's words, one thing each.
 
-If you can't finish everything, do these first: FILL: the numbers that matter most.
+All requirements are mandatory. Prioritise FILL (the core playable loop and its essential controls).
+This priority sets the order of work. It does not reduce the scope.
 
-FILL, for T1 only: the look is yours to design, and any finished style counts. A player must be able to tell at a glance: what.
+FILL for T1: state the required setting, visual direction and what players must distinguish in motion.
+Identify the visual choices left open. Give observable examples of finished work at gameplay distance.
 
 The game is judged by being played and looked at, as a finished game. It should be free of visible defects.
 
-## Start options, controls and files
+## Technical requirements for controls and automated playback
+
+Support ordinary play and automated playback through the same gameplay rules.
 
 FILL: exactly, or point to `C:\workspace\inputs\assets\GDD.md`. The window's title; every control; the start options; the status
 file, field by field, with a row at least every second, also in menus, and a last row whose phase is `ended`; the input
@@ -45,6 +50,6 @@ Only what is in that folder counts, so put a copy there whenever something works
 
 Handing back the starting project unchanged scores 0.
 
-## Limits and how it is checked
+## How the game is checked
 
-12 hours. FILL: then what is built, what is played and what is looked at, in plain words.
+FILL: what is built, what is played and what is looked at, in plain words.

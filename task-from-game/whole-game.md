@@ -40,21 +40,33 @@ menus worth copying. If this one is small, say so before you go on, and offer `a
 ## The instructions
 
 Use `instruction-whole-game.md` in place of `package/instruction.md`. Say what a player meets, in order, and give 3 to 5
-things the game is about. If the game is more than a model can finish, say what to do first.
+central decisions or interactions. Describe the cues, actions and consequences in plain language. State the
+first playable milestone and keep the full scope mandatory. Use the same game title throughout.
 
 **The design goes in `environment/inputs/assets/GDD.md`,** whole and checked against the finished version. For each thing the
 game does, give what starts it, what it needs first, what changes, what the player sees and hears, what it costs, the
 exceptions, and how to recover. Cover the controls, every screen, how a round is won, lost and started again. Rules of the
-game keep their numbers. Waiting, or holding one key, must not win.
+game keep their numbers after the stage 2 review. Waiting, or holding one key, must not win.
+
+Separate technical integration from play. Publish required controls, options, input units and output schemas.
+Describe a scenario by the conditions it creates. For example, start in reach of just one enemy. Let each
+implementation place that encounter. Use exact locations only when the approved design requires a fixed map
+or external interface. Keep the verifier's routes, test seeds and expected observations private.
+
+Compare the public asset inventory with the actual reference sources. Identify which bases, animation data and
+other parts may be adapted, and exactly which new parts the solver must author. Supply equivalent ingredients
+for any original asset that builds on third-party work. Document the reference creation script privately.
 
 **T1, text only:**
 
 - No pictures, anywhere. Delete `refs/` and the line about it, and don't mention a picture or "like ours" in the text.
-- **The look is the model's to design.** Say what a player must be able to tell at a glance (which man is his, where the
-  ground ends, which door is open) and that any finished style counts. Give names, sizes and words only where the rules, the
-  controls or the checker need them.
-- No check compares with our game: not its colours, style, layout or timing. Try every check about looks on a second style
-  of the finished version, by swapping materials and light. It keeps all its points.
+- **The approved text defines the art direction.** State the setting and any required style in words. Specify
+  observable craft and readability during play, such as distinct silhouettes against moving scenery, visible
+  contact and follow-through, or a selected route that stays legible as the camera turns. Leave unspecified
+  choices open. Do not assume complete stylistic freedom or infer a private requirement from the reference.
+- For each visual claim describe a valid variation and a visible failure in the same scene. Test a second
+  treatment within the written brief (for example, different light and materials). It keeps its points.
+  Never require resemblance to unseen reference colours, layout, proportions, motion or timing.
 - In `task.toml`: `development_type = "T1"`, `requirement_form = "detailed"`, `vl_dependency = "否"`.
 
 **T2, pictures:** they have to matter: each screen, the main view, and anything whose look is scored. The text gives what a

@@ -12,8 +12,8 @@ Plays in a window also save a video, the pictures you ask for, every key with it
 
 **The status file is the game's own word, so it never earns points alone.** A game could write the right rows with nothing
 behind them. Back every item with something the checker saw itself: a picture, or a key it pressed and what changed
-after. We have no tool yet that reads the running game from outside. If an item can only be read from the status file,
-keep its points low and name it in the report.
+after. If a claim depends entirely on self-report, add independent evidence or leave it unscored and report
+the gap. A key press proves an attempt. Check its consequence and an opposite case, such as a miss.
 
 - **Give each thing its own start.** Use the start options to begin a play right where the thing happens, with what it
   needs already there. Then one broken menu, launch or early step can't take down the checks that come after it. One full
@@ -106,7 +106,14 @@ folder, stamp it, and keep that build's project beside it: `--update` needs it a
 - **If a check needs an exact size the model was never given, loosen the check or drop it.** Never add a tolerance, a pass
   mark or a centimetre to the text to make a check fair. Only a rule of the game keeps its number: see `SKILL.md`,
   stage 2.
-- **Every check is a measurement.** Never ask an AI model to judge.
+- **Grading is deterministic.** During authoring an agent may inspect video, propose rules and diagnose failures.
+  Freeze all measurements, anchors, seeds, tie handling and weights before validation. No model calls, live
+  human decisions or external services during grading. Measure each outcome from the played result. For
+  example, a flash alone cannot prove a damaging hit. Check contact, the target's response and a miss.
+  Use repeatable observations for visual quality. Pixel changes alone cannot establish artistic merit.
+- **Challenge the evidence.** During authoring, replay the scoring code on a private copy of a failed play
+  with plausible success rows substituted for the game's status. The claimed outcome must still earn zero.
+  Preserve the real record. If the capture itself failed, report an infrastructure error instead of scoring it.
 - If something never came up in one match, look at another before failing it.
 - **Count the plays.** Say how many were planned, finished and broke. One that didn't finish is not met: it is never left
   out of the sum, so too few matches can't earn full points.
@@ -202,4 +209,6 @@ The quick scores are estimates, so one within 0.05 of its limit counts as over i
 they come out right, and score the saved plays again. A check that is still wrong after two fixes is dropped: write down
 why, and mark its line "not scored in this version".
 
-**Lock it when** every build comes out right.
+**Lock it when** every build comes out right. Rescore the same saved evidence twice and compare each item's
+decision and the reward exactly. Repeat the critical plays from the same seeds and inputs in a fresh process.
+Investigate any different verdict before locking. Record both checks in the private report.

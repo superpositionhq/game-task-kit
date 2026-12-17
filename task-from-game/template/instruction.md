@@ -15,7 +15,7 @@ FILL for a feature: what it does, what it costs the player, what they see, and h
 
 - **D04.** FILL: carry on the numbering, one thing each, as a player sees it.
 
-If you can't finish everything, do these first: FILL.
+All requirements are mandatory. Prioritise FILL. This sets the order of work without reducing the scope.
 
 How you do it is up to you. The normal amount of everything has to stay: FILL, such as "the same number of vehicles and
 the same pace of play".
@@ -51,7 +51,7 @@ Only what is in that folder counts, so put a copy there whenever something works
 
 Handing back the starting project unchanged scores 0.
 
-## Limits and how it is checked
+## How the game is checked
 
-12 hours. FILL: then what is built, what is played and what is looked at, in plain words: the change, and the rest
+FILL: what is built, what is played and what is looked at, in plain words: the change, and the rest
 of the game.

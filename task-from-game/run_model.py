@@ -10,6 +10,7 @@ Each uses its own home, C:\\codex-clean or C:\\claude-clean, so it has none of t
 instructions.
 """
 import argparse
+import review_numbers
 import json
 import os
 import re
@@ -72,6 +73,8 @@ def main():
     parser.add_argument("--hours", type=float, default=12)
     args = parser.parse_args()
     package, out = args.task.resolve() / "package", args.task.resolve() / "runs" / args.run
+    if not review_numbers.check(args.task.resolve()):
+        stop("Review the public numbers before this run. No model was started.")
     if args.model.startswith("claude"):
         name, setting, clean, signed_in, sign_in = "claude", "CLAUDE_CONFIG_DIR", CLAUDE_HOME, ["auth", "status"], "auth login"
         command = ["-p", "--model", args.model, "--effort", "xhigh", "--output-format", "stream-json", "--verbose",

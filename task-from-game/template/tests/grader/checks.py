@@ -1,6 +1,8 @@
 """The plays and checks for this game. This is the only grader code you write.
 
-Everything below is an example. Replace it all.
+Everything below is a synthetic fixture for testing the kit's plumbing. Replace it all.
+The example status and wait checks alone would be invalid for a real game. For each scored
+outcome require independent evidence of the consequence in play, including a counterexample.
 """
 
 # The last row a game writes in its status file when a play is over. Any spacing and extra fields are fine.
