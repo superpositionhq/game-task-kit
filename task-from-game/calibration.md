@@ -1,0 +1,111 @@
+# Use the first playtest to check the verifier
+
+This is part of the existing workflow. The agent maintains these private notes for the maker. Reuse
+existing recordings, audit and feedback. No extra reviewer, model run or questionnaire is required.
+Keep the notes out of the package and solver workspace. The helper never executes game code or awards points.
+
+## First playtest
+
+In the task folder, create a private `calibration.md` before writing checks. Leave this guide in the skill
+directory unchanged. Use a heading and one line per material
+observation. Four fields separated by pipes. The example below illustrates the format.
+
+```md
+# First playtest
+- F01 | The hit feels weightless | defect | D4. Compare transfer of weight and blade follow-through at contact. Maker clip 00:21.
+- F02 | Recovery worked | acceptable | D5. Expect health to rise after use. Maker clip 00:36.
+- F03 | Could not tell which unit was selected | unclear | D2. Look for a readable marker during a target switch. Clip 00:52.
+- F04 | Prefers a blue sky | outside | No sky colour specified. Personal preference, no penalty.
+```
+
+Use unique IDs and preserve the maker's words or a pointer to them. Keep positive, negative, mixed and
+withdrawn observations. Split distinct claims. Record withdrawals as outside, with the reason. Never infer a
+failure from silence or from one unsuccessful attempt. If feedback is sparse, record what the maker did say,
+including an unclear observation tied to the central outcome where necessary. For a later model, use these
+same examples to test the requirement, without assuming it shares the first model's defects.
+
+Predict observable differences against the approved game and, for maintenance, the unchanged start.
+Compare equivalent situations. Judge only what the public task actually promises. Separate minor client
+visual checks, preferences and inherited defects from material failures of explicit requirements. A missing
+obligation in the brief is a task design issue. Never invent a hidden requirement or use a comment as a
+numerical pass mark. Keep the original record and log corrections in locks.md.
+
+## Stages 3 and 4
+
+Use the existing checks.md rows. Link observation IDs to rubric IDs, evidence locations, control predictions
+and why the measurement distinguishes the requested outcome from a plausible imitation. Record what the
+evidence cannot establish. If the evidence is insufficient, first inspect retained clips, then add a targeted
+play if needed. Calibrate genuinely unresolved subjective boundaries using checker.md.
+
+In the existing audit.md record **all** findings, each on one line in the same four-field format.
+Use headings for provenance. Do not put pipes inside the first three fields.
+
+```md
+# Audit
+- A01 | R03 can pay for a status-only hit | fixed | Paired miss and contact now differ. See controls/hit and log 17.
+- A02 | R08 ignores colour | immaterial | D7 permits any colour. Both options leave the selected player readable in clips 2 and 4.
+- A03 | R09 credits motion without contact | open | Need a view of the hand and handle.
+```
+
+A claim is material if it could change credit for a published requirement or hide a regression, even when
+the total stays on the same side of the eligibility cutoff. Demonstrate each fix and justify every dismissal.
+A partially fixed material finding stays open. Do not close the lock on a known measurement gap.
+
+Run from the skill directory with the task folder in `$task`. Use the kit's bundled Python if needed.
+Before closing Stage 4, run the helper and verify the source excerpts and cited evidence by inspection.
+The helper checks the two records and the rubric here. Item-level reconciliation follows once a score exists.
+
+```powershell
+python calibration.py --task $task
+```
+
+## Stage 5 and final package check
+
+Before looking at the cutoff, compare the formal score with the actual evidence. Save one review per
+run outside package. Use the full score.json or the current full rescore file after checking grade.py
+--status. A quick result cannot sign off a task.
+
+```powershell
+$score = Join-Path $task 'runs/astra/artifacts/score.json'
+$review = Join-Path $task 'runs/astra/calibration-1.json'
+python calibration.py --task $task --score $score --review $review --draft
+# Fill in feedback, verdict and evidence for every item, then run without --draft.
+python calibration.py --task $task --score $score --review $review
+```
+
+Draft creation never overwrites an existing file. It reports open work (exit 1). Use a fresh name after
+changes and carry forward only evidence you have rechecked. Exit 2 means invalid or stale inputs.
+Exit 0 confirms structure and coverage only. Verify the substance of the cited evidence in all cases.
+
+- **feedback** lists relevant IDs, e.g. ["F01","F03"]. Link each material observation to all affected
+  items. Leave the list empty where the maker gave no feedback. Write one evidence line there too.
+- **verdict** starts open. Use supported when the saved evidence establishes the exact award or loss.
+  Use resolved for an investigated discrepancy only after explaining why the decision is now correct.
+  Keep overcredit, undercredit, unreached or uncertain open until resolved. A deduction needs an observed
+  fault. Check each awarded level, each withheld level and each decision not to deduct.
+- **evidence** cites the relevant recording, timestamp, control or trace and what it proves. Give reasons
+  for differences from the maker's observation. A matching score is insufficient. Say which part of a
+  compound requirement a successful action demonstrates and check the rest separately.
+
+When a check misses a legitimate implementation, identify the first divergence. Distinguish a failed
+action from a route that never reached it. For unobserved features describe another correct implementation
+and verify that the check accepts it. For unwarranted credit, reproduce the defective case and find the
+weak observation. For ambiguous text revisit lock 2. For infrastructure failure rerun only invalid work.
+For a genuine failure retain the result. Do not change the weighting after Stage 4.
+
+Batch corrections across affected builds, including the starter, reference and relevant negative controls.
+Use --rescore for measurement-only changes, --update for changed plays and clean validation when required.
+Repeat the affected controls and fresh critical plays. Refresh the review against final evidence before
+eligibility and again at packaging. Keep the existing --same-as and --status checks. The helper checks
+review freshness against local documents, grader source, rubric and result. It cannot authenticate recordings,
+verify a citation, prove completeness of transcription or replace the full package comparison.
+
+## Existing locked tasks
+
+Work on an isolated copy. Transcribe prior observations and audit findings with source pointers and label
+them retrospective. Preserve originals and all locks. Do not install a new adapter into a locked game.
+Use the existing grader and evidence. Add --diagnostic to both review commands for preliminary item lists
+or legacy results without a matching score mark. Diagnostic reviews always withhold sign-off. Do not compare
+a new private draft as if it had already passed clean validation. If the solver inputs still stand, correct
+and regrade the saved attempt. If the public requirements or start must materially change, reopen the
+appropriate lock and obtain a fresh attempt.

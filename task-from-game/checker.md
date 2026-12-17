@@ -69,6 +69,11 @@ work if the maker is away and the desktop is in use. No admin rights, firewall c
 
 ### Plan the plays
 
+Use the private [calibration record](calibration.md) from the first playtest. For each material contrast
+plan a comparable moment on the reference and the attempt. Save the before, action, response and recovery.
+For a feature or repair, include the unchanged start and a situation that should still work. Reuse existing
+plays where they show this. Document an alternative valid approach and how to reach it if the first path fails.
+
 Decide every play the checker makes: set situations, full matches on fixed seeds, one visit to every screen with real key
 and mouse input, and one full round in a window from the menu to the end, at least 60 seconds long. Between them they
 win, lose and try again.
@@ -78,7 +83,7 @@ might want in the status file now: where the things that matter are, how fast th
 Plays in a window also save a video, the pictures you ask for, every key with its time, and the game's log.
 
 **Test the route before scoring the outcome.** For conditions that change across valid games, follow
-[reactive.md](reactive.md). Write the game-specific strategy once per task. Prefer responding to events.
+[calibration.md](calibration.md). Write the game-specific strategy once per task. Prefer responding to events.
 Test a valid shift in layout or timing, then a broken control, and repeat fresh plays. Record where
 the driver got to separately from what the game did. A completed script proves only that it ran.
 
@@ -109,7 +114,8 @@ the gap. A key press proves an attempt. Check its consequence and an opposite ca
   2 hours here, and drop repeats before kinds of play. Write in the report how long it took and how much disk it used.
 
 **Lock it when:** every play has been made once on the finished version, all of them ended properly, and every line of
-`checks.md` can be answered from what was saved.
+`checks.md` can be answered from what was saved. Confirm the evidence exposes each material distinction.
+If the reference alone cannot demonstrate a contrast, name the existing clip or control that will test it.
 
 ## Stage 4: checks, pass marks, points
 
@@ -167,6 +173,12 @@ folder, stamp it, and keep that build's project beside it: `--update` needs it a
 
 **How to choose them well:**
 
+- In `checks.md` link each rubric ID to the requirement, the play and the observed result that earns credit.
+  Describe a defective implementation that could produce the same signal. Demonstrate how the check rejects
+  it or use stronger evidence. A marker existing cannot establish legibility, or a moving outline establish
+  grounded footwork. For a compound item account for all material parts, including partial levels.
+  Keep the client's dimensions, weight choices, level definitions, deductions and arithmetic unchanged.
+
 - **Pay for things working in play, not for things existing.** A file, a model or a word on screen earns next to nothing
   by itself. The mode's file says how to split the points.
 - **An item that any build would pass tells you nothing.** Take it out.
@@ -210,7 +222,9 @@ folder, stamp it, and keep that build's project beside it: `--update` needs it a
 Some pass marks have no right answer: how far the ball runs ahead at a sprint, how much a foot may slide, how close the
 light must be to the pictures. Don't guess these. Show the maker and let them draw the line.
 
-1. **Go through the rubric and judge each item.** Ask the maker when all three are true: a person can see or feel it
+1. **Review existing evidence first.** Reuse an explicit maker decision on an equivalent comparison with
+   the same units, context and acceptable boundary. A preference between two games alone gives no numerical
+   threshold. Skip settled or objective questions. For unresolved items ask when all three are true: a person can see or feel it
    straight away, reasonable people could draw the line in different places, and where the line is would decide whether a
    real attempt gets the points. There is no set number: most tasks have some, a task about feel has more, and a task about
    rules may have none. Don't ask about sound, or about anything with a plain right answer, such as the score going up by
@@ -253,10 +267,10 @@ notes. Ask for all of it in one go:
 
 For every claim it has to give an example: a correct version that would fail, or a bad one that would pass.
 
-**Then you decide what to use.** The audit can be wrong, so check each claim against the code, the text or a saved play
-first. Write all of them in `audit.md`, one line each: accepted, rejected or not worth it, and why. Don't accept anything that
-only makes the task easier or harder, or that tells the model how it is marked. Fix everything you accepted in one go, and
-tell the maker in plain words what changed. Use what `first-look.md` found as well: the two often point at the same line.
+**Resolve each claim with evidence.** Keep the existing independent audit. In private `audit.md` record
+every claim using the [calibration format](calibration.md). Test the example against the text, code or
+saved play. Close it only as fixed and demonstrated, or demonstrably immaterial. Log contested or partial
+claims as open until resolved. Batch fixes, then confirm them against controls. Tell the maker what changed.
 
 Delete that chat's folder before a model run. Astra is tested on this task too, so it must never find the audit.
 
@@ -278,8 +292,10 @@ its `environment\inputs\` at `C:\workspace\inputs\` and its `tests\` at `C:\test
   It has to earn its 0 from the checks. Never make the checker recognise it and give 0.
 - **Write your prediction down before each run:** which items lose points, and how many. Compare item by item, not only the
   total: two mistakes can cancel out. Break something with a start option when you can, so you don't have to build again.
-- **You don't build a second correct version.** Astra's attempt is one, and stage 5 says how to use it.
-- **The four quick ones come first,** because they find most faults. Do the two full checks when nothing is expected to
+- Reuse the reference and first attempt for contrasting cases. The attempt may be correct on some
+  requirements and defective on others. Preserve the required controls above. Add another variant only
+  for an unresolved material question that existing plays, clips or start options cannot settle.
+- **Run the mode's quick controls first.** Do the two full checks when nothing is expected to
   change. Keep their results for `evidence\`, and keep this unzipped copy: the final zip is compared with it.
 
 The quick scores are estimates, so one within 0.05 of its limit counts as over it.
@@ -288,8 +304,8 @@ The quick scores are estimates, so one within 0.05 of its limit counts as over i
 inspect the individual items. Fix a check that measures the wrong thing. Change an item's weight only
 when the controls show that its weight misrepresents the importance of the published requirement.
 Use only the client's permitted weights and keep the scoring formula unchanged. Record the evidence
-and reason in `checks.md`, then rescore the saved plays. If a check is still wrong after two fixes,
-drop it, record why and mark its line "not scored in this version".
+and reason in `checks.md`, then rescore the saved plays. After two failed fixes reassess the evidence
+or the design. Do not silently drop an obligation. Escalate an unresolved material gap before locking.
 
 **Stage 5 uses the locked weights.** Never adjust weights, pass marks or checks to move a model's score
 across the eligibility cutoff. If the fairness review exposes a measurement error, correct the check
@@ -299,6 +315,7 @@ For numerical cutoffs, run a local threshold audit on repeated positive and nega
 flag. Report unresolved gaps, and never change the line to force a desired score. A second rescore of the
 same recording checks deterministic code but cannot measure variation between plays.
 
-**Lock it when** every build comes out right. Rescore the same saved evidence twice and compare each item's
+**Lock it when** all required controls match their predictions and the [stage 4 calibration check](calibration.md)
+passes. Record limitations that cannot affect a verdict. Rescore the same saved evidence twice and compare each item's
 decision and the reward exactly. Repeat the critical plays from the same seeds and inputs in a fresh process.
 Investigate any different verdict before locking. Record both checks in the private report.

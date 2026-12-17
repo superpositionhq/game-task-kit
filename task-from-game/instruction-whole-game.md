@@ -6,6 +6,8 @@ in the way, what the player sees coming and how they respond. Name the actors an
 ## What happens when it is played
 
 FILL: numbered D01, D02, ... in the order a player meets them, in a player's words, one thing each.
+For each important quality expectation describe what the player can see, hear or do at the relevant
+moment. Keep implementation choices open unless the design depends on them. Omit private comparisons.
 
 All requirements are mandatory. Prioritise FILL (the core playable loop and its essential controls).
 This priority sets the order of work. It does not reduce the scope.
