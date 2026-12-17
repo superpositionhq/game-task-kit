@@ -157,6 +157,18 @@ class Kit(unittest.TestCase):
         self.assertEqual(len(faults), 1, faults)
         self.assertIn("boughtpack was installed into Unreal from a store", faults[0])
 
+    def test_the_final_zip_is_compared_with_the_copy_that_was_checked(self):
+        self.package_folder()
+        other = self.dir.parent / (self.dir.name + "_copy")
+        self.addCleanup(shutil.rmtree, other)
+        shutil.copytree(self.dir, other)
+        (self.dir / "evidence").mkdir()
+        (self.dir / "evidence/model-gameplay.webm").write_text("added later")
+        self.assertEqual(self.run_("--same-as", other)[0], 0)
+        (self.dir / "instruction.md").write_text("build it well")
+        self.assertEqual(self.run_("--same-as", other)[0], 2)
+        self.assertEqual(self.run_("--same-as", self.dir / "evidence")[0], 2)
+
     def test_formula(self):
         for levels, want in (((1, 1, 0), 1.0), ((1, 1, 1), 0.65), ((0, 0, 1), 0.0)):
             self.assertEqual(self.g.total(self.rubric, dict(zip(("R01", "R02", "R03"), levels))), want)

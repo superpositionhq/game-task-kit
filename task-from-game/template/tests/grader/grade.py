@@ -10,6 +10,7 @@
   grade.py --status <task folder>   what is out of date in results\\ and runs\\, and the least that has to be redone
   grade.py --baseline <folder>  from the untouched start's saved plays: refuse if any item pays or charges it
   grade.py --check-rubric       check rubric.json against the client's rules
+  grade.py --same-as <folder>   name every file that differs from another copy of the package (evidence is left out)
   grade.py --check-assets       find assets the package uses but doesn't hold, and supplied ones that aren't listed
   grade.py --check-text         refuse tolerances and pass marks in what the model is given (from the package folder)
 
@@ -239,6 +240,23 @@ def asset_faults(project, engine=None):
         elif place is None and engine:
             out.append(f"the plugin {name} is not in the project or in Unreal; {user} uses it")
     return out
+
+
+def same_as(root, other):
+    """Whether two copies of the package hold the same files. Evidence may differ: it is added after the checks."""
+    def files(folder):
+        return {p.relative_to(folder).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in folder.rglob("*")
+                if p.is_file() and "__pycache__" not in p.parts and p.relative_to(folder).parts[0] != "evidence"}
+    if not (other / "tests" / "rubric.json").is_file():
+        raise CheckerError(f"{other} is not a package folder")
+    ours, theirs = files(root), files(other)
+    changed = sorted(f for f in ours.keys() | theirs.keys() if ours.get(f) != theirs.get(f))
+    if changed:
+        print(f"\nNOT THE SAME: {len(changed)} files differ from the copy that was checked:\n  " + "\n  ".join(changed[:40]) +
+              "\nRedo only what --status says they touch.\n", flush=True)
+        return 2
+    say(f"the same {len(ours)} files as the copy that was checked")
+    return 0
 
 
 def check_assets(root):
@@ -616,10 +634,13 @@ def main():
     parser.add_argument("--check-rubric", action="store_true")
     parser.add_argument("--check-text", action="store_true")
     parser.add_argument("--check-assets", action="store_true")
+    parser.add_argument("--same-as", type=Path)
     args = parser.parse_args()
     try:
         if args.check_text:
             return check_text(TESTS.parent)
+        if args.same_as:
+            return same_as(TESTS.parent, args.same_as)
         if args.check_assets:
             return check_assets(TESTS.parent)
         if args.stamp:

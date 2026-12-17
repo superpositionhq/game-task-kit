@@ -72,26 +72,21 @@ of `ideas.md` so that later chats keep it, until they turn it off. It means they
 - They don't record themselves playing. Use the checker's own video of a full round of the finished version as
   `playthrough.mp4`, from the last full check.
 - No `first-review.zip`, and no waiting for us. Once they have played Astra's version and said it isn't as good, go on.
+- No Opus run. The team runs the client's own list of models afterwards.
+- Saying "admin mode" is also their yes to the model run in "Before you start". Don't ask again.
 
 Everything else stays the same, with them in the maker's place: they still play, judge and choose, and every check, lock
 and audit still has to pass.
 
 ## Before you start
 
-Ask for these in one message, with the defaults filled in. "Go" accepts them all.
+**Work it out yourself; don't ask.** Find the game, how it starts and what was hard about it from the folder you are in, its
+`setup.md` and `AGENTS.md`, the git history and the Codex chats. The defaults are maintenance tasks, all the stages, and up
+to 12 hours for a model run, which is the client's limit. Ask only if you can't find the game, or find two that fit.
 
-| Choice | Default | Other options |
-|---|---|---|
-| Where is the game, and how do you start it? | | |
-| What were you asked to make? | maintenance tasks | a whole-game task |
-| How far should I go? | everything | stop after the first review |
-| Time limit for each model run | 12 hours at most, the client's limit; it ends sooner if the model finishes | shorter |
-
-In the same message, get a clear yes to both of these:
-
-- **Model runs use their Codex and Claude allowances** and keep the PC busy for hours. There are two: `gpt-6.2-astra` in
-  Codex and `claude-opus-5-5` in Claude Code. Both have to score under 0.70.
-- **A model run has full access to the PC**, because it has to build the game. Important files should be backed up.
+One thing needs a clear yes, once: **a model run uses their Codex allowance, and later their Claude allowance, keeps the PC
+busy for hours and has full access to it,** because it has to build the game. Say so, and that important files should be
+backed up. The models are `gpt-6.2-astra` in Codex and `claude-opus-5-5` in Claude Code, and both have to score under 0.70.
 
 Then check the PC: Unreal Engine 5.8, space for at least six copies of the project and its builds, no other editor or
 build running, and `gpt-6.2-astra` in the Codex model list. If it is missing, ask us; don't swap it. Claude Code is only
@@ -109,7 +104,7 @@ touch it. Everything runs on this PC: no virtual machines, no rented ones.
     package/       a copy of template/ (beside this file): what is sent
     results/       one folder for each build that was checked
     runs/          one folder for each model run
-    checks.md  locks.md  audit.md  report.md
+    checks.md  locks.md  first-look.md  audit.md  report.md
   ideas.md         every task idea for this game, used or not
 ```
 
@@ -122,8 +117,9 @@ it is, what makes it hard, and whether it was chosen, turned down (by whom and w
 
 ## Get the game ready, once for all its tasks
 
-- **The maker plays the packaged game** for a full round. If something is wrong that isn't going to be the task, fix it
-  now. It has to have a full loop: play, win or lose, try again.
+- **Play the packaged game yourself** for a full round, with real key presses, and look at the pictures. The maker has
+  already played it, so don't ask them to again. It has to have a full loop: play, win or lose, try again. Fix what is
+  broken, unless it is going to be the task.
 - **The project file has to be called `UEGame.uproject`.** Rename it. Its C++ module can keep its name.
 - **Every asset may be passed on as a source file.** Read `asset-rules.md` and check the game's `assets.md` against it: a
   row for every asset from outside, with its licence. If the list is missing, make it. Replace what isn't allowed before
@@ -132,8 +128,7 @@ it is, what makes it hard, and whether it was chosen, turned down (by whom and w
   of `build-game.md`.
 - **It works offline.** Everything the game uses is inside the project. Prove it once: ask the maker to turn the internet
   off, then build and play it from a clean copy.
-- Restart ten times in a row, use every menu from every state, quit from each, and do nothing for five minutes. Nothing
-  breaks.
+- Restart three times in a row, use every menu, and quit. Nothing breaks.
 - The same start with the same seed plays out the same way twice. If that can't be fixed safely, check results over
   several plays.
 - It builds with the checker's own tool, `tests\grader\shared\win_package\package.py --project <file> --out <folder>`.
@@ -161,9 +156,9 @@ The mode's file says how to find the task and make the two ends.
   "it is fiddly to set up" don't count.
 - You have named the shortcut a weak model would take, and how a test would catch it.
 - Both ends build from a clean copy, and both packaged games start and play.
-- **The maker has played the finished version for a full round and says the work is done well.** Write down their words.
-  They have also played again whatever they approved before.
-- The maker has said which things matter most.
+- **The maker has played this finished version and says the work is done well.** If it is simply their game as it is now,
+  they already have: don't ask them to play it again. Ask only if you built or changed something in it since.
+- You know which things matter most to the maker, from their chats or from what they said when they chose the task.
 - **It asks for at least one new asset made from scratch,** if it is a feature or a whole game. `maintenance.md` and
   `whole-game.md` say how.
 
@@ -238,17 +233,28 @@ The checker is the slowest part to make, so find out first whether the task is w
 1. **Run Astra once** on the task with `run_model.py` (stage 5, steps 1 to 3; there is no checker yet, so no score). Read
    its log after about 20 minutes: if a file is missing, a tool doesn't work or it has misunderstood the text, stop it,
    fix that and start again under a new name. Otherwise let it finish.
-2. **The maker plays what it made** and answers one question: is it as good as the finished version? Before you ask, check
-   in the log that the run didn't just break; if it did, fix the cause and run again.
+2. **Read the whole run, from the first message to the last,** before anyone judges the game. Write in `first-look.md`, with
+   the lines of the log that show it:
+   - what it understood the task to be, and its main decisions and why it made them;
+   - where it was misled, guessed, or read a line differently from how you meant it;
+   - where it got stuck, how long for, and whether the cause was the task, the tools or its own work;
+   - what it never tried, what it gave up on, and why it stopped;
+   - whether it found a shortcut, or something in the start that gave the answer away.
+
+   Then say for each problem whether it was fair: the model understood and couldn't do it, or the task let it down. Fix
+   what the task did wrong: the text, the start, a missing asset. If a fix would have changed what the model did, this run
+   no longer counts: fix everything first, then run it again once. If it only makes a line clearer that it had understood
+   anyway, keep the run.
+3. **The maker plays what it made** and answers one question: is it as good as the finished version?
    - **Yes:** the task is too easy. Deepen it or choose another, and start again at stage 1.
    - **No:** ask what it got wrong, and write it down in their words. Keep the run: it is scored in stage 5. Never take a
      pass mark from it.
 
    That is all they decide. Whether it went wrong for a good reason is for us to judge.
-3. **They record themselves playing the finished version** (not in admin mode)**:** one round, from the menu to the end, with no cuts and the
+4. **They record themselves playing the finished version** (not in admin mode)**:** one round, from the menu to the end, with no cuts and the
    change being used. Tell them how: start the game, press Windows + Alt + R, play, and press it again to stop. The video
    is in their `Videos\Captures` folder. Check that it shows the game and not a black screen.
-4. **Make `first-review.zip`** (not in admin mode)**:** the video, the instructions, what the maker said Astra got wrong, and two sentences from
+5. **Make `first-review.zip`** (not in admin mode)**:** the video, the instructions, `first-look.md`, what the maker said Astra got wrong, and two sentences from
    you: what makes the task hard, and the shortcut a weak model might take and how a test would catch it. Then give it to
    the maker to send us. The Google Doc they were given says where.
 
@@ -292,8 +298,7 @@ doesn't count: run it again once the allowance is back, or leave it to us and sa
 The task is ready when both models score under 0.70 and at least one scores above 0. Above about 0.60 is close to the
 limit: say so in the report. We run the client's other models ourselves.
 
-**Is it fair?** Read each run from start to finish: what the model understood, what it tried, where it got stuck and why
-it stopped. Put every lost point in one group, with the lines of the log or the saved play that show it:
+**Is it fair?** Read each run the way you read the first one (`first-look.md` already covers Astra's). Put every lost point in one group, with the lines of the log or the saved play that show it:
 
 | Why the points were lost | What to do |
 |---|---|
@@ -301,6 +306,11 @@ it stopped. Put every lost point in one group, with the lines of the log or the 
 | The text was unclear, wrong, or left something out | Put it on the list. Cheaper fix first; otherwise open lock 2 |
 | The game does it, but the checker said no | Put it on the list, and fix the checks together |
 | The PC, Unreal, Codex or Claude Code failed | Run that model again |
+
+**A model's game is also your second way of doing it.** For every point it lost, look at the recording and not only at the
+check: if the game does what the text asks, in its own way, the check is unfair. That is how you find a checker that only
+accepts your way, without building another version. List the items that no model got far enough to show. For those, go
+through the check once more and name a different correct way that would still pass; if you can't, loosen it.
 
 Look just as hard at points the model **won**: did the game really do it? Compare the score with what the maker said when
 they played it. If it plays badly but scored well, the checker is missing something.
@@ -319,13 +329,13 @@ leave the others.
 Leave out `Binaries`, `Intermediate`, `Saved`, `DerivedDataCache`, `.git`, Python caches and every `PUT-HERE.txt`. Check
 that large files are real and not Git LFS pointers. Keep `assets.md` and the `licences` folder in both ends. Remove passwords, keys, personal names and paths from this PC.
 
-**Last test.** Zip it, unzip it somewhere new, clear `C:\workspace`, `C:\tests` and `C:\logs`, and set up from that copy
-alone. Run `grade.py --check-assets` in it. Build and play its start, and look at it: nothing is missing, grey or
-checkered. Run `solve.ps1` and `grade.py --quick`, which must match the finished version's quick estimate, then the same on
-the untouched start, which must give 0 and pass `grade.py --baseline C:\logs\artifacts --quick`. If any file in `tests\`, the inputs or the finished version changed since the
-second full check, do the full check again instead. The results in `evidence/` must come from the files you send. Put
-the maker's recording from the first review there too, as `playthrough.mp4` (in admin mode, the checker's video). If the finished version has changed since,
-ask them to record it again.
+**Don't test it again if nothing changed.** The full checks in stage 4 were already made from an unzipped copy. Make the final
+zip, unzip it somewhere new, and run `grade.py --same-as <the copy that was checked>` in it. If the files are the same, it is
+proved. If not, it names them: redo only what `--status` says they touch.
+
+The results in `evidence/` must come from the files you send. Put the maker's recording from the first review there too, as
+`playthrough.mp4` (in admin mode, the checker's video). If the finished version has changed since, ask them to record it
+again.
 
 Two zips for each task:
 
@@ -350,9 +360,9 @@ report what changed for each point, and pack it again.
 
 ## Working with the maker
 
-- They answer the first questions, choose the task, play the game and the finished version, read the instructions, play
-  Astra's version, send the first review, and draw the line on up to three pass marks. Do the rest without them. They can
-  type or dictate.
+- They choose the task, play the finished version if you built it, read the instructions, play Astra's version, send the
+  first review, and draw the line where a pass mark is a matter of taste. Do the rest without them. They can type or
+  dictate.
 - When you need them, start with **"Waiting on you:"**. Otherwise start with **"Nothing needed from you"** and say what is
   running. Plain words, one question at a time.
 - **Nobody may use the PC while a window play runs:** a click somewhere else sends the key presses to the wrong place.

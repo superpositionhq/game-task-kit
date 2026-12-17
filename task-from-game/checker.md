@@ -21,8 +21,7 @@ keep its points low and name it in the report.
   play would cost a large part of the points, split it.
 - **Save the proof that the test happened:** the key arrived, the game was in play and not paused, and the situation came
   about: the two things met, the ball was loose, he had enough gold.
-- **Use seeds the model has never seen.** None of the checker's seeds may be in the text, the project or its tests. Once,
-  put in a new set and see that the finished version still gets all its points.
+- **Use seeds the model has never seen.** None of the checker's seeds may be in the text, the project or its tests.
 - **Take several pictures of any number you have to read:** at least five within a second, while it should stay the same.
 - **Wait for the game, not the clock.** Start every window play with a `wait` row, and put one after each key that changes
   the screen. A fixed delay that is right on this PC is wrong on a slower one.
@@ -36,7 +35,7 @@ keep its points low and name it in the report.
   5 hours there. `grade.py` stops after 4 hours 50 with an error that names the last step, never a score. Aim for under
   2 hours here, and drop repeats before kinds of play. Write in the report how long it took and how much disk it used.
 
-**Lock it when:** every play has been made twice on the finished version, all of them ended properly, and every line of
+**Lock it when:** every play has been made once on the finished version, all of them ended properly, and every line of
 `checks.md` can be answered from what was saved.
 
 ## Stage 4: checks, pass marks, points
@@ -57,6 +56,7 @@ If a shared piece has a fault, fix it and say so in the report, so that everyone
 | `grade.py --baseline <folder>` | From the untouched start's saved plays: refuses if any item pays it a point or charges it one |
 | `grade.py --check-rubric` | Checks `rubric.json` against the client's rules below |
 | `grade.py --check-assets` | Finds assets that the start or the finished version uses but the package doesn't hold, and supplied ones missing from `supplied.md`. Run it from the package folder |
+| `grade.py --same-as <folder>` | Compares this package with another copy, and names every file that differs. `evidence\` is left out |
 | `grade.py --check-text` | Refuses tolerances and pass marks in what the model gets, and lists lines that might be one. Run it from the package folder |
 | `grade.py --quick` | The build and one play of each kind. An estimate, in `quick.json` |
 | `grade.py --rescore <folder> --quick` | The same estimate from a full check's saved plays, to compare with |
@@ -130,8 +130,11 @@ folder, stamp it, and keep that build's project beside it: `--update` needs it a
 Some pass marks have no right answer: how far the ball runs ahead at a sprint, how much a foot may slide, how close the
 light must be to the pictures. Don't guess these. Show the maker and let them draw the line.
 
-1. **Choose at most three**, from what they said matters most. Only things a person can see or feel straight away. Never
-   sound, and never something with a plain right answer, such as the score going up by one.
+1. **Go through the rubric and judge each item.** Ask the maker when all three are true: a person can see or feel it
+   straight away, reasonable people could draw the line in different places, and where the line is would decide whether a
+   real attempt gets the points. There is no set number: most tasks have some, a task about feel has more, and a task about
+   rules may have none. Don't ask about sound, or about anything with a plain right answer, such as the score going up by
+   one. Write in `checks.md` which items you asked about, and for the other close ones why you didn't.
 2. **Show five settings of one build, not five builds.** Start the same packaged game five times with one value changed
    (stage 1): the game as it is, then four steps to plainly wrong. Start with small steps and make them bigger. If too
    much and too little are both wrong, make a row for each. **Never rebuild the game for this.** If something can't be
@@ -154,51 +157,46 @@ Put all the rows on the same page, so they are asked once. The instructions say 
 
 ### Have another agent audit it
 
-Before you prove it, and always before stage 5, let GPT-6.2 Astra try to break the task. The agent that wrote a checker
-doesn't see its own mistakes, so this is never the chat you are working in. Start a new Codex chat in an empty folder that
-holds only what each step names: never the finished version, the scores, model runs or your notes. Ask in this order, and
-don't go on until it has answered:
+Before you prove it, and always before stage 5, let GPT-6.2 Astra try to break the task, once. The agent that wrote a
+checker doesn't see its own mistakes, so this is never the chat you are working in. Start a new Codex chat in an empty folder
+with what the model gets, the plays, the checks and the rubric: never the finished version, the scores, model runs or your
+notes. Ask for all of it in one go:
 
-1. **Only what the model gets.** "Describe a solution that does this well. What is unclear, contradictory or impossible?
-   Does anything give away how it is marked?"
-2. **Then the plays and checks, without the points.** "What does the text promise that nothing checks? How could a correct
-   solution lose here?"
-3. **Then the points.** "What is the cheapest way to a high score without doing the work?"
+- What is unclear, contradictory or impossible in what the model gets? Does anything give away how it is marked?
+- What does the text promise that nothing checks? Does any check pay for the wrong thing, or the opposite of the text?
+- How could a correct game, made another way, lose points? Go through every item.
+- What is the cheapest way to a high score without doing the work?
 
 For every claim it has to give an example: a correct version that would fail, or a bad one that would pass.
 
 **Then you decide what to use.** The audit can be wrong, so check each claim against the code, the text or a saved play
 first. Write all of them in `audit.md`, one line each: accepted, rejected or not worth it, and why. Don't accept anything that
 only makes the task easier or harder, or that tells the model how it is marked. Fix everything you accepted in one go, and
-tell the maker in plain words what changed. One round is enough unless it finds something serious.
+tell the maker in plain words what changed. Use what `first-look.md` found as well: the two often point at the same line.
 
 Delete that chat's folder before a model run. Astra is tested on this task too, so it must never find the audit.
 
 ### Prove it
 
-Put `environment\inputs\` at `C:\workspace\inputs\` and `tests\` at `C:\tests\`. Deliver the finished version with
-`solution\solve.ps1`, and make the other builds from copies of it. A full check is slow, so only the first two get one:
+Zip the package, unzip it somewhere new, and do all of this from that copy, so that it also proves nothing is missing. Put
+its `environment\inputs\` at `C:\workspace\inputs\` and its `tests\` at `C:\tests\`. Deliver the finished version with
+`solution\solve.ps1`, and make the other builds from copies of it.
 
 | Build | Check | Should score | If not |
 |---|---|---|---|
 | The untouched start | full, once | 0, and `grade.py --baseline <its results>` passes: no item pays it a point or charges it one | The checker pays for what was already there, so it doesn't measure the change |
-| The finished version | full, twice | 1.0. At least 0.95, with a reason for every lost point | The checker is too strict or unsteady |
-| A second correct version | quick | the same as the finished version's quick estimate | It only accepts your way of doing it |
-| One thing broken at a time: each item worth 10, up to four, almost right rather than missing | quick | loses the points you predicted and no others | One fault is charged in several places, or not at all |
-| Two things broken at once, on different items | quick | loses the sum of the two | The items depend on each other |
-| Words only: the right menus, words and status rows with nothing behind them, or a picture that doesn't move | quick | 0 on every item they claim | It believes what the game says |
+| The finished version | full, once, last | 1.0. At least 0.95, with a reason for every lost point | The checker is too strict |
+| The shortcut a weak model would take, or the right words and status rows with nothing behind them, whichever is the likelier cheat here | quick | low, and 0 on every item it claims | It believes what the game says |
+| One thing broken, almost right rather than missing: two builds, on the two items that matter most | quick | each loses the points you predicted and no others | One fault is charged in several places, or not at all |
+| One more, from the mode's file | quick | as it says there | |
 
-- **The start comes first.** It is the baseline: what it does shows what the change has to add, and its numbers say what
-  "as before" means. It has to earn its 0 from the checks. Never make the checker recognise it and give 0.
-- **The second correct version** does everything the text asks in another way: other code, names and layout, other timing
-  where the text allows it. Let a fresh agent make it from the finished version and the instructions. The maker plays it
-  and says whether it is right before you use it.
+- **The start is the baseline:** what it does shows what the change has to add, and its numbers say what "as before" means.
+  It has to earn its 0 from the checks. Never make the checker recognise it and give 0.
 - **Write your prediction down before each run:** which items lose points, and how many. Compare item by item, not only the
   total: two mistakes can cancel out. Break something with a start option when you can, so you don't have to build again.
-
-The mode's file adds two or three more. Start with the quick ones: they find most faults, and the full checks come last,
-when nothing is expected to change. **Run the second full check from a fresh copy of the package folder**, so that it also
-proves nothing is missing, and keep its results for `evidence\`.
+- **You don't build a second correct version.** Astra's attempt is one, and stage 5 says how to use it.
+- **The four quick ones come first,** because they find most faults. Do the two full checks when nothing is expected to
+  change. Keep their results for `evidence\`, and keep this unzipped copy: the final zip is compared with it.
 
 The quick scores are estimates, so one within 0.05 of its limit counts as over it. Change the points or the checks until
 they come out right, and score the saved plays again. A check that is still wrong after two fixes is dropped: write down

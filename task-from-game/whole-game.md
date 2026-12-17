@@ -41,7 +41,7 @@ For T2, the pictures have to matter: each screen, the main view, and anything wh
 - **Make looks and play depend on each other:** a shot to the head counts where the model's own head is, the foot meets
   the ball when it is struck, players hide behind cover that is really there.
 
-Prove it on the builds in `checker.md`, and on these three, all with the quick check:
+For a whole game, do all three of these in place of the one more build in `checker.md`, with the quick check:
 
 | Build | Should score | If not |
 |---|---|---|

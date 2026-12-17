@@ -108,8 +108,9 @@ Say how it will be checked, and that the normal amount of everything has to be t
   change worked. If too little happened, the change wasn't shown.
 - **Play the start the same way** and keep the numbers: they say what "as before" means.
 
-For an art repair, also prove that hiding the part, or shrinking it until nothing touches, scores low.
+The one more build for the table in `checker.md`, the first of these that fits:
 
-Prove it on the builds in `checker.md`, and on these two: the shortcut, which has to score low, and the change done right
-with one other thing broken, which has to lose those points and no others. If the task asks for a new asset, also prove it
-on the finished version with that asset swapped for a plain box, or for a supplied one: it loses the asset's points.
+- **An art repair:** the part hidden, or shrunk until nothing touches. It scores low.
+- **A new asset:** the finished version with that asset swapped for a plain box, or for a supplied one. It loses the asset's
+  points.
+- **Anything else:** the change done right with one other thing broken. It loses those points and no others.
