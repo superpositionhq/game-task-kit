@@ -56,6 +56,7 @@ Before closing Stage 4, run the helper and verify the source excerpts and cited 
 The helper checks the two records and the rubric here. Item-level reconciliation follows once a score exists.
 
 ```powershell
+python review_rubric.py --task $task
 python calibration.py --task $task
 ```
 
@@ -85,7 +86,9 @@ Exit 0 confirms structure and coverage only. Verify the substance of the cited e
   fault. Check each awarded level, each withheld level and each decision not to deduct.
 - **evidence** cites the relevant recording, timestamp, control or trace and what it proves. Give reasons
   for differences from the maker's observation. A matching score is insufficient. Say which part of a
-  compound requirement a successful action demonstrates and check the rest separately.
+  public requirement a successful action demonstrates. Score independent outcomes under separate IDs.
+  If a locked item bundles them, document the issue and prototype a separate revision. Do not
+  silently reinterpret the existing score.
 
 When a check misses a legitimate implementation, identify the first divergence. Distinguish a failed
 action from a route that never reached it. For unobserved features describe another correct implementation

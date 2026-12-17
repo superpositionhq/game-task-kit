@@ -151,11 +151,13 @@ folder, stamp it, and keep that build's project beside it: `--update` needs it a
 
 **What the client requires.** They refuse tasks that break these:
 
-- Each item has one main result, an `id` (R01, R02, ...), one of six dimensions, and a weight of **10, 7, 3, -3, -7 or -10**.
+- **Use one criterion per independent outcome.** Give each an `id` (R01, R02, ...), one primary
+  dimension and a weight of **10, 7, 3, -3, -7 or -10**.
   Nothing else is allowed. 10 is for the core of the game, 7 for what clearly matters, 3 for finish.
 - At least two items weigh 10 and at least one is a deduction. Deductions add up to less than half of the points.
 - An item is all or nothing (`binary`), or has exactly five described levels: 1, 0.75, 0.5, 0.25 and 0 (`gradient`).
-- The score is the points earned less deductions, divided by all the points, and never below 0.
+- Multiply each signed weight by its awarded level, sum and divide by the fixed sum of positive weights.
+  Floor the result at zero. Preserve credit for unrelated successes.
 - A deduction is for a fault that was seen. Never reward and deduct for the same thing, and never add a deduction only to
   lower scores.
 - Every line of the instructions is scored, or says "not scored in this version". Nothing is scored that isn't in
@@ -173,10 +175,34 @@ folder, stamp it, and keep that build's project beside it: `--update` needs it a
 
 **How to choose them well:**
 
+1. Before coding checks, map the numbered requirements to independently valuable outcomes. For each
+   proposed item describe a plausible game that delivers one result but misses another. If the first
+   still deserves credit, split them and test each independently. A jump, a dodge and a roll can work
+   separately. Input, contact and recoil may together corroborate a single hit. Do not award one item
+   per observation, or let one failed route silently erase other successes. Check across IDs for overlap.
+2. Choose the scale after splitting. Use binary for clear-cut outcomes. Prefer gradient for degrees
+   of quality that can be distinguished reliably. Anchor all five levels to concrete events or frames
+   for the same outcome. Define the deterministic measurement, boundaries, tie rules and controls for
+   adjacent levels. For negative items higher levels mean more observed harm. Never award a quarter
+   per unrelated feature. A measurable quantity can be objective and gradient. An anchored quality
+   judgment can be subjective. Neither label authorizes runtime model calls. There is no target mix.
+   If only a meaningful yes/no boundary can be measured, explain why. Resolve unmeasurable requirements
+   before locking. Do not infer missing evidence means poor quality.
+3. Before validation, review the whole allocation by dimension and outcome. Document the importance of
+   each outcome and keep core play dominant. Do not multiply an old weight across its children. Keep
+   the previous ID mapping and explain revisions. A material redesign creates a separate revision
+   to validate from Stage 4, never an in-place Stage 5 adjustment to a scored attempt.
+4. Run `python review_rubric.py --task <task folder> --draft` on the proposed rubric. The private
+   rubric-review.json preserves unchanged decisions. Use it as the rubric portion of checks.md.
+   The agent fills outcome, independence (counterexample or why the evidence is inseparable),
+   scale_reason and evidence (play, control and any anchor references). Mark decision verified only
+   when justified. Open or stale rows return 1. Run again without --draft before locking. Wording
+   flags are prompts. Inspect every item even if unflagged. This complements grade.py --check-rubric.
+
 - In `checks.md` link each rubric ID to the requirement, the play and the observed result that earns credit.
   Describe a defective implementation that could produce the same signal. Demonstrate how the check rejects
   it or use stronger evidence. A marker existing cannot establish legibility, or a moving outline establish
-  grounded footwork. For a compound item account for all material parts, including partial levels.
+  grounded footwork. Demonstrate that a nearby failure changes only the intended outcome.
   Keep the client's dimensions, weight choices, level definitions, deductions and arithmetic unchanged.
 
 - **Pay for things working in play, not for things existing.** A file, a model or a word on screen earns next to nothing
@@ -263,6 +289,8 @@ notes. Ask for all of it in one go:
 - What is unclear, contradictory or impossible in what the model gets? Does anything give away how it is marked?
 - What does the text promise that nothing checks? Does any check pay for the wrong thing, or the opposite of the text?
 - How could a correct game, made another way, lose points? Go through every item.
+- Could one result fail while another loses its earned credit? For each item challenge independence,
+  duplicate credit, the scale and whether adjacent levels are distinguishable from recorded evidence.
 - What is the cheapest way to a high score without doing the work?
 
 For every claim it has to give an example: a correct version that would fail, or a bad one that would pass.
@@ -315,7 +343,7 @@ For numerical cutoffs, run a local threshold audit on repeated positive and nega
 flag. Report unresolved gaps, and never change the line to force a desired score. A second rescore of the
 same recording checks deterministic code but cannot measure variation between plays.
 
-**Lock it when** all required controls match their predictions and the [stage 4 calibration check](calibration.md)
+**Lock it when** the independent-outcome review passes, all required controls match their predictions and the [stage 4 calibration check](calibration.md)
 passes. Record limitations that cannot affect a verdict. Rescore the same saved evidence twice and compare each item's
 decision and the reward exactly. Repeat the critical plays from the same seeds and inputs in a fresh process.
 Investigate any different verdict before locking. Record both checks in the private report.
