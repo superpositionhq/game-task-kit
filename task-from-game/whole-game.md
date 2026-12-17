@@ -1,7 +1,19 @@
 # Whole game: build all of it from an empty project
 
 Only when the maker has been assigned one. The model gets an empty project and has to build the whole game, from a
-written brief (T1) or from a brief and pictures (T2).
+written design (T1) or from a design and pictures (T2). If they haven't said which, "from text" is T1 and "from images" is
+T2; ask only if you can't tell.
+
+**All the stages in `SKILL.md` hold.** These are different:
+
+| In `SKILL.md` | For a whole game |
+|---|---|
+| Suggest ideas and choose one | There is nothing to choose: the game is the task. Skip `ideas.md` |
+| The start and the finished version | The start is an empty project, and the finished version is the game |
+| What the checker needs goes into both ends | Only into the finished version. The start stays empty. The design says exactly what the model has to build for it: the start options, the status file, the input file and the cameras |
+| "Is Astra's version as good as the finished one?" | As good **a game**: as complete, as good to play and as well finished. In a T1 it may look nothing like theirs |
+| The untouched start, in full | The same, and it has to earn 0. Let a play give up early if no game ever starts, or this takes longer than any other check |
+| The one more build | The three at the end of this file |
 
 ## Is the game big enough?
 
@@ -30,7 +42,23 @@ menus worth copying. If this one is small, say so before you go on, and offer `a
 Use `instruction-whole-game.md` in place of `package/instruction.md`. Say what a player meets, in order, and give 3 to 5
 things the game is about. If the game is more than a model can finish, say what to do first.
 
-For T2, the pictures have to matter: each screen, the main view, and anything whose look is scored.
+**The design goes in `environment/inputs/assets/GDD.md`,** whole and checked against the finished version. For each thing the
+game does, give what starts it, what it needs first, what changes, what the player sees and hears, what it costs, the
+exceptions, and how to recover. Cover the controls, every screen, how a round is won, lost and started again. Rules of the
+game keep their numbers. Waiting, or holding one key, must not win.
+
+**T1, text only:**
+
+- No pictures, anywhere. Delete `refs/` and the line about it, and don't mention a picture or "like ours" in the text.
+- **The look is the model's to design.** Say what a player must be able to tell at a glance (which man is his, where the
+  ground ends, which door is open) and that any finished style counts. Give names, sizes and words only where the rules, the
+  controls or the checker need them.
+- No check compares with our game: not its colours, style, layout or timing. Try every check about looks on a second style
+  of the finished version, by swapping materials and light. It keeps all its points.
+- In `task.toml`: `development_type = "T1"`, `requirement_form = "detailed"`, `vl_dependency = "否"`.
+
+**T2, pictures:** they have to matter: each screen, the main view, and anything whose look is scored. The text gives what a
+picture can't show, such as controls, timing and rules. In `task.toml`: `"T2"`, `"detailed"` and `"是"`.
 
 ## What the checker has to do
 
@@ -38,6 +66,7 @@ For T2, the pictures have to matter: each screen, the main view, and anything wh
 - **Pay for looks in the running game, never for files.** Take every picture for a check about looks during a play with
   normal input, at the moment it is about. If the game never gets there, there is no picture and that item earns nothing.
   Don't make it depend on whether another item was met.
+- **Pay for animation only when the body that is seen is the one moving.** A hidden skeleton can move inside a box.
 - **Make looks and play depend on each other:** a shot to the head counts where the model's own head is, the foot meets
   the ball when it is struck, players hide behind cover that is really there.
 

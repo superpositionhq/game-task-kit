@@ -133,7 +133,7 @@ it is, what makes it hard, and whether it was chosen, turned down (by whom and w
   several plays.
 - It builds with the checker's own tool, `tests\grader\shared\win_package\package.py --project <file> --out <folder>`.
 
-Then add what the checker needs. Both the start and the finished version get it:
+Then add what the checker needs. Both the start and the finished version get it (for a whole game, only the finished version):
 
 - **Start options:** go straight into a match or level, set the random seed, choose the starting situation, play for a
   set time, then exit.

@@ -8,6 +8,8 @@ FILL: numbered D01, D02, ... in the order a player meets them, in a player's wor
 
 If you can't finish everything, do these first: FILL: the numbers that matter most.
 
+FILL, for T1 only: the look is yours to design, and any finished style counts. A player must be able to tell at a glance: what.
+
 The game is judged by being played and looked at, as a finished game. It should be free of visible defects.
 
 ## Start options, controls and files
@@ -20,9 +22,8 @@ file's format.
 
 - `C:\workspace\inputs\assets\starter\UEGame.uproject`: FILL. Copy it to `C:\workspace\work\` and work there.
   `C:\workspace\inputs\` is read only.
-- `C:\workspace\inputs\assets\refs\`: pictures of the finished game. `README.md` there says what has to match
+- FILL, for T2 only: `C:\workspace\inputs\assets\refs\`: pictures of the finished game. `README.md` there says what has to match
   in each one and what may differ.
-
 - `C:\workspace\inputs\assets\supplied.md`: every asset and animation you are given, where it came from, and which ones you may
   replace. Use any of them.
 
