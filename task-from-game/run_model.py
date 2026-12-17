@@ -10,6 +10,7 @@ Each uses its own home, C:\\codex-clean or C:\\claude-clean, so it has none of t
 instructions.
 """
 import argparse
+import run_audit
 import review_numbers
 import json
 import os
@@ -71,6 +72,8 @@ def main():
     parser.add_argument("--model", required=True)
     parser.add_argument("--run", required=True)
     parser.add_argument("--hours", type=float, default=12)
+    parser.add_argument("--private-root", type=Path, action="append", default=[],
+                        help="extra private game copy or task folder to flag in the log (repeatable)")
     args = parser.parse_args()
     package, out = args.task.resolve() / "package", args.task.resolve() / "runs" / args.run
     if not review_numbers.check(args.task.resolve()):
@@ -124,14 +127,23 @@ def main():
     if (WORK / "exports").is_dir():
         shutil.copytree(WORK / "exports", out / "built", ignore=shutil.ignore_patterns(*BUILT))
     real = Path(os.path.expanduser("~"))
-    spoiled, downloads = look_through(log, [args.task.resolve(), args.game.resolve(), *MUST_NOT_EXIST, real / ".codex",
-                                            real / ".claude", real / ".agents"])
+    paths = run_audit.roots(args.task.resolve(), args.game.resolve(), [p.resolve() for p in args.private_root],
+                            real, MUST_NOT_EXIST, Path(__file__).resolve().parent)
+    mentions, downloads = look_through(log, paths.values())
+    # An incomplete audit must never discard a finished run or turn into a verdict.
+    try:
+        audit = run_audit.report(out, package, paths, WORK, clean)
+        review = {"file": "contamination.json", "status": audit["verdict"],
+                  "source_matches": len(audit["source_matches"]), "gaps": len(audit["gaps"])}
+    except Exception as error:
+        review = {"status": "incomplete, manual review required", "error": type(error).__name__}
     version = subprocess.run([agent, "--version"], capture_output=True, text=True).stdout.strip()
     result = {"model": args.model, "thinking": "xhigh", "run_in": f"{name} {version}", "exit_code": proc.returncode,
               "started": time.strftime("%Y-%m-%d %H:%M", time.localtime(started)),
               "minutes": round((time.time() - started) / 60, 1), "limit_hours": args.hours, "timed_out": timed_out,
               "handed_back": (out / "built/project/UEGame.uproject").is_file(),
-              "doesnt_count_because_it_opened": spoiled, "look_at_these_possible_downloads": downloads}
+              "private_path_mentions": mentions, "contamination_review": review,
+              "look_at_these_possible_downloads": downloads}
     (out / "run.json").write_text(json.dumps(result, indent=1), encoding="utf-8")
     print(json.dumps(result, indent=1))
     return 0

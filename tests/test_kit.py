@@ -464,6 +464,7 @@ class RunModel(unittest.TestCase):
             source = source.replace(old, new)
         (self.dir / "run_model.py").write_text(source)
         shutil.copy(GRADER.parents[2] / "review_numbers.py", self.dir)
+        shutil.copy(GRADER.parents[2] / "run_audit.py", self.dir)
 
     def run_(self, name="astra", hours="1", model="m", **env):
         ran = subprocess.run([sys.executable, "run_model.py", "--task", "task", "--game", "game", "--model", model, "--run", name,
@@ -477,7 +478,8 @@ class RunModel(unittest.TestCase):
         ran, result = self.run_()
         self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
         self.assertTrue(result["handed_back"])
-        self.assertEqual(result["doesnt_count_because_it_opened"], [])
+        self.assertEqual(result["private_path_mentions"], [])
+        self.assertEqual(result["contamination_review"]["file"], "contamination.json")
         self.assertEqual(result["look_at_these_possible_downloads"], [])
         folder = self.dir / "task/runs/astra"
         self.assertTrue((folder / "made_from.json").is_file() and (folder / "built/project/UEGame.uproject").is_file())
@@ -506,9 +508,9 @@ class RunModel(unittest.TestCase):
         self.assertIn("winget install Anthropic.ClaudeCode", ran.stdout)
 
     def test_spoiled_runs_are_found(self):
-        for n, (says, key) in enumerate(((f"type {self.dir}/game/Source/a.cpp", "doesnt_count_because_it_opened"),
+        for n, (says, key) in enumerate(((f"type {self.dir}/game/Source/a.cpp", "private_path_mentions"),
                                          (str(self.dir / "home/.codex/sessions").replace("/", "\\\\"),
-                                          "doesnt_count_because_it_opened"),
+                                          "private_path_mentions"),
                                          ("git clone x", "look_at_these_possible_downloads"))):
             result = self.run_(f"r{n}", SAYS=says)[1]
             self.assertTrue(result[key], says)

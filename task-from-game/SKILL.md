@@ -297,6 +297,10 @@ points, and proves them.
 
 1. Check that `audit.md` is there and every claim in it has a decision. If not, do the audit in `checker.md` first. Skip
    this for the first look, when there is no checker yet. Then move `C:\tests`, `C:\logs` and what is in `C:\workspace\exports` away.
+   Inventory private copies before launch. The local runner checks the original, the whole task tree
+   (including the sibling game clone, solutions, checker and other trials), its kit, grading folders and
+   personal agent homes. Add `--private-root "<folder>"` once per extra copy, including other development
+   branches outside these folders. Keep this inventory private. Never add these paths to the solver prompt.
 2. From a normal PowerShell window on the PC's own desktop, not as administrator:
 
    ```powershell
@@ -306,11 +310,9 @@ points, and proves them.
    For Opus, use `--model claude-opus-5-5 --run opus`. Each runs in a clean Codex or Claude Code with none of this PC's
    chats or settings, at the `xhigh` thinking level, stops at the time limit and keeps everything in its folder in
    `runs\`. The first time, it asks the maker to sign in to that clean copy.
-3. Review the full trajectory alongside `run.json` for every run, including the first. The runner flags path mentions
-   and possible downloads. Check the commands and outputs. A mention alone does not prove access, and no flag
-   does not guarantee a clean run. Record unresolved concerns for review. If the model opened a forbidden folder,
-   saw private answers or actually downloaded material, keep the evidence, exclude the run, fix the cause and
-   rerun under a new name. Document it in the report.
+3. Follow [the contamination review](run-audit.md) after every local run, including the first. Review the
+   full trajectory, `run.json` and `contamination.json` before assessing gameplay. Record the conclusion and
+   supporting line numbers in the private report. Do not count a run with unresolved material concerns.
 4. Put `runs\<run>\built\project` at `C:\workspace\exports\project`, run the full check on it, and move
    `C:\logs\artifacts` to `runs\<run>\artifacts`. Copy the video of its longest window play to `runs\<run>\gameplay.webm`:
    the client asks for at least 60 seconds of the model's own game being tested.
