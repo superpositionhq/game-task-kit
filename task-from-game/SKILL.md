@@ -311,6 +311,10 @@ that.
 Read `checker.md` now, not before. Stage 3 locks what is played and saved. Stage 4 writes the checks, pass marks and
 points, and proves them.
 
+For grading, use one criterion per independent outcome. Choose binary for clear-cut results and
+consider five anchored gradient levels for measurable degrees of quality. Follow the rubric review
+in [checker.md](checker.md#stage-4-checks-pass-marks-points) before implementing and locking checks.
+
 For variable routes, freeze the task-specific rules in Stage 3. In Stage 4 test a second valid route or
 implementation as well as a broken one. Reuse saved evidence when it covers both cases.
 
@@ -324,7 +328,7 @@ all job files and instrumented builds out of the game and submission. Formal val
 Keep the weights locked in stage 4. If a model score exposes a faulty check, follow the correction
 and revalidation guidance in [checker.md](checker.md#prove-it). Never tune the rubric to the model's score.
 
-1. Except during the first look, verify the stage 4 audit and calibration checks have passed. Resolve
+1. Except during the first look, verify the stage 4 rubric review, audit and calibration have passed. Resolve
    any material partial or deferred concern under `checker.md`. For every launch move `C:\tests`, `C:\logs`
    and what is in `C:\workspace\exports` away.
    Inventory private copies before launch. The local runner checks the original, the whole task tree

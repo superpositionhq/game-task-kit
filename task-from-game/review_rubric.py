@@ -1,0 +1,79 @@
+"""Author-side review of independent outcomes and grading scales. Never edits the rubric."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import re
+
+LEVELS = {"0", "0.25", "0.5", "0.75", "1"}
+JOIN = re.compile(r"[,;/；、]|\b(and|also|plus|as well as|then|while|both)\b|和|以及|并且", re.I)
+QUALITY = re.compile(r"readab|legib|smooth|weight(ed)?\b|realist|natur|clarity|grounded|articulat|"
+                     r"detail|fluid|aesthetic|quality|transition|convinc|consisten|expressive|清晰|质量|流畅", re.I)
+
+
+def clean(value):
+    return " ".join(value.lower().split()) if isinstance(value, str) else ""
+
+
+def review(task, draft=False):
+    source = task / "package/tests/rubric.json"
+    path = task / "rubric-review.json"
+    rows = json.loads(source.read_text(encoding="utf-8-sig"))
+    if not isinstance(rows, list) or not rows:
+        raise ValueError("Expected rubric items")
+    saved = json.loads(path.read_text(encoding="utf-8-sig")) if path.exists() else {}
+    current, issues, seen = {}, [], set()
+    for n, item in enumerate(rows, 1):
+        key = item["id"]
+        if key != f"R{n:02d}":
+            raise ValueError(f"Check missing, duplicate or misordered ID at {key}")
+        text = item["description"]
+        mode = item["type"]
+        flags = []
+        if JOIN.search(text) or len(set(re.findall(r"\bD\d+\b", text))) > 1:
+            flags.append("Test whether distinct outcomes can fail separately")
+        if mode == "binary" and (item.get("criterion_type") == "Subjective" or QUALITY.search(text)):
+            flags.append("Explain why partial performance is not a distinct observable level")
+        if mode == "gradient":
+            levels = item.get("levels", {})
+            anchors = {clean(s) for s in levels.values()}
+            if set(levels) != LEVELS or len(anchors) != 5 or "" in anchors:
+                issues.append(f"{key} needs five distinct anchors")
+        elif mode != "binary" or "levels" in item:
+            issues.append(f"{key} invalid type or levels")
+        stamp = hashlib.sha256(json.dumps(item, sort_keys=True).encode()).hexdigest()
+        entry = dict(stamp=stamp, description=text, scale=mode, flags=flags, outcome="",
+                     independence="", scale_reason="", evidence="", decision="open")
+        prior = saved.get(key, {})
+        if prior.get("stamp") == stamp:
+            for field in ("outcome", "independence", "scale_reason", "evidence", "decision"):
+                entry[field] = prior.get(field, "")
+        current[key] = entry
+        if entry["decision"] != "verified" or any(
+                clean(entry[field]) in {"", "todo", "tbd", "n/a", "?", "-"}
+                for field in ("outcome", "independence", "scale_reason", "evidence")):
+            issues.append(f"{key} review missing, stale or unresolved. " + " · ".join(flags))
+        outcome = clean(entry["outcome"])
+        if outcome and outcome in seen:
+            issues.append(f"{key} repeated outcome. Check for duplicate credit or penalty.")
+        seen.add(outcome)
+    if draft:
+        temp = path.with_suffix(".json.tmp")
+        temp.write_text(json.dumps(current, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        temp.replace(path)
+    elif set(saved) != set(current):
+        issues.append("Refresh rubric-review.json with --draft")
+    return issues
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--task", required=True, type=Path)
+    parser.add_argument("--draft", action="store_true")
+    args = parser.parse_args()
+    try:
+        problems = review(**vars(args))
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+        parser.exit(2, f"Rubric review stopped: {exc}\n")
+    print("\n".join(problems) or "Review records complete. Verify the actual controls in the audit.")
+    raise SystemExit(int(bool(problems)))

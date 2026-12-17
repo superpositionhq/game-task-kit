@@ -68,6 +68,13 @@ def sources(task):
 def reconcile(task, score=None, review=None, draft=False, diagnostic=False):
     feedback, audit, rubric, stamps = sources(task)
     issues = [f"Open audit {key}" for key, row in audit.items() if row[1] == "open"]
+    design = task / "rubric-review.json"
+    if design.exists():
+        import review_rubric
+        issues.extend(review_rubric.review(task))
+        stamps[design.name] = digest(design)
+    elif not diagnostic:
+        issues.append("Missing private rubric review. Run review_rubric.py --draft first.")
     if score is None:
         require(not (review or draft or diagnostic), "Specify --score and --review together")
         return issues
@@ -115,7 +122,7 @@ def reconcile(task, score=None, review=None, draft=False, diagnostic=False):
         if row["verdict"] not in {"supported", "resolved"} or evidence.lower() in {"", "-", "?", "todo", "tbd"}:
             issues.append(f"{key} {row['verdict']}: needs evidence or resolution")
         elif refs and row["verdict"] == "supported":
-            # A single comment may cover just one part of a compound item.
+            # One observation can inform multiple independent verdicts.
             for ref in refs:
                 decision = feedback[ref][1]
                 paid = row["level"] if row["weight"] > 0 else 1 - row["level"]

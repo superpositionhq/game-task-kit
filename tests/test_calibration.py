@@ -35,6 +35,14 @@ class TestCalibration(unittest.TestCase):
             dict(id="R01", weight=7, level=1, why="contact"),
             dict(id="R02", weight=-3, level=0, why="no drift")])
         self.score.write_text(json.dumps(self.result))
+        import review_rubric
+        review_rubric.review(self.root, draft=True)
+        record = self.root / "rubric-review.json"
+        rows = json.loads(record.read_text())
+        for key, entry in rows.items():
+            entry.update(outcome=entry["description"], independence="Distinct event in " + key,
+                         decision="verified", scale_reason="Event occurred or absent", evidence="Event trace")
+        record.write_text(json.dumps(rows))
 
     def check(self, **kw):
         return c.reconcile(self.root, self.score, self.review, **kw)
