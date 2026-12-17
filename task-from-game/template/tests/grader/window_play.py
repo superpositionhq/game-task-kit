@@ -20,6 +20,9 @@ os.environ.setdefault("REAL_INPUT_GPU", "")  # any NVIDIA card; set here, becaus
 
 import play  # noqa: E402
 from grade import rows_of  # noqa: E402
+from desktop_guard import Desktop, Interrupted, NO_UDP  # noqa: E402
+
+guard = None
 
 real = {name: getattr(play, name) for name in ("load_timeline", "wait_until", "act", "session_hop")}
 clock = {"late": 0.0, "game": None, "video": None, "limits": 0.0, "folder": None}
@@ -47,12 +50,25 @@ def load_timeline(path):
     return out
 
 
+def guarded_wait(target, game, video):
+    # Also monitor gaps between events, status waits and the tail of the video.
+    while guard and guard.hwnd:
+        now = time.monotonic()
+        real["wait_until"](min(target, now + .1), game, video)
+        guard.check()
+        if time.monotonic() >= target:
+            return
+    real["wait_until"](target, game, video)
+
+
 def wait_until(target, game, video=None):
     clock["game"], clock["video"] = game, video
-    real["wait_until"](target + clock["late"], game, video)
+    guarded_wait(target + clock["late"], game, video)
 
 
 def act(action, values, window, out):
+    if guard:
+        guard.check()
     if action != "wait":
         return real["act"](action, values, window, out)
     wanted, limit = values
@@ -61,7 +77,7 @@ def act(action, values, window, out):
         rows = rows_of(folder / "status.jsonl", 65536)
         met = bool(rows) and all(rows[-1].get(k) == v for k, v in wanted.items())
         if not met:
-            real["wait_until"](time.monotonic() + 0.1, clock["game"], clock["video"])
+            guarded_wait(time.monotonic() + 0.1, clock["game"], clock["video"])
     waited = time.monotonic() - start
     clock["late"] += waited
     with (folder / "waits.jsonl").open("a", encoding="utf-8") as f:
@@ -75,5 +91,23 @@ def session_hop(argv, timeout):
 play.load_timeline, play.wait_until, play.act, play.session_hop = load_timeline, wait_until, act, session_hop
 play.__file__ = str(Path(__file__).resolve())  # a play started again on the desktop starts this file again
 
+
+def protected_display(args, events):
+    global guard
+    guard = Desktop(play.xdo)
+    if not guard.unlocked():
+        raise Interrupted("desktop locked or unavailable")
+    guard.install(play)
+    args.game_args = [NO_UDP, *args.game_args]
+    try:
+        return original_display(args, events)
+    except Interrupted:
+        # The shared tool has stopped capture. Never export a partial desktop video.
+        (args.output / "window.webm").unlink(missing_ok=True)
+        raise
+
+
 if __name__ == "__main__":
+    original_display = play.with_display
+    play.with_display = protected_display
     play.main()

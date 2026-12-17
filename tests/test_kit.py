@@ -17,6 +17,7 @@ import time
 import unittest
 import zipfile
 from pathlib import Path
+from types import SimpleNamespace
 
 GRADER = Path(__file__).resolve().parents[1] / "task-from-game/template/tests/grader"
 SHARED = os.environ.get("TASK_KIT_SHARED")
@@ -53,6 +54,15 @@ class Kit(unittest.TestCase):
         self.exe = self.dir / "game"
         self.exe.write_text(GAME % sys.executable)
         self.exe.chmod(0o755)
+        if os.name == "nt":
+            # Windows does not run the fake game's shebang. Keep the real grader
+            # arguments and process lifecycle, supplying only its interpreter.
+            g.subprocess = SimpleNamespace(**vars(subprocess))
+            def launch(argv, **kwargs):
+                if argv[0] == str(self.exe):
+                    argv = [sys.executable, *argv]
+                return subprocess.Popen(argv, **kwargs)
+            g.subprocess.Popen = launch
         g.package = lambda: (self.exe, None)
         g.window = self.window
         for folder in ("start", "project"):
@@ -106,7 +116,7 @@ class Kit(unittest.TestCase):
             self.assertTrue(possible and not certain, rule)
             self.assertEqual(self.run_("--check-text")[0], 0)
         for bad in ("A tolerance of 5 cm.", "The pass mark is 0.8.", "with a 5% margin of error"):
-            text.write_text(bad)
+            text.write_text(bad, encoding="utf-8")
             self.assertEqual(self.run_("--check-text")[0], 2, bad)
         text.write_text("build it")
         game = refs.parent / "starter"

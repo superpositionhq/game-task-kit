@@ -403,7 +403,11 @@ report what changed for each point, and pack it again.
 - When you need them, start with **"Waiting on you:"**. Otherwise start with **"Nothing needed from you"** and say what is
   running. Plain words, one question at a time.
 - **Nobody may use the PC while a window play runs:** a click somewhere else sends the key presses to the wrong place.
-  Tell them before you start one.
+  Tell them before you start one. Before leaving it unattended, run the short desktop preflight in
+  `checker.md` with the actual packaged game. Use the guarded runner for every desktop trial, including ladders.
+- **A popup interrupts a play, not the whole task.** Let the runner retry, then follow the desktop recovery steps
+  in `checker.md`. Keep doing independent work, recheck the desktop after each batch and resume missing trials
+  as soon as it clears. Never score an interruption or send blind clicks or keys to dismiss a window.
 - Never guess how long something will take. Time it, or say you don't know.
 - If something unexpected comes up, take the fairer choice, write it down and carry on. Stop only for spending they
   haven't agreed to, opening lock 1 or 2, anything that can't be undone, or a broken PC.

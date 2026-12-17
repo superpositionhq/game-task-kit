@@ -2,6 +2,40 @@
 
 ## Stage 3: lock what is played and saved
 
+### Before unattended desktop tests
+
+Use the package's `grade.py` and `window_play.py` for all automated desktop plays, including pilots and ladders.
+The underlying input library alone lacks the guard. Keep the package output root stable. Reuse a verified build
+for its plays. The grader keeps build caches separate and moves fresh archives to a path based on their executable
+hashes when free. Never run a stale destination or replace a running build. The launch flags disable Unreal UDP
+messaging and trace server startup. They do not guarantee a build has no listeners.
+
+While the maker is available, run the shortest real menu play with the exact binary that will run unattended.
+Check the recording, the observed menu response and successful exit. Repeat for a new executable path. Do other
+work if the maker is away and the desktop is in use. No admin rights, firewall changes or disabling security tools.
+
+### Recover from an interrupted desktop play
+
+1. The guard checks focus and capture area before recording, during waits and before input. If a notification
+   covers the game or steals focus, let it clear. The grader discards the interrupted attempt, queues a fresh
+   play behind the others and backs off 5 then 20 seconds. It stops desktop work after three consecutive
+   interruptions or three attempts on a play. Background plays run first. Check `desktop-events.jsonl` beside
+   `plays/` and the actual missing plays. Keep all completed trials. Treat an interrupted standalone pilot
+   the same way, excluding partial media from every archive.
+2. If the desktop stays blocked, inspect the foreground after input has stopped. Only for a confirmed Windows
+   Firewall inbound access request for this exact packaged executable, verify the system dialog and full path
+   against the build, then use its explicit Cancel or Don't allow control if accessible and permitted.
+   Never grant access, guess from the title, automate elevation or interact with unrelated prompts.
+   For an ordinary app covering the game, relaunch just the affected play once the desktop is available.
+3. Keep a private list of blocked trials, build path and next steps. Continue all possible background builds,
+   headless trials, evidence review, scoring work on complete results and documentation. Recheck after each
+   batch. For a saved result use `grade.py --update <folder>` with the same project and `--quick` if originally
+   quick. This writes a rescore. A required fresh end-to-end validation still needs a full successful run.
+   Never loop on the same obstruction. If it persists and nothing else can advance, explain the precise action
+   needed to resume. Do not save unrelated window contents in the evidence.
+
+### Plan the plays
+
 Decide every play the checker makes: set situations, full matches on fixed seeds, one visit to every screen with real key
 and mouse input, and one full round in a window from the menu to the end, at least 60 seconds long. Between them they
 win, lose and try again.

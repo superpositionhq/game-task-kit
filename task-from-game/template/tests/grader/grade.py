@@ -23,6 +23,7 @@ import json
 import math
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -37,6 +38,7 @@ SHARED = HERE / "shared"
 for piece in ("win_engine", "win_game_exit", "win_tesseract"):
     sys.path.insert(0, str(SHARED / piece))
 sys.path.insert(0, str(HERE))
+from desktop_guard import INTERRUPTED, NO_UDP, Interrupted
 
 PROJECT = Path(r"C:\workspace\exports\project")
 REWARD = Path(r"C:\logs\verifier\reward.json")
@@ -356,6 +358,38 @@ def package_marks():
     return {"game": digest(game)["sha256"], "inputs": mark([hashlib.sha256(text.read_bytes()).hexdigest(), digest(inputs)])}
 
 
+def stable_archive(exe, out):
+    """Give identical packaged binaries a predictable path in a clean artifacts tree.
+
+    Keep build logs and caches in their private run-* folder. Never overwrite or
+    execute an existing destination, even when two identical builds run together.
+    """
+    archive = next((p for p in exe.parents if p.name == "archive" and p.parent.parent == out), None)
+    if not archive or not archive.parent.name.startswith("run-"):
+        return exe
+    fingerprint = hashlib.sha256()
+    for binary in sorted(archive.rglob("*.exe")):
+        fingerprint.update(binary.relative_to(archive).as_posix().encode() + b"\0")
+        with binary.open("rb") as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                fingerprint.update(chunk)
+    target = out / ("game-" + fingerprint.hexdigest()[:24])
+    if target.exists():
+        return exe
+    try:
+        archive.rename(target)
+    except OSError:
+        return exe  # a file is in use, or the destination was claimed
+    moved = target / exe.relative_to(archive)
+    result = out / "result.json"
+    if result.is_file():
+        data = json.loads(result.read_text(encoding="utf-8"))
+        if data.get("exe") == str(exe):
+            data["exe"] = str(moved)
+            result.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    return moved
+
+
 def package():
     """(game exe, None), or (None, why) when the project itself does not build."""
     from find_engine import MISSING, find_engine
@@ -368,7 +402,7 @@ def package():
                           "--timeout", str(int(min(3600, time_left())) or 1)],
                          capture_output=True, text=True, encoding="utf-8", errors="replace")
     if run.returncode == 0:
-        return Path(run.stdout.strip().splitlines()[-1]), None
+        return stable_archive(Path(run.stdout.strip().splitlines()[-1]), out), None
     why = run.stderr.strip()[-1500:]
     if run.returncode == 1:
         return None, why
@@ -422,7 +456,8 @@ def headless(exe, play, folder, ended):
     cap = min(play.get("cap_s", 900), time_left())
     folder.mkdir(parents=True)
     status, started = folder / "status.jsonl", time.monotonic()
-    proc = subprocess.Popen([str(exe), *fill(play["args"], folder), "-nullrhi", "-nosound", "-unattended",
+    proc = subprocess.Popen([str(exe), NO_UDP, "-notraceserver", *fill(play["args"], folder),
+                             "-nullrhi", "-nosound", "-unattended",
                              f"-abslog={folder / 'game.log'}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     how = game_exit.wait(proc, lambda: has_ended(status, ended), grace_s=30, stall_s=play.get("stall_s", 180),
                          output=status, cap_s=cap)
@@ -461,11 +496,59 @@ def window(exe, play, folder, title):
         raise CheckerError(f"play {play['name']} did not end in time") from None
     ended, why = "ok", said.strip()[-1500:]
     if run.returncode:
+        if INTERRUPTED in why:
+            raise Interrupted(why.rsplit(INTERRUPTED, 1)[1].strip().splitlines()[0])
         (folder / "play-error.txt").write_text(why, encoding="utf-8")
         ended = window_ending(why)
         if ended is None:
             raise CheckerError(f"play {play['name']}: {why}")
     save(folder, play["name"], ended, started)
+
+
+def window_queue(exe, title, pending, root):
+    """Retry only interrupted trials. Leave no score or partial evidence on exhaustion."""
+    if not pending:
+        return
+    journal = root.parent / "desktop-events.jsonl"
+    queue = list(pending)
+    attempts = {}
+    consecutive = 0
+    deferred = []
+    while queue:
+        time_left()
+        p = queue.pop(0)
+        name = p["name"]
+        folder = root / name
+        if folder.parent != root or folder.exists() or folder.is_symlink() or name in (".", ".."):
+            raise CheckerError(f"Expected a fresh play folder under {root}: {name}")
+        try:
+            window(exe, p, folder, title)
+        except Interrupted as error:
+            attempts[name] = count = attempts.get(name, 0) + 1
+            consecutive += 1
+            if count < 3:
+                queue.append(p)
+            else:
+                deferred.append(p)
+            remaining = [q["name"] for q in deferred + queue]
+            with journal.open("a", encoding="utf-8") as log:
+                log.write(json.dumps(dict(at=time.time(), play=name, attempt=count,
+                                          reason=str(error), pending=remaining)) + "\n")
+            say(f"{name}: {error}. Input stopped. Discarding the interrupted attempt.")
+            # Only this attempt's new folder. Never remove a previously saved play.
+            if folder.exists() and not (folder / "play.json").exists():
+                shutil.rmtree(folder)
+            if consecutive >= 3:
+                deferred.extend(queue)
+                break
+            if queue:
+                time.sleep(min((5, 20)[consecutive - 1], time_left()))
+        else:
+            consecutive = 0
+    if deferred:
+        names = ", ".join(p["name"] for p in deferred)
+        raise CheckerError(f"Desktop unavailable. Pending: {names}. Keep completed plays. "
+                           f"Once clear, resume with --update \"{root.parent}\" (preserve --quick if used).")
 
 
 def play_all(exe, checks, plays, root):
@@ -474,9 +557,7 @@ def play_all(exe, checks, plays, root):
     with ThreadPoolExecutor(max_workers=getattr(checks, "SIDE_BY_SIDE", 2)) as pool:
         for job in [pool.submit(headless, exe, p, root / p["name"], checks.ENDED) for p in quiet]:
             job.result()
-    for p in plays:
-        if p.get("timeline"):
-            window(exe, p, root / p["name"], checks.WINDOW_TITLE)
+    window_queue(exe, checks.WINDOW_TITLE, [p for p in plays if p.get("timeline")], root)
 
 
 # --- the score --------------------------------------------------------------------------------------------------------
