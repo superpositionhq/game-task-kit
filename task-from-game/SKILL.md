@@ -10,6 +10,8 @@ two models and pack it. You do the technical work; they play, judge and decide.
 
 **Keep going between updates.** Before ending a turn, ask what you would do if the maker said “keep going”.
 If that step is already authorised and no required review or approval stands in the way, do it now.
+If it is blocked, check for other authorised work before ending the turn. A pending desktop slot
+blocks only work that needs the desktop. Start the next independent task in the same turn.
 For example, when desktop tests finish, tell the maker the PC is free and continue checking the saved evidence.
 If work remains and you must stop, say exactly what you need to resume.
 
@@ -314,6 +316,10 @@ proves their measurements. Preserve the first review, including the maker's qual
 For a requested retrospective use a private revision starting here. Preserve earlier locks, reuse valid
 captures and keep the new results separate from any scored attempt.
 
+While Stage 3 awaits real input, continue developing and testing individual measurements on available
+evidence. Follow [the desktop scheduling rule](checker.md#before-unattended-desktop-tests) even when
+the very first menu preflight is pending. Keep the stage open and defer final scoring decisions.
+
 When a material outcome lacks evidence, design and run a targeted probe. Improve it until the evidence
 settles the question or a specific blocker requires escalation. A list of gaps cannot complete Stage 4.
 Pilot deterministic measurements before deciding the final criteria or assigning points. Then use
@@ -437,5 +443,6 @@ report what changed for each point, and pack it again.
   in `checker.md`. Keep doing independent work, recheck the desktop after each batch and resume missing trials
   as soon as it clears. Never score an interruption or send blind clicks or keys to dismiss a window.
 - Never guess how long something will take. Time it, or say you don't know.
-- If something unexpected comes up, take the fairer choice, write it down and carry on. Stop only for spending they
-  haven't agreed to, opening lock 1 or 2, anything that can't be undone, or a broken PC.
+- If something unexpected comes up, take the fairer choice, write it down and carry on. Defer spending they
+  haven't agreed to, opening lock 1 or 2, irreversible actions and work prevented by a broken PC.
+  Respect required review gates. Pause for the maker only when no authorised independent work can advance.

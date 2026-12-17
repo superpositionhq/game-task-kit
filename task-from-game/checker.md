@@ -52,11 +52,32 @@ outside the package on each attempt. Pass gameplay switches as repeated `--optio
   verifies the frame count, dimensions, final time and decoded clip length before removing raw frames.
   Use `--keep-frames` for pixel inspection. Clips have one padding row. Do not measure live performance from
   a fixed-step replay. Avoid competing GPU loads during timing-sensitive work.
-- On failure or missing evidence, put only that comparison on a list for the next agreed desktop slot.
-  Continue independent work. Preserve mandatory real input, screen coverage, full rounds and model video.
+- On failure or missing evidence, try a different off-screen probe when it could resolve the issue.
+  Queue only comparisons that genuinely need the desktop. Preserve mandatory real input, screen
+  coverage, full rounds and model video.
   Never count a probe as a scored window play, a test of physical controls or proof from an independent capture.
 
 ### Before unattended desktop tests
+
+**The menu preflight gates unattended window plays only.** Apply this rule before the first preflight
+and whenever a slot is unavailable, interrupted or over. Leave focus, mouse and keyboard alone outside
+an agreed slot. A request for time is not permission. Never infer permission from silence or inactivity.
+
+1. List the specific plays that require real input or desktop capture in the existing private
+   `checks.md`, with the missing evidence and executable path. Separate mixed jobs so background
+   work can run without launching any window plays.
+2. **Immediately run the next independent task.** Check open outcomes across the entire brief.
+   Run headless or off-screen probes, implement measurements on saved frames, test failures and
+   valid alternatives, or prepare and check the pending input scripts without sending input.
+   For example, a pending menu click still leaves a recorded roll available for a rotation test.
+   Keep measurements provisional until their required evidence is complete.
+3. Inspect worker results and failures after each batch. Continue with newly available work. Monitor
+   active jobs through completion if they can unlock more work. A queued job, an outstanding request
+   or an empty worker queue alone is insufficient reason to end the turn.
+4. If only desktop-dependent work remains, explain what was completed, which remaining outcomes
+   need the desktop and why each cannot advance in the background. Request one slot for the remaining
+   batch, distinguishing the preflight from subsequent plays. Use measured durations and flag unknowns.
+   If the maker has already deferred access, respect that decision and leave the batch ready.
 
 Use the package's `grade.py` and `window_play.py` for the remaining automated desktop plays.
 The underlying input library alone lacks the guard. Keep the package output root stable. Reuse a verified build
@@ -64,9 +85,10 @@ for its plays. The grader keeps build caches separate and moves fresh archives t
 hashes when free. Never run a stale destination or replace a running build. The launch flags disable Unreal UDP
 messaging and trace server startup. They do not guarantee a build has no listeners.
 
-While the maker is available, run the shortest real menu play with the exact binary that will run unattended.
-Check the recording, the observed menu response and successful exit. Repeat for a new executable path. Do other
-work if the maker is away and the desktop is in use. No admin rights, firewall changes or disabling security tools.
+During the agreed slot, while the maker is available, run the shortest real menu play with the exact binary
+that will run unattended. Check the recording, the observed menu response and successful exit. Repeat for
+a new executable path. Run further plays only within the agreed scope and time. Return control promptly,
+tell the maker and resume independent work. No admin rights, firewall changes or disabling security tools.
 
 ### Recover from an interrupted desktop play
 
