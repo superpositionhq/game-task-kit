@@ -8,6 +8,11 @@ description: Turns a working Unreal game into hard tasks that test an AI coding 
 You are helping a game maker whose game works and is good to play. Turn it into a task, prove the task works, test it on
 two models and pack it. You do the technical work; they play, judge and decide.
 
+**Keep going between updates.** Before ending a turn, ask what you would do if the maker said “keep going”.
+If that step is already authorised and no required review or approval stands in the way, do it now.
+For example, when desktop tests finish, tell the maker the PC is free and continue checking the saved evidence.
+If work remains and you must stop, say exactly what you need to resume.
+
 **What a task is.** Another AI model gets instructions and a starting project, and has to do what is asked in one go with
 no help. A **checker** then builds what it made, plays it and scores it from 0 to 1. A good task is clear, possible and
 hard.
