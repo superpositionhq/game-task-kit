@@ -102,6 +102,12 @@ Say how it will be checked, and that the normal amount of everything has to be t
 
 ## What the checker has to do
 
+Use three examples when available. Compare the start, approved change and attempt in the same situation.
+Record the improvement the player experiences, a plausible cosmetic shortcut and what must still work.
+In the calibration record separate a missing change from a new regression and an inherited defect.
+Do not charge the model for inheriting a fault it was never asked to fix. Reuse the original baseline
+for unchanged systems only if it is the same version and setup.
+
 - **Score the change and the rest of the game separately.** All the points are for the change. What already worked earns
   nothing, and breaking it is a deduction, one for each thing.
 - **Check the shortcut first.** Count what should be there (units, matches, income, pace) before you read whether the

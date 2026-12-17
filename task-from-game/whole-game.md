@@ -74,6 +74,12 @@ picture can't show, such as controls, timing and rules. In `task.toml`: `"T2"`, 
 
 ## What the checker has to do
 
+Compare the approved game and attempt against the same published outcomes. The empty starter establishes
+the baseline only. Capture equivalent moments despite different layouts or timing. For visual or animation
+requirements, identify the specific action, pose or interaction that would reveal a material defect.
+Preserve credit for successful features and valid creative alternatives. Do not require a visual match to
+an unseen reference.
+
 - **Play gets at least half of the points.** Looks and sound get a fifth to a half, depending on how much work they were.
 - **Pay for looks in the running game, never for files.** Take every picture for a check about looks during a play with
   normal input, at the moment it is about. If the game never gets there, there is no picture and that item earns nothing.

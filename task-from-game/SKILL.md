@@ -56,14 +56,13 @@ Some things cost far more to change than others. Most expensive first:
 Don't work out from memory what a change affects. `grade.py --status <task folder>` compares every saved result and model
 run with how things are now, and names the least that has to be redone.
 
-- **Never after one fix.** Keep a list. Finish reading every lost point, fix everything on the list, then redo once.
+- **Batch fixes.** Review awards, losses and deductions together. Correct supported findings once, then redo affected work.
 - **Cheapest first.** Rescore, then the quick check, then the full check, then the model runs. Go on only when the one
   before is right. Before a model run, a fresh agent reads the new text without having to guess.
 - **Skip what can't change anything.** If a fix can't move a score across a limit or change whether the task is fair, do
   it with the next redo, or before packing.
-- **Look for the cheaper fix first.** If one unclear line is worth few points, take its item out of the rubric and write
-  "not scored in this version" beside the line.
-- **Two changes to the text need no new runs:** that one, and a typing mistake that couldn't change what a model does.
+- **Preserve scope.** Never drop a disputed item to close an audit or change a result. Resolve material ambiguity
+  before lock 2. Reopen that lock if the public task has to change. A typo that cannot affect a solution needs no rerun.
   Stamp the runs again (`grade.py --stamp`) so `--status` stops asking, and say so in the report.
 - **Don't go round in circles.** A check that has been fixed twice and is still wrong is dropped. If the finished version
   or the text has to be opened a second time after a model run, stop: read the whole thing afresh, and tell the maker
@@ -109,7 +108,7 @@ touch it. Everything runs on this PC: no virtual machines, no rented ones.
     package/       a copy of template/ (beside this file): what is sent
     results/       one folder for each build that was checked
     runs/          one folder for each model run
-    checks.md  locks.md  first-look.md  audit.md  report.md
+    checks.md  locks.md  first-look.md  calibration.md  audit.md  report.md
   ideas.md         every task idea for this game, used or not
 ```
 
@@ -142,6 +141,10 @@ notes and prior runs out of the model's workspace.
   several plays.
 - It builds with the checker's own tool, `tests\grader\shared\win_package\package.py --project <file> --out <folder>`.
 
+Inventory what ordinary play can already show. Match important actions to input logs, camera views, sound,
+contact or movement observations and expected consequences. Try the existing probes first. Record gaps in
+`checks.md`. A status flag by itself cannot establish quality. Keep private instruments out of the hand-back.
+
 Then add what the checker needs. Both the start and the finished version get it (for a whole game, only the finished version):
 
 - **Start options:** go straight into a match or level, set the random seed, choose the starting situation, play for a
@@ -164,6 +167,9 @@ The mode's file says how to find the task and make the two ends.
 - **You can say what makes it hard in one sentence, and it is an interaction between systems.** "There is a lot of it" and
   "it is fiddly to set up" don't count.
 - You have named the shortcut a weak model would take, and how a test would catch it.
+- For each central outcome you can explain what a convincing result, a superficial imitation and a material
+  failure would look like in play, and how a deterministic observation can distinguish them. Use existing
+  examples or a written prediction. Do not build three versions. Rework an unmeasurable core task here.
 - Both ends build from a clean copy, and both packaged games start and play.
 - **The maker has played this finished version and says the work is done well.** If it is simply their game as it is now,
   they already have: don't ask them to play it again. Ask only if you built or changed something in it since.
@@ -244,10 +250,15 @@ before a model run.
   before seeing private reasons. For each disputed value, describe a fair alternative and how the check accepts
   it, or identify the explicit rule it would break. Resolve disagreements before asking the maker to sign off.
 - Every line is true of the finished version. Read each one with the packaged game running.
+- Before locking a task whose route depends on timing, layouts or player choices, plan alternative routes.
+  If this kit includes the experimental reactive adapter, read `reactive.md` before considering it.
+  Decide how to observe and reach the relevant conditions across valid implementations. Publish any new
+  observation and input interface before the first attempt. Keep the actual decision rules private.
 - Demonstrate a full success and a reachable failure with ordinary controls or equivalent replay on the packaged
   reference, including recovery where offered. Developer shortcuts may help debugging but cannot establish this.
-- `checks.md` has a row for every number: how it will be checked, and later which item scores it. A line you can't check
-  comes out.
+- `checks.md` maps each numbered requirement to an observable player outcome, the evidence to save and
+  a plausible false positive. Cover quality as well as functionality. Express important differences in
+  the public brief in player terms, keeping private measurements and tolerances out. Resolve gaps before lock.
 - The start holds no part of the answer: nothing in its code, settings, names or history gives it away, and no copy or
   early version of the asset the model has to make.
 - `grade.py --check-assets` passes: both ends hold every asset they use, and `supplied.md` lists what the model is given.
@@ -279,8 +290,10 @@ The checker is the slowest part to make, so find out first whether the task is w
    anyway, keep the run.
 3. **The maker plays what it made** and answers one question: is it as good as the finished version?
    - **Yes:** the task is too easy. Deepen it or choose another, and start again at stage 1.
-   - **No:** ask what it got wrong, and write it down in their words. Keep the run: it is scored in stage 5. Never take a
-     pass mark from it.
+   - **No:** reuse the maker's comments on what worked and what fell short. Ask only about material gaps.
+     Before writing checks, follow [playtest calibration](calibration.md) and record the expected distinctions
+     privately, including positive examples and withdrawals. Keep the run for stage 5. Never derive a pass mark
+     or a target score from the model's result. This applies in admin mode too.
 
    That is all they decide. Whether it went wrong for a good reason is for us to judge.
 4. **They record themselves playing the finished version** (not in admin mode)**:** one round, from the menu to the end, with no cuts and the
@@ -298,6 +311,9 @@ that.
 Read `checker.md` now, not before. Stage 3 locks what is played and saved. Stage 4 writes the checks, pass marks and
 points, and proves them.
 
+For variable routes, freeze the task-specific rules in Stage 3. In Stage 4 test a second valid route or
+implementation as well as a broken one. Reuse saved evidence when it covers both cases.
+
 Read `local-jobs.md` for development. Use the shared machine slots and verified build cache. Put unattended
 replay, frame extraction and measurement jobs in private plans. Start the worker once and track its progress
 while doing independent work. Before closing stage 4, review fragile boundaries on repeated controls. Keep
@@ -308,8 +324,9 @@ all job files and instrumented builds out of the game and submission. Formal val
 Keep the weights locked in stage 4. If a model score exposes a faulty check, follow the correction
 and revalidation guidance in [checker.md](checker.md#prove-it). Never tune the rubric to the model's score.
 
-1. Check that `audit.md` is there and every claim in it has a decision. If not, do the audit in `checker.md` first. Skip
-   this for the first look, when there is no checker yet. Then move `C:\tests`, `C:\logs` and what is in `C:\workspace\exports` away.
+1. Except during the first look, verify the stage 4 audit and calibration checks have passed. Resolve
+   any material partial or deferred concern under `checker.md`. For every launch move `C:\tests`, `C:\logs`
+   and what is in `C:\workspace\exports` away.
    Inventory private copies before launch. The local runner checks the original, the whole task tree
    (including the sibling game clone, solutions, checker and other trials), its kit, grading folders and
    personal agent homes. Add `--private-root "<folder>"` once per extra copy, including other development
@@ -337,31 +354,18 @@ doesn't count: run it again once the allowance is back, or leave it to us and sa
 | Score | Do this |
 |---|---|
 | 0 | Something is wrong with the task, the checker or the run. Find out what before anything else |
-| Above 0 and under 0.70 | Judge whether it is fair, below |
-| 0.70 or more, from either model | First make sure the checker isn't paying for things that don't work. If the score is real, the task is too easy: deepen it or choose another, and both models run again |
+| Above 0 and under 0.70 | Apply the same evidence review as for every other score |
+| 0.70 or more, from either model | Only after reconciliation confirms the result, deepen the task or choose another and repeat the affected runs |
 
 The task is ready when both models score under 0.70 and at least one scores above 0. Above about 0.60 is close to the
 limit: say so in the report. We run the client's other models ourselves.
 
-**Is it fair?** Read each run the way you read the first one (`first-look.md` already covers Astra's). Put every lost point in one group, with the lines of the log or the saved play that show it:
-
-| Why the points were lost | What to do |
-|---|---|
-| The model understood and didn't manage it | Nothing. This is what a good task looks like |
-| The text was unclear, wrong, or left something out | Put it on the list. Cheaper fix first; otherwise open lock 2 |
-| The game does it, but the checker said no | Put it on the list, and fix the checks together |
-| The PC, Unreal, Codex or Claude Code failed | Run that model again |
-
-**A model's game is also your second way of doing it.** For every point it lost, look at the recording and not only at the
-check: if the game does what the text asks, in its own way, the check is unfair. That is how you find a checker that only
-accepts your way, without building another version. List the items that no model got far enough to show. For those, go
-through the check once more and name a different correct way that would still pass; if you can't, loosen it.
-
-Look just as hard at points the model **won**: did the game really do it? Compare the score with what the maker said when
-they played it. If it plays badly but scored well, the checker is missing something.
-
-The task is fair when every lost point is in the first group. Close scores are normal. Report every run, and never run
-again just to get a different score.
+**Reconcile every run before deciding eligibility, whatever the score.** Use [calibration.md](calibration.md)
+to compare every awarded, missed, partial and deducted item to independent play evidence and the maker's
+observations. Read the trajectory as for the first look. Keep a single reconciliation record per run.
+Resolve both overcredit and undercredit, including missed routes. Never accept a model's
+own replay as sufficient proof. Hold acceptance and dependent launches while material discrepancies remain.
+Report every run. Never run again just to get a different score.
 
 **What next?** Pack it, then suggest the next best open ideas from `ideas.md`, and ask the maker whether to make another task
 from the same game.
@@ -373,6 +377,9 @@ leave the others.
 
 Leave out `Binaries`, `Intermediate`, `Saved`, `DerivedDataCache`, `.git`, Python caches and every `PUT-HERE.txt`. Check
 that large files are real and not Git LFS pointers. Keep `assets.md` and the `licences` folder in both ends. Remove passwords, keys, personal names and paths from this PC.
+
+Recheck the private calibration record against each final score and the verified checker. Include the outcome
+and any demonstrated limitations in the report. Keep reviews outside the solver input and task package.
 
 **Don't test it again if nothing changed.** The full checks in stage 4 were already made from an unzipped copy. Make the final
 zip, unzip it somewhere new, and run `grade.py --same-as <the copy that was checked>` in it. If the files are the same, it is
