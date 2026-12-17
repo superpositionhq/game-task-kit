@@ -97,7 +97,7 @@ touch it. Everything runs on this PC: no virtual machines, no rented ones.
     package/       a copy of template/ (beside this file): what is sent
     results/       one folder for each build that was checked
     runs/          one folder for each model run
-    checks.md  locks.md  report.md
+    checks.md  locks.md  audit.md  report.md
   ideas.md         every task idea for this game, used or not
 ```
 
@@ -250,7 +250,8 @@ points, and proves them.
 
 ## Stage 5: test it on models, then judge if it is fair
 
-1. Move `C:\tests`, `C:\logs` and what is in `C:\workspace\exports` away. Copy your own work to another drive.
+1. Check that `audit.md` is there and every claim in it has a decision. If not, do the audit in `checker.md` first.
+   Then move `C:\tests`, `C:\logs` and what is in `C:\workspace\exports` away. Copy your own work to another drive.
 2. From a normal PowerShell window on the PC's own desktop, not as administrator:
 
    ```powershell

@@ -151,18 +151,27 @@ too big: add smaller ones. Ask once more at most, then use the best answer you h
 
 Put all the rows on the same page, so they are asked once. The instructions say what should happen, never the pass mark.
 
-### Have it reviewed blind
+### Have another agent audit it
 
-Before you prove it, let a fresh agent try to break it. Open a new chat in an empty folder that holds only what each step
-names: never the finished version, the scores or your own notes. Ask in this order, and don't go on until it has answered:
+Before you prove it, and always before stage 5, let GPT-6.2 Astra try to break the task. The agent that wrote a checker
+doesn't see its own mistakes, so this is never the chat you are working in. Start a new Codex chat in an empty folder that
+holds only what each step names: never the finished version, the scores, model runs or your notes. Ask in this order, and
+don't go on until it has answered:
 
-1. **Only what the model gets.** "Describe a solution that does this well. What would you check?"
+1. **Only what the model gets.** "Describe a solution that does this well. What is unclear, contradictory or impossible?
+   Does anything give away how it is marked?"
 2. **Then the plays and checks, without the points.** "What does the text promise that nothing checks? How could a correct
    solution lose here?"
 3. **Then the points.** "What is the cheapest way to a high score without doing the work?"
 
-For every claim it has to give an example: a correct version that would fail, or a bad one that would pass. Put what is
-right on one list and fix it all before the next step.
+For every claim it has to give an example: a correct version that would fail, or a bad one that would pass.
+
+**Then you decide what to use.** The audit can be wrong, so check each claim against the code, the text or a saved play
+first. Write all of them in `audit.md`, one line each: accepted, rejected or not worth it, and why. Don't accept anything that
+only makes the task easier or harder, or that tells the model how it is marked. Fix everything you accepted in one go, and
+tell the maker in plain words what changed. One round is enough unless it finds something serious.
+
+Delete that chat's folder before a model run. Astra is tested on this task too, so it must never find the audit.
 
 ### Prove it
 
