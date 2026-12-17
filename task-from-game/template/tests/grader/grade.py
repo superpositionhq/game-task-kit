@@ -313,6 +313,10 @@ def play_mark(checks, play):
     """What a saved play depends on. Whether it is quick, or how many run at once, changes nothing in it."""
     files = [p for p in sorted((HERE / "inputs").rglob("*")) if p.is_file() and
              any("{grader}" in a and p.name in a for a in play["args"])]
+    if "route" in play:
+        if "timeline" in play:
+            raise CheckerError("Reactive plays are headless only")
+        files.extend([HERE / "reactive.py", HERE / "grade.py"])
     return mark([{k: v for k, v in play.items() if k != "quick"}, checks.ENDED,
                  checks.WINDOW_TITLE if play.get("timeline") else None,
                  [hashlib.sha256(p.read_bytes()).hexdigest() for p in files]])
@@ -473,15 +477,40 @@ def headless(exe, play, folder, ended):
     cap = min(play.get("cap_s", 900), time_left())
     folder.mkdir(parents=True)
     status, started = folder / "status.jsonl", time.monotonic()
-    proc = subprocess.Popen([str(exe), NO_UDP, "-notraceserver", *fill(play["args"], folder),
+    route = None
+    args = fill(play["args"], folder)
+    if "route" in play:
+        from reactive import Route
+        route = Route(play["route"], folder)
+        if any(a.lower().split("=")[0] in {"-fps", "-inputfile", "-kitroute", "-kitsteps", "-usefixedtimestep"}
+               for a in args):
+            raise CheckerError("Conflicting replay or clock arguments")
+        args.extend(["-UseFixedTimeStep", f"-FPS={route.plan['fps']}",
+                     f"-KitRoute={folder}", f"-KitSteps={route.plan['frames']}"])
+    proc = subprocess.Popen([str(exe), NO_UDP, "-notraceserver", *args,
                              "-nullrhi", "-nosound", "-unattended",
                              f"-abslog={folder / 'game.log'}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    how = game_exit.wait(proc, lambda: has_ended(status, ended), grace_s=30, stall_s=play.get("stall_s", 180),
-                         output=status, cap_s=cap)
+    def done():
+        if route:
+            route.pump()
+            if route.error:
+                return True
+            if route.frame < route.plan["frames"]:
+                return False
+        return has_ended(status, ended)
+
+    try:
+        how = game_exit.wait(proc, done, grace_s=30, stall_s=play.get("stall_s", 180),
+                             output=status, cap_s=cap, poll_s=.003 if route else 1.)
+    except Exception:
+        game_exit.kill_tree(proc)
+        raise
     if how in ("timeout", "stalled"):
         time_left()  # cut short by the check's own limit: not the game's fault
     if isinstance(how, int):
         how = "ok" if has_ended(status, ended) else "closed" if how == 0 else "crashed"
+    if route and not route.finish():
+        how = "incomplete route"
     save(folder, play["name"], "ok" if how == "ended" else how, started)
 
 
@@ -595,6 +624,13 @@ def score(items, checks, folder, quick=False):
     missing = [name for name in names if name not in plays]
     if missing:
         raise CheckerError("plays were not made: " + ", ".join(missing))
+    for play in chosen(checks, quick):
+        if "route" in play and plays[play["name"]].ok:
+            import reactive
+            try:
+                reactive.verify(play["route"], saved[play["name"]])
+            except Exception as exc:
+                raise CheckerError(f"{play['name']}: cannot reproduce route decisions: {exc}") from exc
     rows, levels = [], {}
     for item in items:
         check = checks.CHECKS.get(item["id"])

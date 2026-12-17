@@ -244,6 +244,9 @@ before a model run.
   before seeing private reasons. For each disputed value, describe a fair alternative and how the check accepts
   it, or identify the explicit rule it would break. Resolve disagreements before asking the maker to sign off.
 - Every line is true of the finished version. Read each one with the packaged game running.
+- Before locking a task whose route depends on timing, layouts or player choices, read [reactive.md](reactive.md).
+  Decide how to observe and reach the relevant conditions across valid implementations. Publish any new
+  observation and input interface before the first attempt. Keep the actual decision rules private.
 - Demonstrate a full success and a reachable failure with ordinary controls or equivalent replay on the packaged
   reference, including recovery where offered. Developer shortcuts may help debugging but cannot establish this.
 - `checks.md` has a row for every number: how it will be checked, and later which item scores it. A line you can't check
@@ -298,6 +301,9 @@ that.
 Read `checker.md` now, not before. Stage 3 locks what is played and saved. Stage 4 writes the checks, pass marks and
 points, and proves them.
 
+For variable routes, freeze the task-specific rules in Stage 3. In Stage 4 test a second valid route or
+implementation as well as a broken one. Follow [reactive.md](reactive.md) for evidence and repeatability.
+
 Read `local-jobs.md` for development. Use the shared machine slots and verified build cache. Put unattended
 replay, frame extraction and measurement jobs in private plans. Start the worker once and track its progress
 while doing independent work. Before closing stage 4, review fragile boundaries on repeated controls. Keep
@@ -340,7 +346,10 @@ doesn't count: run it again once the allowance is back, or leave it to us and sa
 The task is ready when both models score under 0.70 and at least one scores above 0. Above about 0.60 is close to the
 limit: say so in the report. We run the client's other models ourselves.
 
-**Is it fair?** Read each run the way you read the first one (`first-look.md` already covers Astra's). Put every lost point in one group, with the lines of the log or the saved play that show it:
+**Is it fair?** Check route coverage before interpreting a low score. When a recording or independent replay
+shows success the grader missed, resolve the discrepancy under [reactive.md](reactive.md) before accepting
+the score. Never accept a model's own replay as sufficient proof.
+Read each run the way you read the first one (`first-look.md` already covers Astra's). Put every lost point in one group, with the lines of the log or the saved play that show it:
 
 | Why the points were lost | What to do |
 |---|---|

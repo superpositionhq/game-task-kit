@@ -77,6 +77,11 @@ win, lose and try again.
 might want in the status file now: where the things that matter are, how fast they move, and which keys the game got.
 Plays in a window also save a video, the pictures you ask for, every key with its time, and the game's log.
 
+**Test the route before scoring the outcome.** For conditions that change across valid games, follow
+[reactive.md](reactive.md). Write the game-specific strategy once per task. Prefer responding to events.
+Test a valid shift in layout or timing, then a broken control, and repeat fresh plays. Record where
+the driver got to separately from what the game did. A completed script proves only that it ran.
+
 **The status file is the game's own word, so it never earns points alone.** A game could write the right rows with nothing
 behind them. Back every item with something the checker saw itself: a picture, or a key it pressed and what changed
 after. If a claim depends entirely on self-report, add independent evidence or leave it unscored and report
