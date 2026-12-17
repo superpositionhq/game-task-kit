@@ -59,6 +59,15 @@ before you download or add anything, and follow it for the whole project. A game
 used, however good it is. Existing assets and animations are fine if the rules allow them. Everything the game uses has to
 be inside the project, so that it builds and runs with no internet.
 
+Look for suitable assets proactively when they would help. Don't wait for the person to suggest a library or ask you
+to search. Look for pieces that fit together, check what's actually included and show a few options when the choice
+will affect the look of the game.
+
+Use existing assets to save repetitive work, and make meaningful parts of the game yourself. A good starting point is
+to source supporting props and textures and create the things that give the game its character or make a mechanic
+work. For example, you might use an existing workshop kit and model, rig and animate the creature that lives there.
+Use your judgment about the mix. Avoid packs that do all the creative and technical work for you.
+
 **The game.**
 
 - Single player and offline, played with keyboard and mouse. No online services and no paid plugins.
