@@ -79,16 +79,33 @@ an agreed slot. A request for time is not permission. Never infer permission fro
    batch, distinguishing the preflight from subsequent plays. Use measured durations and flag unknowns.
    If the maker has already deferred access, respect that decision and leave the batch ready.
 
-Use the package's `grade.py` and `window_play.py` for the remaining automated desktop plays.
-The underlying input library alone lacks the guard. Keep the package output root stable. Reuse a verified build
-for its plays. The grader keeps build caches separate and moves fresh archives to a path based on their executable
-hashes when free. Never run a stale destination or replace a running build. The launch flags disable Unreal UDP
-messaging and trace server startup. They do not guarantee a build has no listeners.
+Use the package's guarded `grade.py` and `window_play.py`. The underlying input library alone lacks
+the guard. Follow these steps for local recording batches, including custom runners and resumed sessions.
 
-During the agreed slot, while the maker is available, run the shortest real menu play with the exact binary
-that will run unattended. Check the recording, the observed menu response and successful exit. Repeat for
-a new executable path. Run further plays only within the agreed scope and time. Return control promptly,
-tell the maker and resume independent work. No admin rights, firewall changes or disabling security tools.
+1. **Stage each build once.** Keep separate fixed launch folders for the reference, submission
+   and any other build that needs desktop input. Record the resolved launcher and actual game
+   executable paths, verified package manifest and build identity in the private run notes.
+   Put timestamps and job IDs in evidence paths only. For example, keep
+   `build/ref/Windows/UEGame.exe` in place and write to `sessions/<attempt>/ref/plays/`.
+   A cache hit copied into a new job folder still creates a new executable path.
+2. **Preflight each build while the maker is available.** During the agreed slot, run the shortest
+   real menu play on the reference and on the submitted build from their final paths, with the
+   unattended launch flags. For a game without a menu use its first observable interaction.
+   Check the recording, response, clean exit and absence of blocking prompts. Record success
+   separately per build. Resolve any prompt using [interruption recovery](#recover-from-an-interrupted-desktop-play)
+   and repeat the affected preflight before including that build in the unattended queue.
+   Unreal can still open a listener even with UDP messaging and trace server startup disabled.
+3. **Resume from the verified paths.** Before each batch or retry, confirm the previous process
+   has exited and recheck both paths and the package against the approved manifest. Keep completed
+   evidence. Retry only interrupted or missing plays with fresh output and isolated writable state.
+   Never copy the executable into a new timestamped session to retry. Never replace a running
+   build or trust a folder by name. If the build or either path changes, repeat that build's
+   preflight. This includes a fresh archive left in a different folder by `grade.py` when its
+   preferred destination is occupied.
+
+Keep formal clean builds and independent workspaces separate. A local preflight cannot replace
+required fresh validation. Stay within the agreed time and scope, return control promptly and
+tell the maker. No admin rights, firewall changes or disabling security tools.
 
 ### Test automatic pause on focus loss
 
