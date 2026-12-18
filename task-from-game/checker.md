@@ -155,6 +155,40 @@ locking. If the platform blocks the switch, report an infrastructure gap and con
    Never loop on the same obstruction. If it persists and nothing else can advance, explain the precise action
    needed to resume. Do not save unrelated window contents in the evidence.
 
+### Design the outcome before the check
+
+During Stage 3, use the comparison in calibration.md to trace the brief in both directions. For
+each material requirement, identify the outcome a player or reviewer can observe. Mark the available
+evidence as direct, indirect or missing. Include the end-to-end goal, completeness and requirements
+alignment across the whole task. For a change, distinguish new behavior from protected behavior.
+Use checks.md for the working map. Keep examples unweighted until the probes work.
+
+1. Ask which parts could fail independently while the others still deliver value. Give those outcomes
+   separate consideration. Keep multiple camera angles, state changes, controls and repeated trials
+   under one outcome when they corroborate the same claim. One play can support multiple claims.
+   Trace one injected failure through the map to catch duplicate deductions and cascading losses.
+2. Separate the setup from the evidence and the score. Record the opportunity to act, observations
+   that decide credit, and independent corroboration. A captured valid input that gets no response
+   can demonstrate failure. An absent input trace or unusable view leaves the claim unresolved.
+   Test both cases. Plan a second way to reach a later outcome if an earlier action can fail.
+3. Predeclare the rule across routes. One success can establish that something is possible. A claim
+   about consistency needs representative trials and an explicit rule for conflicting results.
+   For comparisons, hold the starting state and observation time constant. Check whether the effect
+   exceeds ordinary variation on matched controls. Avoid rewarding a negligible difference by accident.
+4. Try the closest partial success. If a retry fails but pause works, preserve the pause outcome.
+   If a hit needs both a valid contact and corresponding damage, explain why either alone falls short.
+   Use a deterministic gradient when measurements support five meaningful levels of one outcome.
+   A count of unrelated successes is not a scale. For example, if a brief requires timed attacks to
+   beat repeated clicks, test the timing window first. Compare speed, stamina and exposure from the
+   same opening. A ladder could distinguish no timing effect, a link alone, and a link with one, two
+   or three demonstrated benefits if those benefits are equally important. Score a separate kill
+   condition only for the independently requested defeat. These examples add no game requirements.
+5. For indirect or missing evidence, identify a plausible defective implementation that passes today.
+   Pair it with a legitimate alternative and a minimal discriminating play. Reuse recordings first.
+   Implement and run the smallest missing probe. Record unsupported claims and concrete blockers.
+   Never infer a missing feature from a failed detector. Check the revised map against actual code
+   for extra branches, hidden prerequisites and conflicting evidence before validating weights.
+
 ### Plan the plays
 
 Use the private [calibration record](calibration.md) from the first playtest. For each material contrast
@@ -344,9 +378,14 @@ corrections. Never fit weights or cutoffs to the score gap, nor require a gap wh
    to validate from Stage 4, never an in-place Stage 5 adjustment to a scored attempt.
 4. Run `python review_rubric.py --task <task folder> --draft` on the proposed rubric. The private
    rubric-review.json preserves unchanged decisions. Use it as the rubric portion of checks.md.
-   The agent fills outcome, independence (counterexample or why the evidence is inseparable),
-   scale_reason and evidence (play, control and any anchor references). Mark decision verified only
-   when justified. Open or stale rows return 1. Run again without --draft before locking. Wording
+   For each item fill requirement (brief reference), outcome, independence (counterexample or why
+   the evidence is inseparable), observations (a list of distinct claims checked), scoring_rule
+   (how observations and routes determine one level), missing_evidence (how to distinguish a failed
+   action from a failed measurement), scale_reason and evidence (plays, controls and anchor references).
+   For a binary with multiple observations, fill partial_case with a mixed result, its expected credit
+   and why keeping this boundary is justified. Split or graduate the item if that result is unfair.
+   Mark decision verified only after testing. Refresh earlier private records on a separate revision.
+   Keep these fields out of the client rubric. Open or stale rows return 1. Run again without --draft before locking. Wording
    flags are prompts. Inspect every item even if unflagged. This complements grade.py --check-rubric.
 
 - In `checks.md` link each rubric ID to the requirement, the play and the observed result that earns credit.

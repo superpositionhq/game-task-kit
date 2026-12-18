@@ -320,6 +320,11 @@ proves their measurements. Preserve the first review, including the maker's qual
 For a requested retrospective use a private revision starting here. Preserve earlier locks, reuse valid
 captures and keep the new results separate from any scored attempt.
 
+Before writing each check, [map the outcome and its evidence](checker.md#design-the-outcome-before-the-check).
+Trace each material requirement to a player or delivery outcome, nest its observations and controls,
+and decide what partial success means. Keep the map in the existing private review. Confirm the
+scale and weight after piloting. Revisit gaps and overlaps before lock.
+
 While Stage 3 awaits real input, continue developing and testing individual measurements on available
 evidence. Follow [the desktop scheduling rule](checker.md#before-unattended-desktop-tests) even when
 the very first menu preflight is pending. Keep the stage open and defer final scoring decisions.

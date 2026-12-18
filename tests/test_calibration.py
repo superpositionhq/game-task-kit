@@ -42,7 +42,9 @@ class TestCalibration(unittest.TestCase):
         rows = json.loads(record.read_text())
         for key, entry in rows.items():
             entry.update(outcome=entry["description"], independence="Distinct event in " + key,
-                         decision="verified", scale_reason="Event occurred or absent", evidence="Event trace")
+                         decision="verified", scale_reason="Event occurred or absent", evidence="Event trace",
+                         requirement="D1", observations=[entry["description"]], scoring_rule="Event occurred",
+                         missing_evidence="Missing trace requires review")
         record.write_text(json.dumps(rows))
 
     def check(self, **kw):
