@@ -1,9 +1,46 @@
 """UE5-50 visual evidence adapter. No transport, credentials or fallback judge."""
 import hashlib
+from contextvars import ContextVar
 import json
 import math
 from pathlib import Path
 import uuid
+
+
+_active = ContextVar("active_sol_check", default=None)
+
+
+def budget(items, manifest):
+    ids = json.loads(Path(manifest).read_text(encoding="utf-8-sig"))
+    if (not isinstance(ids, list) or not all(isinstance(x, str) for x in ids)
+            or len(set(ids)) != len(ids)):
+        raise ValueError("sol_items.json requires a list of unique criterion IDs")
+    by_id = {item["id"]: item for item in items}
+    positive = sum(max(0, item["weight"]) for item in items)
+    judged = 0
+    for key in ids:
+        row = by_id.get(key)
+        if (not row or row["weight"] <= 0 or row["criterion_type"] != "Subjective"
+                or row["type"] != "gradient"):
+            raise ValueError(f"{key}: Sol requires an existing positive Subjective gradient")
+        judged += row["weight"]
+    summary = f"LLM judge weight {judged}/{positive} positive points (20% maximum)"
+    if positive <= 0 or 5 * judged > positive:
+        raise ValueError(summary + " exceeds the kit budget or has no positive points")
+    return set(ids), summary
+
+
+def run_check(item, check, plays, ids):
+    """Only a declared check can invoke Sol, exactly once, for its own item."""
+    ctx = dict(item=item if item["id"] in ids else None, called=False, result=None)
+    token = _active.set(ctx)
+    try:
+        result = check(plays)
+        if ctx["item"] is not None and (ctx["result"] is None or result != ctx["result"]):
+            raise ValueError("Declared Sol check must return the verified judgment unchanged")
+        return result
+    finally:
+        _active.reset(token)
 
 
 def save(path, value):
@@ -12,8 +49,10 @@ def save(path, value):
 
 def evaluate(item, frames, artifacts, invoke):
     """Pass an approved live Sol transport and ordered (seconds, image path) pairs."""
-    if item["criterion_type"] != "Subjective" or item["type"] != "gradient":
-        raise ValueError("Expected a subjective gradient")
+    ctx = _active.get()
+    if ctx is None or ctx["item"] is None or item != ctx["item"] or ctx["called"]:
+        raise ValueError("Undeclared, mismatched or repeated Sol invocation")
+    ctx["called"] = True
     levels = item["levels"]
     if set(levels) != {"0", "0.25", "0.5", "0.75", "1"} or not all(
             isinstance(v, str) and v.strip() for v in levels.values()):
@@ -50,4 +89,5 @@ def evaluate(item, frames, artifacts, invoke):
     level = record["level"]
     if type(level) not in (int, float) or level not in (0, .25, .5, .75, 1):
         raise ValueError("Invalid visual level")
-    return level, f"visual/{folder.name} " + record["reason"]
+    ctx["result"] = level, f"visual/{folder.name} " + record["reason"]
+    return ctx["result"]
