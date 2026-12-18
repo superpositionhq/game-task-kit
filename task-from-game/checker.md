@@ -209,6 +209,24 @@ Use the Stage 3 probe guidance for any gap uncovered here. Reopen only affected 
 evidence on each applicable build with `--update`. A change to measurement logic alone uses `--rescore`
 when a grader already exists. Never discard a requirement because another one is easier to measure.
 
+### Build checks as you go
+
+As soon as a measurement distinguishes the intended cases, give the outcome a stable ID in
+`checks.md` and register its working callable in the package's `checks.py`. Use that same code for
+further pilots. Keep weights out of the pilot. Replace the template examples. Never substitute
+a constant, a saved verdict, or a separate scoring script for the check.
+
+- After each batch, run `grade.py --check-coverage R01 R02` with **all** implemented IDs from
+  `checks.md`, independent of the registry. This checks wiring only. Exercise each registered
+  check on passing and contrasting evidence and record the inputs, observed levels and reasons
+  beside its ID. Follow the visual judging rules for live pilots and keep receipts.
+- Track pending outcomes explicitly. If evidence or a judge is unavailable, keep that item open
+  and continue other checks. Report implemented, exercised and pending IDs separately. Never
+  use an incomplete comparison to reject a task or report a formal score.
+- Before locking Stage 4, reconcile every outcome against the full brief and rubric, run
+  `grade.py --check-rubric` and complete the clean validation below. Registration alone cannot
+  prove the checks work. Resolve every missing execution or contrast before Stage 5.
+
 Only after the pilots establish what the measurements distinguish, finalize the independent criteria,
 choose scales and allocate the client's allowed weights by importance. Record the evidence in the existing
 `checks.md`. Freeze the rubric before formal validation. Point predictions below apply to scored validation
@@ -228,7 +246,7 @@ If a shared piece has a fault, fix it and say so in the report, so that everyone
 | Command (with `tests\python\python.exe`) | What it does |
 |---|---|
 | `grade.py --baseline <folder>` | From the untouched start's saved plays: refuses if any item pays it a point or charges it one |
-| `grade.py --check-rubric` | Checks `rubric.json` against the client's rules below |
+| `grade.py --check-rubric` | Checks the client's rubric rules and exact callable coverage before building |
 | `grade.py --check-assets` | Finds assets that the start or the finished version uses but the package doesn't hold, and supplied ones missing from `supplied.md`. Run it from the package folder |
 | `grade.py --same-as <folder>` | Compares this package with another copy, and names every file that differs. `evidence\` is left out |
 | `grade.py --check-text` | Refuses tolerances and pass marks in what the model gets, and lists lines that might be one. Run it from the package folder |

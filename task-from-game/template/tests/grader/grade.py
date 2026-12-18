@@ -9,7 +9,8 @@
                                 package folder, before the model run or when the result is saved)
   grade.py --status <task folder>   what is out of date in results\\ and runs\\, and the least that has to be redone
   grade.py --baseline <folder>  from the untouched start's saved plays: refuse if any item pays or charges it
-  grade.py --check-rubric       check rubric.json against the client's rules
+  grade.py --check-coverage ID [ID ...]   match pilot IDs to callable checks before weights exist
+  grade.py --check-rubric       validate rubric.json and exact check coverage
   grade.py --same-as <folder>   name every file that differs from another copy of the package (evidence is left out)
   grade.py --check-assets       find assets the package uses but doesn't hold, and supplied ones that aren't listed
   grade.py --check-text         refuse tolerances and pass marks in what the model is given (from the package folder)
@@ -609,6 +610,22 @@ def chosen(checks, quick):
     return plays
 
 
+def check_coverage(ids, checks):
+    """Check wiring without building, playing or invoking a judge."""
+    registry = getattr(checks, "CHECKS", None)
+    if not isinstance(registry, dict) or not registry:
+        raise CheckerError("checks.py needs a nonempty CHECKS dictionary")
+    expected = set(ids)
+    issues = []
+    for label, keys in (("missing", expected - registry.keys()),
+                        ("unexpected", registry.keys() - expected),
+                        ("not callable", [k for k, v in registry.items() if not callable(v)])):
+        if keys:
+            issues.append(label + ": " + ", ".join(sorted(map(str, keys))))
+    if issues:
+        raise CheckerError("CHECKS coverage: " + "; ".join(issues))
+
+
 def score(items, checks, folder, quick=False):
     """Every item's level from the saved plays. A check that breaks is the checker's fault, never a lost point."""
     names = [p["name"] for p in chosen(checks, quick)]
@@ -758,6 +775,7 @@ def main():
     parser.add_argument("--status", type=Path)
     parser.add_argument("--baseline", type=Path)
     parser.add_argument("--check-rubric", action="store_true")
+    parser.add_argument("--check-coverage", nargs="+", metavar="ID")
     parser.add_argument("--check-text", action="store_true")
     parser.add_argument("--check-assets", action="store_true")
     parser.add_argument("--same-as", type=Path)
@@ -774,6 +792,11 @@ def main():
             (args.stamp / "made_from.json").write_text(json.dumps(package_marks()), encoding="utf-8")
             say(f"stamped {args.stamp}")
             return 0
+        if args.check_coverage:
+            import checks
+            check_coverage(args.check_coverage, checks)
+            say(f"{len(checks.CHECKS)} pilot checks registered (execution still required)")
+            return 0
         saved = args.rescore or args.update or args.status or args.baseline
         if not saved and not args.check_rubric and not args.quick and REWARD.exists():
             REWARD.unlink()
@@ -782,10 +805,11 @@ def main():
             status(checks, args.status)
             return 0
         items = load_rubric()
+        import checks
+        check_coverage([item["id"] for item in items], checks)
         if args.check_rubric:
             say(f"rubric.json is allowed: {len(items)} items")
             return 0
-        import checks
         if args.baseline:
             return baseline(items, checks, args.baseline, args.quick)
         if args.rescore:
