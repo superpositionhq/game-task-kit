@@ -15,7 +15,7 @@ This priority sets the order of work. It does not reduce the scope.
 FILL for T1: state the required setting, visual direction and what players must distinguish in motion.
 Identify the visual choices left open. Give observable examples of finished work at gameplay distance.
 
-The game is judged by being played and looked at, as a finished game. It should be free of visible defects.
+The finished game must be free of visible defects during normal play, including menus and animation transitions.
 
 ## Technical requirements for controls and automated playback
 

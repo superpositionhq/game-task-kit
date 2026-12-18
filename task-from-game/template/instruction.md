@@ -17,6 +17,9 @@ FILL for a feature: what it does, what it costs the player, what they see, and h
 
 All requirements are mandatory. Prioritise FILL. This sets the order of work without reducing the scope.
 
+The change must introduce no visible defects during normal play, including menus and animation transitions.
+Existing visual defects only need fixing where requested.
+
 How you do it is up to you. The normal amount of everything has to stay: FILL, such as "the same number of vehicles and
 the same pace of play".
 

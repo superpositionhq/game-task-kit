@@ -121,6 +121,7 @@ be literals from dated evidence or references like `"@path/movement.peak_speed"`
 
 The audit flags wrong-side observations. It flags a fragile boundary when the nearest margin is no larger
 than the larger observed within-side range or the resolution. This is a conservative warning, not a
-statistical guarantee. Inspect the evidence, repeat with fresh seeds where appropriate, fix a bad measurement
-or leave the item unscored with a reason. Never fit a boundary to a model score. Nothing in the audit changes
+statistical guarantee. Inspect the evidence, repeat with fresh seeds where appropriate and repair or
+replace an unreliable measurement. Keep gaps in required coverage open until resolved. Never fit
+a boundary to a model score. Nothing in the audit changes
 a grade. Keep the audit and control data private.

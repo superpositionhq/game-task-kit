@@ -108,6 +108,10 @@ In the calibration record separate a missing change from a new regression and an
 Do not charge the model for inheriting a fault it was never asked to fix. Reuse the original baseline
 for unchanged systems only if it is the same version and setup.
 
+Compare corresponding gameplay views with the start. A requested visual repair that still fails loses
+repair credit. A new visible fault in a previously working behavior incurs a regression deduction.
+Apply this even to small faults. Count each fault once, including when several views reveal it.
+
 - **Score the change and the rest of the game separately.** All the points are for the change. What already worked earns
   nothing, and breaking it is a deduction, one for each thing.
 - **Check the shortcut first.** Count what should be there (units, matches, income, pace) before you read whether the

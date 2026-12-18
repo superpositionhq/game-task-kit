@@ -29,8 +29,8 @@ menus worth copying. If this one is small, say so before you go on, and offer `a
 - **The model works offline, so it can only use what you supply or what it makes.** For each asset in the finished
   version, choose one:
   - **Supply it.** Existing assets and animations are fine if `asset-rules.md` allows them. Put the files in
-    `environment/inputs/assets/` and list them in `supplied.md`. Don't score how a supplied asset looks, only how it is
-    used in the game.
+    `environment/inputs/assets/` and list them in `supplied.md`. Score how the model integrates them in play.
+    For example, penalize armor clipping caused by fitting it incorrectly. Give no credit for the source art itself.
   - **Ask the model to make it from scratch.** Then the one in the finished version is made the same way: by a script in
     the project, with Blender and Python. Art that is hand-made, scanned, bought or AI-generated sets a target the model
     can't reach with the tools it has.
@@ -76,7 +76,10 @@ picture can't show, such as controls, timing and rules. In `task.toml`: `"T2"`, 
 
 Compare the approved game and attempt against the same published outcomes. The empty starter establishes
 the baseline only. Capture equivalent moments despite different layouts or timing. For visual or animation
-requirements, identify the specific action, pose or interaction that would reveal a material defect.
+requirements, identify the specific action, pose or interaction that would reveal a visible defect.
+Include visible faults in the task's own scoring even when the brief only names the general quality
+requirement. Judge how supplied assets appear and move in context, preserving valid design choices.
+Use the visual controls in `checker.md` to prove the affected outcome loses credit exactly once.
 Preserve credit for successful features and valid creative alternatives. Do not require a visual match to
 an unseen reference.
 
