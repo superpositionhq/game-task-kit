@@ -204,9 +204,11 @@ Keep solver wall time in `task.toml` and the launch settings. Check they agree b
 the game brief unless the client expressly requires disclosure. Do not assume the solver sees a clock. Keep
 in-game time rules and the direction to export working versions throughout development.
 
-**Pictures**, `environment/inputs/assets/refs/`, when the look matters: real ones from the finished version. The
-`README.md` there says for each one what has to match and what may differ. If taking a picture away would lose nothing,
-leave it out.
+**Reference images are for T2 only.** For T3, never give the solver reference images, even as
+optional style guidance. Keep screenshots and renders of the finished change private. Describe
+the desired change in words and use the editable starter as the style baseline. Follow the
+[maintenance input review](maintenance.md#the-instructions) before any run and again before packaging.
+For T2, follow [whole-game.md](whole-game.md) and state what each picture must convey.
 
 **What is supplied**, `environment/inputs/assets/supplied.md`. The model must work without downloads. Everything it needs comes with
 the task, except any assets explicitly requested for creation. It may use every asset and animation it is given. List them all, from the project's `assets.md` and what the
