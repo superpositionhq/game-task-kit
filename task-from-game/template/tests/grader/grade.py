@@ -364,7 +364,7 @@ def score_mark():
     """What a score depends on, beside the plays."""
     return mark([hashlib.sha256(p.read_bytes()).hexdigest()
                  for p in (HERE / "checks.py", HERE / "probes.py", TESTS / "rubric.json",
-                           HERE / "sol_items.json", HERE / "visual_judge.py")])
+                           HERE / "sol_items.json", HERE / "visual_judge.py", HERE / "sol_client.py", HERE / "sol_policy.json")])
 
 
 def package_marks():

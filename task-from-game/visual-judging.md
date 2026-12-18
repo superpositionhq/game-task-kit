@@ -56,13 +56,34 @@ use an author's account or send footage to an unapproved destination. Without a 
 a validated deterministic check or flag that outcome as blocked before lock. Continue independent work.
 An author vision review can inform anchors but contributes no runtime points.
 
+## Package and run
+
+For UE5-50 keep the normal Windows Harbor layout, shared verifier, `tests/test.bat` and numeric reward file.
+The private grader includes `visual_judge.py`, `sol_client.py`, `sol_items.json` and `sol_policy.json`.
+Set the last file's prompts map to the exact extra instructions per declared ID, including leading spaces.
+Use the same prompts, ordered frame bytes, timestamps, model and reasoning effort in calibration and grading.
+The template starts at xhigh. This is an internal default. Preserve the calibrated settings across builds.
+
+Do not set `max_output_tokens`, `max_completion_tokens` or `max_tokens` for Sol. Remove legacy overrides
+in private pilots too. Record the provider default and returned usage. A short structured answer can still
+require substantial reasoning. Respect the verifier deadline and actual transport constraints. Never turn
+an incomplete response, timeout or missing provider into a game failure or a replacement vote.
+
+For our runner, call `visual_judge.evaluate(item, frames, artifacts)` and return its result unchanged.
+Preview `python runs.py start <package> --only reference,start` in the model runner.
+The runner supplies a per-grade connection to an isolated Sol worker. Both controls and every solver
+use that connection independently of their solver model. No Sol solver run is needed.
+The default client requires the runner's `SOL_RUNNER_CONFIG`. For another approved grading service
+use its authenticated adapter through the optional fourth argument. Verify it again before release.
+If the route is missing, continue packaging and offline checks privately. Mark live validation pending.
+Do not expose the worker or the provider's credentials to the task, including in its runs archive.
+
 ## Integrate and verify
 
-Return visual_judge.evaluate(item, frames, artifacts, invoke) unchanged inside the item's checks.py
-function. The grader permits one invocation per declared item during each scoring pass.
+The grader permits one invocation per declared item during each scoring pass.
 Pass the rubric item, ordered (seconds, PNG or JPEG path) pairs from normal gameplay and a directory
-under C:/logs/artifacts. The included helper is an adapter. Supply the approved live transport via
-invoke(request, images), with the ordered image bytes attached. Use bounded timeouts. Preserve sanitized
+under C:/logs/artifacts. A custom transport implements invoke(request, images) with the ordered
+image bytes attached. Use bounded timeouts. Preserve sanitized
 provider evidence including actual model/version, settings, invocation ID and original decision alongside
 the artifacts. Verify the returned provider identity before mapping its confirmed model to GPT-6.1 Sol.
 Return model, request_id, sufficient (boolean), level (number) and reason (text) from that response.

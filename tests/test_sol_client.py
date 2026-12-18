@@ -1,0 +1,75 @@
+"""Check the runner default independently of cloud provisioning."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+import time
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "task-from-game/template/tests/grader"))
+import sol_client as client
+import visual_judge as judge
+
+
+class Client(unittest.TestCase):
+    def setUp(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        self.root = Path(work.name)
+        self.image = self.root / "test.png"
+        self.image.write_bytes(b"fixture")
+        self.item = dict(id="R08", description="Visible movement",
+                         levels={k: k for k in ("0","0.25","0.5","0.75","1")})
+        self.config = dict(bucket="unit",run="1"*32,package="e"*64,deadline=time.time()+60)
+
+    def call(self):
+        def check(_):
+            return judge.evaluate(self.item, [(0, self.image)], self.root)
+        return judge.run_check(self.item, check, {}, {"R08"})
+
+    def test_missing_route(self):
+        with patch.dict(os.environ, {}, clear=True), self.assertRaisesRegex(RuntimeError,"No approved"):
+            self.call()
+
+    def test_storage_exchange(self):
+        body = client.encode(dict(run=self.config["run"],item="R08"))
+        with patch.object(client,"metadata",return_value=b"fixture") as identity, \
+                patch.object(client,"transfer",side_effect=[b"{}", b'{"id": 1}']) as transfer:
+            self.assertEqual(client.post("unit",body,time.time()+10), {"id":1})
+            self.assertIn(hashlib.sha256(body).hexdigest(), identity.call_args.args[0])
+            self.assertEqual(transfer.call_args_list[0].args[2], b"fixture\n"+body)
+            self.assertEqual(transfer.call_args_list[1].args[1], "receipts/"+"1"*32+"/R08.json")
+        with patch.object(client,"metadata",return_value=b"fixture"), \
+                patch.object(client,"transfer",side_effect=[b"{}",None,b"{}"]), \
+                self.assertRaisesRegex(RuntimeError,"no verified decision"):
+            client.post("unit",body,time.time()+10)
+
+    def test_receipt(self):
+        policy = json.loads(client.POLICY.read_bytes())
+        def reply(service, body, deadline):
+            sent = json.loads(body)
+            self.assertEqual(sent["run"],self.config["run"])
+            self.assertEqual(sent["item"],"R08")
+            self.assertFalse(any(b in body for b in (b"max_output_tokens",b"max_completion_tokens")))
+            return dict(digest=hashlib.sha256(body).hexdigest(), protocol=1,
+                        policy=hashlib.sha256(client.encode(policy)).hexdigest(),
+                        model="gpt-6.1-sol", request_id="fixture", effort=policy["effort"],
+                        output_limit="provider-default",
+                        original_decision=json.dumps(dict(sufficient=True,level=.5,reason="Frame 0")))
+        with patch.dict(os.environ,SOL_RUNNER_CONFIG=json.dumps(self.config)), \
+                patch.object(client,"post",reply), patch.object(client,"_seen",set()):
+            self.assertEqual(self.call()[0],.5)
+            self.assertTrue(list(self.root.glob("visual/*/provider.json")))
+            with self.assertRaisesRegex(ValueError,"receipt mismatch"):
+                self.call()
+        with patch.dict(os.environ,SOL_RUNNER_CONFIG=json.dumps(self.config)), \
+                patch.object(client,"post",lambda *args:dict(reply(*args),digest="unrelated")), \
+                self.assertRaisesRegex(ValueError,"receipt mismatch"):
+            self.call()
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -47,7 +47,7 @@ def save(path, value):
     path.write_text(json.dumps(value, allow_nan=False, indent=2), encoding="utf8")
 
 
-def evaluate(item, frames, artifacts, invoke):
+def evaluate(item, frames, artifacts, invoke=None):
     """Pass an approved live Sol transport and ordered (seconds, image path) pairs."""
     ctx = _active.get()
     if ctx is None or ctx["item"] is None or item != ctx["item"] or ctx["called"]:
@@ -80,7 +80,11 @@ def evaluate(item, frames, artifacts, invoke):
     if not images:
         raise ValueError("Missing visual evidence")
     save(folder / "request.json", dict(item=item["id"], request=request))
-    response = invoke(request, images)
+    if invoke is None:
+        import sol_client
+        response = sol_client.invoke(item, request, images, folder)
+    else:
+        response = invoke(request, images)
     record = {k: response.get(k) for k in ("model", "request_id", "level", "reason", "sufficient")}
     save(folder / "decision.json", record)
     if record["model"] != "GPT-6.1 Sol" or record["sufficient"] is not True or not all(
