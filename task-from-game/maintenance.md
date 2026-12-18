@@ -131,8 +131,22 @@ motion or silhouette quality under presentation and compatibility under engineer
 
 ## The instructions
 
-Use development_type = "T3" and requirement_form = "not_applicable". Number the public requirements
-from D01 continuously. Use one primary focus. Distinguish the following four sections.
+Use development_type = "T3", requirement_form = "not_applicable" and vl_dependency = "否".
+Number the public requirements from D01 continuously. Use one primary focus.
+
+**No reference images in T3 solver inputs.** This includes optional examples, mood boards,
+screenshots, renders, crops and frames from the finished solution. Do not embed, link or supply
+them in the brief, supporting files, starter, resource packs or archives. Describe visual goals
+in words and assess them in play against the written change and the starter's style. Never score
+similarity to a private picture. Keep the finished project and review evidence private.
+
+Run `grade.py --check-assets` before the first attempt and before delivery. It flags the standard
+reference folders, loose pictures at the root of inputs or assets, image embeds in public instructions and inconsistent metadata. Inspect the
+remaining files and links manually, including nested archives and asset previews. Keep legitimate
+game assets such as textures, sprites and UI icons. For an existing draft, move references out
+of public inputs, remove their mentions and refresh the asset inventory and instruction review.
+
+Distinguish the following four sections.
 
 1. **Baseline.** Name the version, read-only starter, working copy, map, initial state, normal controls,
    allowed edits and protected behavior. Identify the reported defect and its impact when applicable.

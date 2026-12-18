@@ -1,4 +1,4 @@
-# FILL — Game and requested change
+# FILL â€” Game and requested change
 
 ## 1. Baseline
 
@@ -11,7 +11,6 @@ Keep the original inputs unchanged. FILL in protected files or settings where ap
   `C:\workspace\work\` and work there.
 - `C:\workspace\inputs\assets\supplied.md`: every asset and animation you are given, where it came from, and which ones you may
   replace. Use any of them.
-- FILL if there are pictures: `C:\workspace\inputs\assets\refs\`. `README.md` there says what has to match.
 
 **D02.** FILL in the existing controls, normal launch, start options and public input and status
 formats. Link an existing specification when useful. Describe the original behavior to preserve.

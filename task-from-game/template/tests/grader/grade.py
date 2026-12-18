@@ -275,8 +275,41 @@ def same_as(root, other):
     return 0
 
 
+def check_t3_images(root):
+    """Author-side preflight. Asset provenance still requires manual review."""
+    import tomllib
+    config = root / "task.toml"
+    if not config.is_file():
+        return
+    metadata = tomllib.loads(config.read_text(encoding="utf-8-sig")).get("metadata", {})
+    if metadata.get("development_type") != "T3":
+        return
+    if metadata.get("vl_dependency") != "否":
+        raise CheckerError("T3 requires vl_dependency = 否 and no solver-facing reference images")
+    inputs = root / "environment" / "inputs"
+    docs = [root / "instruction.md"]
+    for path in inputs.rglob("*"):
+        rel = path.relative_to(inputs)
+        if path.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif", ".avif", ".tiff"}:
+            if len(rel.parts) == 1 or rel.parent == Path("assets"):
+                raise CheckerError(f"T3 loose picture {rel}. Keep references private and put game art in asset folders.")
+        if path.is_dir() and path.name.casefold() in {"refs", "references", "reference_images", "screenshots"}:
+            if len(rel.parts) == 1 or rel.parent == Path("assets"):
+                raise CheckerError(f"T3 reference folder must be kept outside solver inputs: {rel}")
+        if path.suffix.lower() in {".md", ".txt", ".html", ".htm"} and path.is_file():
+            if rel.parts[:2] not in {("assets", "starter"), ("assets", "resources")}:
+                docs.append(path)
+    for doc in docs:
+        if not doc.is_file():
+            continue
+        body = doc.read_text(encoding="utf-8-sig", errors="replace").replace("\\", "/")
+        if re.search(r"!\[[^\]]*\]\s*[\[(]|<img\b|data:image/|\bassets/refs/", body, re.I):
+            raise CheckerError(f"T3 public instructions may not supply reference images: {doc.relative_to(root)}")
+
+
 def check_assets(root):
     """Every asset is inside the package, and what the model is given is listed."""
+    check_t3_images(root)
     inputs = root / "environment" / "inputs" / "assets"
     start, finished, listed = inputs / "starter", root / "solution" / "project", inputs / "supplied.md"
     from find_engine import find_engine

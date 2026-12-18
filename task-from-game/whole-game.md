@@ -69,7 +69,10 @@ for any original asset that builds on third-party work. Document the reference c
   Never require resemblance to unseen reference colours, layout, proportions, motion or timing.
 - In `task.toml`: `development_type = "T1"`, `requirement_form = "detailed"`, `vl_dependency = "否"`.
 
-**T2, pictures:** they have to matter: each screen, the main view, and anything whose look is scored. The text gives what a
+**T2, pictures:** Create `environment/inputs/assets/refs/` and copy `pictures-t2.md` there as
+`README.md`. Use actual pictures from the finished version. Document what must match and what may
+vary for each one. Cover each screen, the main view and anything whose look is scored.
+The text gives what a
 picture can't show, such as controls, timing and rules. In `task.toml`: `"T2"`, `"detailed"` and `"是"`.
 
 ## What the checker has to do

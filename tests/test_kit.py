@@ -33,6 +33,35 @@ f.write('{"phase": "won"}\\n{"phase": "ended"}\\n'); f.flush()
 
 @unittest.skipUnless(SHARED, "TASK_KIT_SHARED is not set")
 class Kit(unittest.TestCase):
+    def test_t3_no_visual_references(self):
+        assets = self.dir / "environment/inputs/assets"
+        config = self.dir / "task.toml"
+        def mode(task_type, vl):
+            config.write_text(f'[metadata]\ndevelopment_type="{task_type}"\nvl_dependency="{vl}"', encoding="utf8")
+        for folder in ("starter/Content", "resources", "refs"):
+            (assets / folder).mkdir(parents=True)
+            (assets / folder / "art.png").write_bytes(b"fixture")
+        mode("T2", "是")
+        self.g.check_t3_images(self.dir)
+        mode("T3", "否")
+        with self.assertRaisesRegex(self.g.CheckerError, "reference folder"):
+            self.g.check_assets(self.dir)
+        (assets / "refs/art.png").rename(assets / "view.PNG")
+        (assets / "refs").rmdir()
+        with self.assertRaisesRegex(self.g.CheckerError, "loose picture"):
+            self.g.check_t3_images(self.dir)
+        (assets / "view.PNG").unlink()
+        doc = self.dir / "instruction.md"
+        for text in (r"C:\workspace\inputs\assets\refs\README.md", "![goal](view.png)", "<img src='x'>"):
+            doc.write_text(text)
+            with self.assertRaisesRegex(self.g.CheckerError, "public instructions"):
+                self.g.check_t3_images(self.dir)
+        doc.write_text("Use the meadow's style.")
+        self.g.check_t3_images(self.dir)
+        mode("T3", "是")
+        with self.assertRaisesRegex(self.g.CheckerError, "vl_dependency"):
+            self.g.check_t3_images(self.dir)
+
     def test_check_coverage(self):
         from unittest.mock import patch
         with patch.object(sys, "argv", ["grade.py", "--check-coverage", "R01", "R02", "R03"]):
