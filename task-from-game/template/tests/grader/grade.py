@@ -328,6 +328,8 @@ def play_mark(checks, play):
         if "timeline" in play:
             raise CheckerError("Reactive plays are headless only")
         files.extend([HERE / "reactive.py", HERE / "grade.py"])
+    if any(row[1] == "focus_loss" for row in play.get("timeline") or []):
+        files.extend(HERE / name for name in ("focus_probe.py", "desktop_guard.py", "window_play.py"))
     return mark([{k: v for k, v in play.items() if k != "quick"}, checks.ENDED,
                  checks.WINDOW_TITLE if play.get("timeline") else None,
                  [hashlib.sha256(p.read_bytes()).hexdigest() for p in files]])
@@ -467,6 +469,14 @@ class Play:
     def waits(self):
         """What the timeline waited for, and whether it came: [{"wait": {...}, "met": true, "waited_s": 2.1}]."""
         return rows_of(self.folder / "waits.jsonl")
+
+    def focus_interval(self, seconds):
+        """Checked video times for the explicit live focus_loss action."""
+        import focus_probe
+        try:
+            return focus_probe.interval(self.folder, seconds)
+        except (ValueError, OSError, TypeError, IndexError, KeyError) as exc:
+            raise CheckerError(f"{self.name}: invalid focus evidence: {exc}") from None
 
     def shots(self):
         return sorted(self.folder.rglob("*.png"))
@@ -639,6 +649,9 @@ def score(items, checks, folder, quick=False):
     if missing:
         raise CheckerError("plays were not made: " + ", ".join(missing))
     for play in chosen(checks, quick):
+        for row in play.get("timeline") or []:
+            if row[1] == "focus_loss" and plays[play["name"]].ok:
+                plays[play["name"]].focus_interval(row[2])
         if "route" not in play:
             continue
         result = plays[play["name"]]

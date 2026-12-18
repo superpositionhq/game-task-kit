@@ -90,6 +90,34 @@ that will run unattended. Check the recording, the observed menu response and su
 a new executable path. Run further plays only within the agreed scope and time. Return control promptly,
 tell the maker and resume independent work. No admin rights, firewall changes or disabling security tools.
 
+### Test automatic pause on focus loss
+
+Only for a public live focus requirement, schedule a separate real-input play in an authorized slot.
+Use the experimental timeline action once. It attempts a genuine foreground switch to a small
+verifier-owned window outside capture, monitors the exposed game and returns only from that helper.
+Windows may refuse. Never force activation, use Alt+Tab, disable the guard or accept an arbitrary popup.
+The usual interruption, discard and retry rules still apply. This action has no headless equivalent.
+
+For example, after reaching active gameplay, adapt these controls and timings to the brief.
+
+```json
+[[0.0,"keydown","w"],[0.35,"shot","moving"],[0.50,"keyup","w"],
+ [0.50,"focus_loss",1.5],[0.80,"shot","returned"]]
+```
+
+Release all inputs before transferring focus. Duration is 0.25–3 seconds. The timeline clock stops
+during the action and continues on return. No game input is sent during the interval. Use
+`a, b = play.focus_interval(1.5)` for the verified interval in window/window.webm. Check footage
+before, inside and after it, with the game's status as corroboration. The receipt proves the transfer
+only. Require visible automatic pause, suspended combat and movement, and correct post-return behavior
+per the brief. Where required, explicitly resume and verify normal interaction without stale motion.
+This released-key example cannot establish clearing a physically held key. Report that gap if required.
+
+Pilot on both builds with an otherwise identical focused control where action continues. Reject tests
+that start paused or have no observable motion or threat. A frozen capture or ordinary background
+throttling cannot prove pause. Test a broken no-pause control. Require real validated captures before
+locking. If the platform blocks the switch, report an infrastructure gap and continue independent work.
+
 ### Recover from an interrupted desktop play
 
 1. The guard checks focus and capture area before recording, during waits and before input. If a notification

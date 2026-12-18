@@ -63,15 +63,18 @@ class Desktop:
             return True
         return True  # game no longer visible
 
-    def check(self, click=False):
+    def _surface(self):
         if not self.unlocked():
             raise Interrupted("desktop locked or unavailable")
         if not self.hwnd or not self.pid or self.xdo.pid_of(self.hwnd) != self.pid or self.user.IsIconic(self.hwnd):
             raise Interrupted("game window changed")
-        if self.user.GetForegroundWindow() != self.hwnd:
-            raise Interrupted("game lost focus")
         if self.recording and (self.xdo.geometry(self.hwnd) != (0, 0, 1200, 675) or self.covered()):
             raise Interrupted("capture area moved or covered")
+
+    def check(self, click=False):
+        Desktop._surface(self)
+        if self.user.GetForegroundWindow() != self.hwnd:
+            raise Interrupted("game lost focus")
         if click:
             pt = w.POINT()
             if not self.user.GetCursorPos(ctypes.byref(pt)):
@@ -86,7 +89,7 @@ class Desktop:
             if not self.pid or not self.unlocked():
                 raise Interrupted("game desktop unavailable")
             # A single ordinary activation at startup. Never tap Alt, join input
-            # queues, click a popup or reclaim focus in the middle of a trial.
+            # queues, click a popup or reclaim focus after an interruption.
             if self.user.GetForegroundWindow() != hwnd:
                 self.user.SetForegroundWindow(hwnd)
             end = time.monotonic() + timeout

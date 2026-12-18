@@ -453,6 +453,9 @@ report what changed for each point, and pack it again.
   comparisons into agreed desktop sessions. Tell the maker when the desktop is free again.
 - **Nobody may use the PC during a real-input window play.** Tell them before you start one. Run the short
   desktop preflight in `checker.md` with the actual packaged game before unattended window plays.
+- For an explicit live focus-loss requirement use the dedicated experimental `focus_loss` action
+  in [checker.md](checker.md#test-automatic-pause-on-focus-loss). Pilot it in an authorized desktop
+  slot before relying on it. Keep normal guards and background replay behavior unchanged.
 - **A popup interrupts a play, not the whole task.** Let the runner retry, then follow the desktop recovery steps
   in `checker.md`. Keep doing independent work, recheck the desktop after each batch and resume missing trials
   as soon as it clears. Never score an interruption or send blind clicks or keys to dismiss a window.
