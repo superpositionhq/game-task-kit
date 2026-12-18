@@ -4,6 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+from template.tests.grader.visual_judge import budget
 
 LEVELS = {"0", "0.25", "0.5", "0.75", "1"}
 JOIN = re.compile(r"[,;/；、]|\b(and|also|plus|as well as|then|while|both)\b|和|以及|并且", re.I)
@@ -23,6 +24,15 @@ def review(task, draft=False):
         raise ValueError("Expected rubric items")
     saved = json.loads(path.read_text(encoding="utf-8-sig")) if path.exists() else {}
     current, issues, seen = {}, [], set()
+    manifest = source.parent / "grader/sol_items.json"
+    judged = set()
+    if manifest.exists() or (source.parent / "grader/visual_judge.py").exists():
+        try:
+            judged, summary = budget(rows, manifest)
+            if __name__ == "__main__":
+                print(summary)
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            issues.append(f"Sol budget: {exc}")
     for n, item in enumerate(rows, 1):
         key = item["id"]
         if key != f"R{n:02d}":
@@ -41,7 +51,7 @@ def review(task, draft=False):
                 issues.append(f"{key} needs five distinct anchors")
         elif mode != "binary" or "levels" in item:
             issues.append(f"{key} invalid type or levels")
-        stamp = hashlib.sha256(json.dumps(item, sort_keys=True).encode()).hexdigest()
+        stamp = hashlib.sha256(json.dumps([item, key in judged], sort_keys=True).encode()).hexdigest()
         entry = dict(stamp=stamp, description=text, scale=mode, flags=flags, outcome="",
                      independence="", scale_reason="", evidence="", decision="open")
         prior = saved.get(key, {})

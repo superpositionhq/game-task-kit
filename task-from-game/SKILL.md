@@ -330,7 +330,11 @@ The task's own verifier must penalize visible defects, including small ones. Fol
 When a material outcome lacks evidence, design and run a targeted probe. Improve it until the evidence
 settles the question or a specific blocker requires escalation. A list of gaps cannot complete Stage 4.
 Pilot deterministic measurements and, where visual quality needs judgment, evaluate the
-[UE5-50 Sol route](visual-judging.md) before deciding criteria or assigning points. Then use
+[UE5-50 Sol route](visual-judging.md) before deciding criteria or assigning points. Use two fresh,
+independent GPT-6.1 Sol sessions for blind local calibration of proposed model judgments when authorized
+and available. Keep solver sessions separate from judges. Local calibration cannot supply formal scores.
+**Hard kit limit** — at most 20% of all available positive rubric points may depend on an LLM.
+Declare every such ID in tests/grader/sol_items.json. All deductions stay deterministic. Then use
 one criterion per independent outcome. Choose binary for clear-cut results and
 consider five anchored gradient levels for measurable degrees of quality. Follow the rubric review
 in [checker.md](checker.md#stage-4-checks-pass-marks-points) before finalizing and locking checks.

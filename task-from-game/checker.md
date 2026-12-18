@@ -268,7 +268,11 @@ corrections. Never fit weights or cutoffs to the score gap, nor require a gap wh
    adjacent levels. For negative items higher levels mean more observed harm. Never award a quarter
    per unrelated feature. A measurable quantity can be objective and gradient. An anchored quality
    judgment can be subjective. For visual judgments follow [the Sol protocol](visual-judging.md).
-   There is no target mix for UE5-50.
+   There is no quota to fill. The kit caps LLM-dependent points at 20% of total positive weight.
+   List their IDs in tests/grader/sol_items.json, default []. Only positive Subjective gradients qualify.
+   Inspect checks.py for indirect model influence, including frame selection, shared inputs and gates.
+   Reject any undeclared path or model-dependent deduction. Run grade.py --check-rubric before lock
+   and after edits. Record the reported fraction and each judged ID in the private audit.
    If only a meaningful yes/no boundary can be measured, explain why. Resolve unmeasurable requirements
    before locking. Do not infer missing evidence means poor quality.
 3. Before validation, review the whole allocation by dimension and outcome. Document the importance of

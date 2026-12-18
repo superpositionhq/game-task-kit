@@ -68,7 +68,8 @@ class Visual(unittest.TestCase):
                     self.assertEqual(images, [b"fixture"])
                     self.assertNotIn("solver_name", str(request))
                     return dict(reply, **changes)
-                return visual_judge.evaluate(item, [(1, image)], tmp, invoke)
+                return visual_judge.run_check(item, lambda _: visual_judge.evaluate(
+                    item, [(1, image)], tmp, invoke), {}, {"A"})
             self.assertEqual(check()[0], .75)
             self.assertEqual(q.read(next(Path(tmp).rglob("decision.json"))), reply)
             for changes in [dict(level=True), dict(level=.7), dict(model="other"),

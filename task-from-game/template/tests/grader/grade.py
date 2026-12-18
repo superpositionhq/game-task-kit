@@ -41,6 +41,7 @@ for piece in ("win_engine", "win_game_exit", "win_tesseract"):
 sys.path.insert(0, str(HERE))
 from desktop_guard import INTERRUPTED, NO_UDP, Interrupted
 import job_slots
+import visual_judge
 
 PROJECT = Path(r"C:\workspace\exports\project")
 REWARD = Path(r"C:\logs\verifier\reward.json")
@@ -114,11 +115,21 @@ def rubric_faults(items):
     return out
 
 
+def judge_budget(items):
+    try:
+        ids, summary = visual_judge.budget(items, HERE / "sol_items.json")
+    except (ValueError, OSError, KeyError, TypeError) as exc:
+        raise CheckerError(f"Sol budget: {exc}") from None
+    say(summary)
+    return ids
+
+
 def load_rubric():
     items = json.loads((TESTS / "rubric.json").read_text(encoding="utf-8"))
     faults = rubric_faults(items)
     if faults:
         raise CheckerError("rubric.json: " + "; ".join(faults))
+    judge_budget(items)
     return items
 
 
@@ -353,7 +364,8 @@ def fill(args, folder):
 def score_mark():
     """What a score depends on, beside the plays."""
     return mark([hashlib.sha256(p.read_bytes()).hexdigest()
-                 for p in (HERE / "checks.py", HERE / "probes.py", TESTS / "rubric.json")])
+                 for p in (HERE / "checks.py", HERE / "probes.py", TESTS / "rubric.json",
+                           HERE / "sol_items.json", HERE / "visual_judge.py")])
 
 
 def package_marks():
@@ -639,12 +651,13 @@ def score(items, checks, folder, quick=False):
             except Exception as exc:
                 raise CheckerError(f"{play['name']}: cannot reproduce route decisions: {exc}") from exc
     rows, levels = [], {}
+    judged = judge_budget(items)
     for item in items:
         check = checks.CHECKS.get(item["id"])
         if check is None:
             raise CheckerError(f"{item['id']} has no check in checks.py")
         try:
-            level, why = check(plays)
+            level, why = visual_judge.run_check(item, check, plays, judged)
         except Exception:
             raise CheckerError(f"{item['id']}: the check itself broke:\n{traceback.format_exc()}") from None
         allowed = {0, 1} if item["type"] == "binary" else LEVELS
