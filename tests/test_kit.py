@@ -46,6 +46,13 @@ class Kit(unittest.TestCase):
             sys.modules.pop(name, None)
         self.g, self.c = importlib.import_module("grade"), importlib.import_module("checks")
         g = self.g
+        # Synthetic plays must contend with one another only. A real build on
+        # this PC can otherwise consume the two-second timeout fixture.
+        from functools import partial
+        from unittest.mock import patch
+        isolated = patch.object(g.job_slots, "slot", partial(g.job_slots.slot, namespace=self.dir.name))
+        isolated.start()
+        self.addCleanup(isolated.stop)
         g.PROJECT, g.REWARD = self.dir / "project", self.dir / "logs/verifier/reward.json"
         g.ARTIFACTS = self.dir / "logs/artifacts"
         raw = json.loads((self.dir / "tests/rubric.json").read_text(encoding="utf-8"))
