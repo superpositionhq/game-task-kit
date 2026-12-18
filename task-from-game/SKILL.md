@@ -213,9 +213,9 @@ For T3, follow the [maintenance instructions](maintenance.md#the-instructions) a
 of the supplied template. Keep the existing entry point and specify the editable copy, dependencies and
 protected behavior. No new design document is required.
 
-**The instructions**, `package/instruction.md`. Number every requirement. State what to build first while keeping all
-requirements mandatory. Give each "don't" its own paragraph. If exact controls or file formats make it long, put
-them in `environment/inputs/assets/GDD.md` and point to it.
+**The instructions**, `package/instruction.md`. Number every requirement. Keep all requirements mandatory.
+Leave the order of implementation to the developer. Give each "don't" its own paragraph. If exact controls or file
+formats make it long, put them in `environment/inputs/assets/GDD.md` and point to it.
 
 Make the visual requirement explicit in the public brief. Whole games must be free of defects visible
 during normal play. Changes must fix requested visual faults and introduce no new ones. Keep valid art
