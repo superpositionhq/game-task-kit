@@ -449,6 +449,13 @@ corrections. Never fit weights or cutoffs to the score gap, nor require a gap wh
 Some pass marks have no right answer: how far the ball runs ahead at a sprint, how much a foot may slide, how close the
 light must be to the pictures. Don't guess these. Show the maker and let them draw the line.
 
+Separate private tolerances from public requirements. A maker-calibrated threshold can measure a
+published experience even when the player instructions contain no numbers. A change in implementation
+does not by itself invalidate the threshold. Compare like units and contexts. Put the derived numbers directly in the checker as private tolerances.
+A feature-presence test
+cannot replace a calibrated test of its quality. Follow [maker decision controls](calibration.md#maker-decision-controls)
+on every revision. Check that changing only the calibrated property changes actual item credit.
+
 1. **Review existing evidence first.** Reuse an explicit maker decision on an equivalent comparison with
    the same units, context and acceptable boundary. A preference between two games alone gives no numerical
    threshold. Skip settled or objective questions. For unresolved items ask when all three are true: a person can see or feel it

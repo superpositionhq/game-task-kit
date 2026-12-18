@@ -21,6 +21,8 @@ class TestCalibration(unittest.TestCase):
         (self.root / "calibration.md").write_text(
             "- F1 | Bad contact | defect | D1 clip 12s\n- F2 | Blue sky | outside | unspecified\n"
             "- C01 | D1 collision | unclear | Reference=clip 3 Attempt=clip 4 Expect=compare recoil")
+        with (self.root / "calibration.md").open("a") as f:
+            f.write("\n# Maker decisions none\n")
         package = self.root / "package"
         grader = package / "tests/grader"
         grader.mkdir(parents=True)
@@ -59,6 +61,71 @@ class TestCalibration(unittest.TestCase):
                                     evidence="Contact visible in other angle at 12s")
         self.review.write_text(json.dumps(draft))
         return draft
+
+    def controls(self):
+        import maker_controls as mc
+        doc = self.root / "calibration.md"
+        doc.write_text(doc.read_text().replace("decisions none", "decisions L01"))
+        inv = self.root / "maker-decisions.json"
+        inv.write_text(json.dumps({"L01": dict(source="round 1", requirement="D1", context="throw",
+                                             units="s", accepted="B2", rejected="B3",
+                                             accepted_value=.2, rejected_value=.4, pass_mark=.3)}))
+        stamps = c.sources(self.root)[3]
+        stamps[inv.name] = c.digest(inv)
+        mark = mc.fingerprint(stamps)
+        for variant, level in [("B2", 1), ("B3", 0)]:
+            (self.root / (variant + ".json")).write_text(json.dumps(dict(
+                fingerprint=mark, decision="L01", variant=variant, id="R01", level=level, why="control")))
+        row = dict(item="R01", check="catch", evidence="trial",
+                   units="s", pass_mark=.3, accepted="B2.json", rejected="B3.json")
+        self.control = self.root / "maker-controls.json"
+        self.control.write_text(json.dumps(dict(fingerprint=mark, controls={"L01": row})))
+
+    def test_inventory_required_even_when_restarting(self):
+        doc = self.root / "calibration.md"
+        doc.write_text(doc.read_text().replace("# Maker decisions none", ""))
+        self.assertIn("Missing maker", str(c.reconcile(self.root)))
+        self.controls()
+        self.assertIn("decision IDs", str(c.reconcile(self.root)))
+
+    def test_controls_bind_code_inventory_and_review(self):
+        self.controls()
+        self.assertEqual(c.reconcile(self.root), [])
+        self.ready()
+        self.assertEqual(self.check(), [])
+        path = self.root / "B3.json"
+        data = json.loads(path.read_text())
+        data["why"] = "different evidence"
+        path.write_text(json.dumps(data))
+        with self.assertRaisesRegex(ValueError, "Stale review"):
+            self.check()
+        for p in ["package/tests/grader/checks.py", "maker-decisions.json"]:
+            target = self.root / p
+            old = target.read_bytes()
+            target.write_bytes(old + b" ")
+            self.assertIn("Stale maker", str(c.reconcile(self.root)))
+            target.write_bytes(old)
+
+    def test_missing_moved_or_permissive_controls(self):
+        self.controls()
+        data = json.loads(self.control.read_text())
+        row = data["controls"]["L01"]
+        for changes, issue in [({"pass_mark": .4}, "original tolerance"), ({"item": "R09"}, "positive outcome"),
+                               ({"units": "ms"}, "units"), ({"pass_mark": None}, "original tolerance")]:
+            self.control.write_text(json.dumps(dict(data, controls={"L01": dict(row, **changes)})))
+            self.assertIn(issue, str(c.reconcile(self.root)))
+        self.control.write_text(json.dumps(dict(data, controls={})))
+        self.assertIn("cover every", str(c.reconcile(self.root)))
+        self.control.write_text(json.dumps(data))
+        self.assertEqual(c.reconcile(self.root), [])
+        p = self.root / "B3.json"
+        p.write_text(json.dumps(dict(json.loads(p.read_text()), level=1)))
+        self.assertIn("distinguish", str(c.reconcile(self.root)))
+        row["rejected"] = "B2.json"
+        self.control.write_text(json.dumps(data))
+        with self.assertRaisesRegex(ValueError, "mismatched"):
+            c.reconcile(self.root)
+
 
     def test_comparison(self):
         path = self.root / "calibration.md"

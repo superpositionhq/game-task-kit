@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import re
 import sys
+import maker_controls
 
 
 def digest(path):
@@ -68,6 +69,8 @@ def sources(task):
 def reconcile(task, score=None, review=None, draft=False, diagnostic=False):
     feedback, audit, rubric, stamps = sources(task)
     issues = [f"Open audit {key}" for key, row in audit.items() if row[1] == "open"]
+    if not diagnostic:
+        issues.extend(maker_controls.verify(task, rubric, stamps, load, digest))
     if not diagnostic:
         comparisons = {k: row for k, row in feedback.items() if re.fullmatch(r"C\d+", k)}
         if not any(row[1] != "outside" for row in comparisons.values()):
@@ -153,8 +156,16 @@ def main():
     parser.add_argument("--review", type=Path)
     parser.add_argument("--draft", action="store_true")
     parser.add_argument("--diagnostic", action="store_true")
+    parser.add_argument("--control-fingerprint", action="store_true",
+                        help="Print the private input digest for a paired control run")
     args = parser.parse_args()
+    fingerprint = vars(args).pop("control_fingerprint")
     try:
+        if fingerprint:
+            stamps = sources(args.task)[3]
+            stamps["maker-decisions.json"] = digest(args.task / "maker-decisions.json")
+            print(maker_controls.fingerprint(stamps))
+            return 0
         issues = reconcile(**vars(args))
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
         print(f"Calibration check stopped: {exc}")
