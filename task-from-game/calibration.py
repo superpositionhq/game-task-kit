@@ -82,6 +82,9 @@ def reconcile(task, score=None, review=None, draft=False, diagnostic=False):
         import review_rubric
         issues.extend(review_rubric.review(task))
         stamps[design.name] = digest(design)
+        for document in (task / "maintenance-review.json", task / "package/task.toml"):
+            if document.exists():
+                stamps[document.relative_to(task).as_posix()] = digest(document)
     elif not diagnostic:
         issues.append("Missing private rubric review. Run review_rubric.py --draft first.")
     if score is None:

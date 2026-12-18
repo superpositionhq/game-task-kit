@@ -29,8 +29,12 @@ project with the work done well. The task is the gap between them.
 | **Maintenance** (default) | A working, playable game | The same game with a feature added, a bug fixed or its art repaired | `maintenance.md` |
 | **Whole game** | An empty project | The whole game | `whole-game.md` |
 
+For maintenance, run the [T3 readiness review](maintenance.md#readiness-before-extraction)
+before task preparation or changing the game. If asked only to assess readiness, report the decision
+and stop there. Resume from the existing private copy if preparation is already underway.
+
 Make maintenance tasks unless the maker says they have been assigned a whole game. Don't offer the choice and don't
-switch by yourself. If a game has no good maintenance task in it, read `add-to-game.md`. Read only the file you need.
+switch by yourself. If no candidate is ready, follow the readiness decision before proposing additions. Read only the file you need.
 
 If there is no finished game yet, read `build-game.md` and make one first.
 
@@ -176,13 +180,17 @@ The mode's file says how to find the task and make the two ends.
 - **The maker has played this finished version and says the work is done well.** If it is simply their game as it is now,
   they already have: don't ask them to play it again. Ask only if you built or changed something in it since.
 - You know which things matter most to the maker, from their chats or from what they said when they chose the task.
-- **It asks for at least one new asset made from scratch,** if it is a feature or a whole game. `maintenance.md` and
-  `whole-game.md` say how.
+- Whole games require at least one meaningful asset from scratch. In T3, require a new asset only
+  when the requested change needs it. Check the supplied assets and offline tools for both ends.
 
 Then copy the start to `package/environment/inputs/assets/starter/` and the finished version to
 `package/solution/project/`.
 
 ## Stage 2: lock what the model gets
+
+For T3, follow the [maintenance instructions](maintenance.md#the-instructions) and the four sections
+of the supplied template. Keep the existing entry point and specify the editable copy, dependencies and
+protected behavior. No new design document is required.
 
 **The instructions**, `package/instruction.md`. Number every requirement. State what to build first while keeping all
 requirements mandatory. Give each "don't" its own paragraph. If exact controls or file formats make it long, put
@@ -201,10 +209,10 @@ in-game time rules and the direction to export working versions throughout devel
 leave it out.
 
 **What is supplied**, `environment/inputs/assets/supplied.md`. The model must work without downloads. Everything it needs comes with
-the task, except the asset it is asked to make. It may use every asset and animation it is given. List them all, from the project's `assets.md` and what the
+the task, except any assets explicitly requested for creation. It may use every asset and animation it is given. List them all, from the project's `assets.md` and what the
 maker made: what it is, where it is, where it came from with its licence, and whether the model may replace it. One row
 can cover a folder if everything in it has the same answers. Say "may not be replaced" only for what the task or the
-checker depends on, and say why. Don't list the asset it has to make: say in the instructions that it isn't supplied.
+checker depends on, and say why. Identify any requested original assets separately in the instructions.
 
 **Write the play before reading out constants.** For every quantity, ask whether two equally good games could
 differ here. If so, describe the outcome instead. Default to relative placement, visible cues, reach and pace.
@@ -320,6 +328,10 @@ proves their measurements. Preserve the first review, including the maker's qual
 For a requested retrospective use a private revision starting here. Preserve earlier locks, reuse valid
 captures and keep the new results separate from any scored attempt.
 
+For T3, also run the [matched maintenance review](maintenance.md#matched-maintenance-review).
+The private review helper reads package/task.toml and creates maintenance-review.json alongside
+rubric-review.json for T3 tasks. Keep both outside the package.
+
 Before writing each check, [map the outcome and its evidence](checker.md#design-the-outcome-before-the-check).
 Trace each material requirement to a player or delivery outcome, nest its observations and controls,
 and decide what partial success means. Keep the map in the existing private review. Confirm the
@@ -433,6 +445,12 @@ and any demonstrated limitations in the report. Keep reviews outside the solver 
 **Don't test it again if nothing changed.** The full checks in stage 4 were already made from an unzipped copy. Make the final
 zip, unzip it somewhere new, and run `grade.py --same-as <the copy that was checked>` in it. If the files are the same, it is
 proved. If not, it names them: redo only what `--status` says they touch.
+
+For T3, extend evidence/README.md with the two version identifiers, setup, dates and locations,
+normal entry and target level, actions, expected and observed changes and preserved behavior. Link
+each outcome to matched records and clean reopen and rebuild logs. Keep the editable starter under
+environment/inputs/assets/starter. This kit supplies the completed editable expert project in
+solution/project. Link it once. Keep solver action traces separate from gameplay video and expert proof.
 
 The results in `evidence/` must come from the files you send. Put the maker's recording from the first review there too, as
 `playthrough.mp4` (in admin mode, the checker's video). If the finished version has changed since, ask them to record it
