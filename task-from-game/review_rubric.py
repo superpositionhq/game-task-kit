@@ -16,6 +16,11 @@ def clean(value):
     return " ".join(value.lower().split()) if isinstance(value, str) else ""
 
 
+FIELDS = ("outcome", "independence", "scale_reason", "evidence", "requirement",
+          "scoring_rule", "missing_evidence")
+EMPTY = {"", "todo", "tbd", "n/a", "?", "-"}
+
+
 def review(task, draft=False):
     source = task / "package/tests/rubric.json"
     path = task / "rubric-review.json"
@@ -53,16 +58,24 @@ def review(task, draft=False):
             issues.append(f"{key} invalid type or levels")
         stamp = hashlib.sha256(json.dumps([item, key in judged], sort_keys=True).encode()).hexdigest()
         entry = dict(stamp=stamp, description=text, scale=mode, flags=flags, outcome="",
-                     independence="", scale_reason="", evidence="", decision="open")
+                     independence="", scale_reason="", evidence="", decision="open",
+                     requirement="", observations=[], scoring_rule="", missing_evidence="", partial_case="")
         prior = saved.get(key, {})
         if prior.get("stamp") == stamp:
-            for field in ("outcome", "independence", "scale_reason", "evidence", "decision"):
-                entry[field] = prior.get(field, "")
+            for field in (*FIELDS, "observations", "partial_case", "decision"):
+                entry[field] = prior.get(field, entry[field])
         current[key] = entry
-        if entry["decision"] != "verified" or any(
-                clean(entry[field]) in {"", "todo", "tbd", "n/a", "?", "-"}
-                for field in ("outcome", "independence", "scale_reason", "evidence")):
-            issues.append(f"{key} review missing, stale or unresolved. " + " · ".join(flags))
+        observations = entry["observations"]
+        names = [clean(v) for v in observations] if isinstance(observations, list) else []
+        missing = [field for field in FIELDS if clean(entry[field]) in EMPTY]
+        if not names or set(names) & EMPTY or len(set(names)) != len(names):
+            missing.append("observations (distinct nonempty list)")
+        if mode == "binary" and len(names) > 1 and clean(entry["partial_case"]) in EMPTY:
+            missing.append("partial_case for multi-observation binary")
+        if missing:
+            entry["decision"] = "open"
+        if entry["decision"] != "verified":
+            issues.append(f"{key} review missing, stale or unresolved. " + " · ".join(missing + flags))
         outcome = clean(entry["outcome"])
         if outcome and outcome in seen:
             issues.append(f"{key} repeated outcome. Check for duplicate credit or penalty.")
