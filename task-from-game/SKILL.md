@@ -5,6 +5,27 @@ description: Turns a working Unreal game into hard tasks that test an AI coding 
 
 # Make a task from a game
 
+## First rule for every task — keep evaluation private
+
+Write every developer-facing file as a normal game development assignment. This applies to
+T1, T2 and T3, including existing drafts and revisions. Never paste this authoring guide into
+the assignment. The developer needs to know what to build, preserve and deliver. Keep the
+fact that this is an RL task or benchmark, model identities, scoring, penalties, pass marks,
+rubrics, judges, hidden cases, probes, test routes and measurement tolerances private.
+Do not hint at them through warnings, filenames, comments, sample data or examples.
+
+State every required outcome and constraint fairly. Include real gameplay numbers, required
+interfaces, offline rules and paths. Describe ordinary play and reproduction steps from the
+player's perspective. For maintenance, identify protected behavior and any exact tuning that
+must remain unchanged by referring to the supplied starter. Keep the method for comparing
+implementations private. Never turn an unpublished expectation into a scoring requirement.
+
+Before sharing a draft, launching a solver or packaging, review the complete developer view,
+including the brief, attached documents, starter source and comments, asset notes, filenames
+and archive contents. Run `grade.py --check-text` and inspect the files it cannot read.
+Ask whether each detail helps a developer implement, reproduce or deliver the change.
+Move evaluation-only details to private author notes or the verifier. Recheck after edits.
+
 You are helping a game maker whose game works and is good to play. Turn it into a task, prove the task works, test it on
 two models and pack it. You do the technical work; they play, judge and decide.
 
@@ -233,7 +254,7 @@ values in the public files. For each retained sentence set `kind` to `rule`, `in
 launcher refuses missing or stale decisions. This scan cannot judge intent or find every number. Also review
 quantities written in words, other public files and all proposed observations in `checks.md`.
 
-**Never tell the model how it is marked.** It gives the answer away and makes the task far too easy. This goes for
+**Apply the first rule again at Stage 2.** Review
 everything the model gets: the instructions, a design document, `supplied.md`, the notes on the pictures, and any document
 inside the starting project.
 
@@ -261,7 +282,8 @@ before a model run.
 
 **Lock it when:**
 
-- `--check-text` passes, and no line it lists is a tolerance, a pass mark or a limit from a check.
+- `--check-text` passes. The fresh reader sees only a development brief and its inputs. Resolve all
+  disclosures, including references to evaluation in starter files, before approval.
 - `python review_numbers.py --task <task folder>` passes. Have the fresh reader challenge retained precision
   before seeing private reasons. For each disputed value, describe a fair alternative and how the check accepts
   it, or identify the explicit rule it would break. Resolve disagreements before asking the maker to sign off.
@@ -438,6 +460,9 @@ from the same game.
 
 `package/` is the Harbor format for Windows. Keep its names exactly. Fill in the `task.toml` fields marked `FILL` and
 leave the others.
+
+Repeat the developer-view privacy review on the unpacked candidate. Confirm only the intended
+instructions and inputs are visible to the developer. Keep private grading files out of those paths.
 
 For judged items include the private Sol adapter, policy, prompts and manifest in `tests/grader/`.
 You can assemble and test a private Harbor-format candidate while the live route is being provisioned.

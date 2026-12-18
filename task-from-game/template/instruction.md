@@ -3,7 +3,8 @@
 ## 1. Baseline
 
 **D01.** FILL in the starter version, default entry, target map, initial state and permitted edits.
-Keep the original inputs unchanged. FILL in protected files or settings where applicable.
+Keep the original inputs unchanged. Preserve existing gameplay, controls, tuning parameters and
+balance unless the requested change requires otherwise. FILL in any exceptions or protected files.
 
 ### Supplied files
 
@@ -28,7 +29,7 @@ State what is unavailable and whether modifying a supplied asset is allowed.
 Keep the existing challenge and normal amount of activity. FILL in what that means in this game.
 The change must introduce no visible defects in normal play. Fix existing defects only where requested.
 
-## 3. Verification
+## 3. Verification in play
 
 **D04.** FILL in how to reach the target from normal play, act, observe intermediate state and
 consequences, reset and retry. Include the important boundary or interruption.
@@ -43,11 +44,9 @@ Keep the project editable, independently buildable and playable from the origina
 
 Blender 5.2, and Python with NumPy, SciPy and Pillow, are installed. Nothing else is supplied.
 
-There is no internet. Download nothing. A run that does is void.
+Work offline. Do not download anything.
 
 Deliver the complete project at `C:\workspace\exports\project\`, with its project file still called `UEGame.uproject`. `Binaries`,
 `Intermediate`, `Saved` and `DerivedDataCache` may be left out.
 
-Only what is in that folder counts, so put a copy there whenever something works, not only at the end.
-
-Handing back the starting project unchanged scores 0.
+Update the exported project whenever a feature works. Hand back the complete working project in that folder.

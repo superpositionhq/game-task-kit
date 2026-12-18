@@ -148,6 +148,12 @@ of public inputs, remove their mentions and refresh the asset inventory and inst
 
 Distinguish the following four sections.
 
+Keep the four sections developer-facing. In Verification, give normal gameplay steps and the
+expected player experience. Exclude the private test plan, scoring consequences and checker logic.
+For example, “Preserve the existing controls, combat tuning and balance unless the requested change
+requires otherwise.” Name exceptions and new controls. A reference to the editable starter can
+define exact values without repeating them. Spell out any changed settings.
+
 1. **Baseline.** Name the version, read-only starter, working copy, map, initial state, normal controls,
    allowed edits and protected behavior. Identify the reported defect and its impact when applicable.
 2. **Change.** Describe the trigger, target, prerequisites, priority, costs, feedback, limits and

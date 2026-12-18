@@ -41,17 +41,11 @@ animation, sound and interface picture yourself, and take out the line about `su
 You may also use what comes with Unreal Engine, such as its font and basic shapes. Blender 5.2, and Python with NumPy, SciPy
 and Pillow, are installed.
 
-Nothing else is supplied. There is no internet. Download nothing; a run that does is void.
+Nothing else is supplied. Work offline. Do not download anything.
 
 ## What to hand back
 
 A copy of the whole project at `C:\workspace\exports\project\`, with its project file still called `UEGame.uproject`. `Binaries`,
 `Intermediate`, `Saved` and `DerivedDataCache` may be left out.
 
-Only what is in that folder counts, so put a copy there whenever something works, not only at the end.
-
-Handing back the starting project unchanged scores 0.
-
-## How the game is checked
-
-FILL: what is built, what is played and what is looked at, in plain words.
+Update the exported project whenever a feature works. Hand back the complete working project in that folder.

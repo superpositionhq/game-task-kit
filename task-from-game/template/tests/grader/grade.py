@@ -13,7 +13,7 @@
   grade.py --check-rubric       validate rubric.json and exact check coverage
   grade.py --same-as <folder>   name every file that differs from another copy of the package (evidence is left out)
   grade.py --check-assets       find assets the package uses but doesn't hold, and supplied ones that aren't listed
-  grade.py --check-text         refuse tolerances and pass marks in what the model is given (from the package folder)
+  grade.py --check-text         check public documents for evaluation disclosures (from the package folder)
 
 Exit 0: a score was written. Exit 2: the PC, Unreal or this checker failed; there is no score.
 """
@@ -145,6 +145,21 @@ def total(items, levels):
 UNIT = r"(%|percent|mm|cm|centimet\w+|m|met(er|re)s?|units?|uu|degrees?|°|pixels?|px|frames?|ms|milliseconds?|s|seconds?)(?![\w])"
 AMOUNT = r"(\d[\d.,]*|half|an?|one|two|three|four|five|ten)( an?)?[ -]?"
 TELLS = re.compile(r"toleranc|pass[- ]marks?\b|margins? of error|error margin", re.I)
+# Match evaluation context. Ordinary gameplay points, rewards and time limits are legitimate.
+DISCLOSURE = re.compile(
+    r"\b(?:RL|reinforcement[- ]learning|AI|LLM|model|agent|coding)[- ]+(?:benchmark|evaluation task)\b"
+    r"|\b(?:RL|reinforcement[- ]learning) task\b|\b(?:hidden|secret|private|held[- ]out) (?:tests?|probes?|grader|verifier|rubric)\b"
+    r"|\b(?:this|the) (?:is (?:an? )?)?benchmark (?:task|evaluates|tests|measures)\b"
+    r"|\b(?:your (?:work|solution|submission|implementation)|submissions?) (?:will be|is|are) (?:graded|evaluated|scored)\b"
+    r"|\b(?:grading|evaluation|scoring) (?:rubric|harness|criteria|weights?)\b"
+    r"|\b(?:automated|automatic|external|our|the) (?:grader|verifier)\b"
+    r"|\b(?:LLM|AI|model)[- ]+(?:as[- ]+(?:a[- ]+)?)?judge\b"
+    r"|\b(?:reward\.json|rubric\.json|grade\.py|tests[/\\]grader)\b"
+    r"|\b(?:starting project|starter|submission|project) (?:unchanged )?(?:scores?|earns?|gets?) (?:0|zero|no credit)\b"
+    r"|\ba run (?:that [^.!?]{1,60} )?is void\b|\bhow (?:the|your) (?:game|work|submission) (?:is|will be) (?:checked|graded|scored)\b",
+    re.I)
+REVIEW = re.compile(r"\b(?:benchmark|rubric|verifier|grader|test harness|test seeds?|evaluation|pass threshold|"
+                    r"partial credit|full credit|evaluated|graded|deductions?|judge prompt)\b", re.I)
 MIGHT_TELL = re.compile(r"±|\+/-|plus or minus|give or take|\b(differ|vary|deviate|be off|be out) by (up to|at most|no more "
                         r"than|less than) |\b(within|to within|at least|at most|no more than|no less than|less than|more than|under|over|up to|"
                         r"closer than|accurate to)( about)? " + AMOUNT + UNIT, re.I)
@@ -165,17 +180,19 @@ def words(path):
 def told(root):
     """Where any document the model gets says how it is marked: (certain, possible, documents this can't read).
 
-    That is the instructions and every document in the inputs, with those inside the starting project. Its code, settings
-    and data are left out, and what a plugin's own documents say is only ever listed."""
+    Inspect public documents and flag possible leaks in source and settings for manual review.
+    Third-party plugin documents are advisory so legitimate engine terminology stays usable."""
     inputs, certain, possible, unread = root / "environment" / "inputs", [], [], []
     for p in [root / "instruction.md"] + sorted(inputs.rglob("*")):
         rel, kind = p.relative_to(root), p.suffix.lower()
         in_game = "starter" in rel.parts
-        if not p.is_file() or BUILT & set(rel.parts) or (in_game and kind in {".csv", ".json", ".yaml", ".yml"}):
+        review_only = kind in {".cpp", ".h", ".hpp", ".inl", ".cs", ".ini", ".py", ".ps1", ".bat", ".toml"} or (
+            in_game and kind in {".csv", ".json", ".yaml", ".yml"})
+        if not p.is_file() or BUILT & set(rel.parts):
             continue
         if kind in CANT_READ:
             unread.append(rel.as_posix())
-        if kind not in DOCUMENTS:
+        if kind not in DOCUMENTS and not review_only:
             continue
         try:
             raw = words(p)
@@ -183,7 +200,11 @@ def told(root):
             unread.append(rel.as_posix())
             continue
         text = re.sub(r"\s", " ", raw)  # the same length, so places match; a sentence can run over two lines
-        for pattern, into in ((TELLS, possible if "Plugins" in rel.parts else certain), (MIGHT_TELL, possible)):
+        target = possible if "Plugins" in rel.parts else certain
+        patterns = [(DISCLOSURE, possible if review_only else target), (REVIEW, possible)]
+        if not review_only:
+            patterns.extend([(TELLS, target), (MIGHT_TELL, possible)])
+        for pattern, into in patterns:
             for m in pattern.finditer(text):
                 around = text[max(0, m.start() - 60):m.end() + 40].strip()
                 into.append(f'{rel.as_posix()}, line {raw.count(chr(10), 0, m.start()) + 1}: "...{around}..."')
@@ -197,14 +218,15 @@ def check_text(root):
     if unread:
         say("This can't open these, so read them yourself, or turn them into .md files:\n  " + "\n  ".join(unread))
     if possible:
-        say("Read each of these. A rule of the game stays, with its number; how close is close enough comes out:\n  " + "\n  ".join(possible))
+        say("Review these lines for leaked evaluation details. Keep genuine gameplay rules and interface requirements:\n  " + "\n  ".join(possible))
     if certain:
         print("\nSTOPPED: the model would be told how its work is marked.\n\nWhere:\n  " + "\n  ".join(certain) +
-              "\n\nWhy it matters: a tolerance or a pass mark gives the answer away and makes the task far too easy."
-              "\nWhat to do: say what should happen instead, without the number. If a check isn't fair without it, loosen or "
-              "drop the check. If it is really a rule of the game, keep its number and use another word.\nTell the maker now: which file, which line, why, and the new wording.\n", flush=True)
+              "\n\nWhy it matters: the developer can see private evaluation details."
+              "\nWhat to do: move those details into private notes. Keep gameplay and delivery requirements "
+              "in the brief. Review the flagged lines and rerun the text check."
+              "\nTell the maker which files and lines needed correction and why.\n", flush=True)
         return 2
-    say("no tolerance or pass mark found" + (", apart from what is listed above" if possible or unread else ""))
+    say("no blocking evaluation disclosures found" + (", apart from what is listed above" if possible or unread else ""))
     return 0
 
 
