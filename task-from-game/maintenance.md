@@ -7,6 +7,44 @@ game: the obvious change breaks something else.
 fail: traffic jams at the bridges, harvesters that never reach the refinery, or so few vehicles that nothing ever meets.
 It was seven scored items, and it was hard.
 
+## Readiness before extraction
+
+Start with the maker's current goal, existing task notes, play evidence and actual project history.
+For a check-in, work read-only. No setup, new gameplay, tags, builds, trials or lock is needed to
+offer a preliminary assessment. Reuse clean builds already underway. Preserve unrelated work and
+earlier tasks. If an endpoint cannot be verified yet, say exactly what is unproven.
+
+Identify the smallest coherent player-facing change worth assigning. Compare the full feature with
+a narrower version when the branch spans multiple systems. A larger scope is appropriate when the
+parts jointly deliver one experience. Avoid assembling unrelated work or splitting by commit count.
+Record the candidate baseline and finished snapshots, including uncommitted or external assets that
+matter. Check that the change can be isolated without removing the systems that make it meaningful.
+
+Answer five questions using observed facts, with a concrete uncertainty wherever evidence is thin.
+
+1. Is the before version a playable, editable game with the required entry and protected behavior?
+2. Is there a genuine new behavior or reproducible defect with one primary focus? What can a player
+   do or observe afterwards that they couldn't before? For a repair, what valid behavior must survive?
+3. What makes this substantive? Identify a credible shortcut, the dependency or difficult boundary it
+   misses, and the play that exposes it. Visual and structural repairs can supply that challenge.
+4. Can an independent solver complete the change offline with the supplied assets, tools and time?
+   Account for clean build time, asset permissions, setup, available space and test time.
+5. Can the grader reproduce the difference, observe intermediate state and distinguish a valid
+   alternative and a regression? Name a short matched play and an unaffected control.
+
+Give one decision and its evidence. Distinguish suitability from a proven difficulty score.
+
+- **Ready to extract** — proceed within the requested scope. Validate both endpoints before lock.
+- **Promising, evidence missing** — identify the smallest check that would settle it. If extraction
+  is authorized, run available checks, preserve results and reassess. Don't inflate the task.
+- **Too broad** — propose a coherent boundary with a playable starting state and reassess it.
+- **Not enough yet** — stop extraction. Explain the actual shortfall, the smallest natural improvement
+  or next milestone, and what would warrant another look. Do not invent a defect, force an asset,
+  silently build extra gameplay or start a solver. Revisit only when evidence or scope changes.
+
+No line count, commit count, number of systems or new asset establishes readiness. Keep any assessment
+in existing private notes. Respect a requested check-in even if other modes normally proceed automatically.
+
 ## Find it in how the game was made
 
 Look in the Codex sessions for this game's folder (`%USERPROFILE%\.codex\sessions`) and the git history, play the game,
@@ -25,8 +63,7 @@ trouble, one-place fixes that are obvious from the code, and anything that can b
 feature that sits beside the others without touching them is usually too easy.
 
 Show the maker **at most three**, best first. For each: what a player sees, what makes it hard and the evidence, the
-shortcut a weak model would take, and how you would check it. They choose. If none is good, read `add-to-game.md`: one
-weak task is worse than none.
+shortcut a weak model would take, and how you would check it. They choose. If none is good, report the shortfall. Use `add-to-game.md` only when further development is requested.
 
 ## Make the two ends
 
@@ -45,17 +82,15 @@ You may edit the game for the sake of the task. Either end can move:
   fix.
 - Both ends differ only in the task. Take every other fix to both.
 
-**Too easy?** Deepen it before you look for another. Add something the change has to live with: more units at once, a
+**Too easy?** Stop and reassess. If further development is requested, consider deepening it. Add something the change has to live with: more units at once, a
 second place where it has to work, saving and loading it, the computer players using it too. Change what a player has to
 weigh up. More of the same thing is only more work. Never make the text vaguer.
 
 ## An asset made from scratch
 
-**A feature asks for at least one new asset** that the model makes itself: a model, an animation, a sound or an effect. It
-makes the task harder, because the model has to make something good and then get it working in the game.
-
-**Supply everything it needs except that asset.** For example, the game comes with its characters, animations and scenery,
-and the task is to add a grappling hook: the model makes the hook, and uses the rest as it is.
+Prefer meaningful original asset work when it belongs to the feature. A systems, integration or
+repair task can be substantial using only existing assets. Do not require an unrelated prop. Where
+the task needs a new asset, supply the dependencies and leave its creation to the solver.
 
 - **The feature has to need it,** and a player sees or hears it doing its job: a bridge that units cross, a tackle that
   meets the ball. Something placed beside the game doesn't count.
@@ -88,17 +123,61 @@ Check all of these, in the running game:
 Play the start and the finished version with the same level, action and cameras, and measure the difference. Add fixed
 cameras on the fault to both.
 
+For structural repairs compare seams, normals, silhouette, intended contact, collision and travel
+through motion and applicable LOD changes. For rigging inspect reference pose, joint axes, weight
+influences, shape through extreme bends and twists, blends and return to rest. Retest shared sockets,
+attachments and Animation Blueprints after reopening. Score defect removal under requirements, distinct
+motion or silhouette quality under presentation and compatibility under engineering. Count each once.
+
 ## The instructions
 
-Four parts. Number the requirements D01, D02 and so on, straight through all four:
+Use development_type = "T3" and requirement_form = "not_applicable". Number the public requirements
+from D01 continuously. Use one primary focus. Distinguish the following four sections.
 
-1. **The game as it is.** What it is, how to start it, and three to five things that work today and have to keep working.
-2. **The change.** For a bug or an art fault: exactly how to make it happen, what is wrong, and what should happen instead. For a feature:
-   what it does, what it costs, what the player sees, and how to undo or leave it.
-3. **What has to survive.** The situations that will be played again. If a file or a setting must not be touched, name it.
-4. **What to hand back.** The whole project, how it is started, and that the work is done on a copy.
+1. **Baseline.** Name the version, read-only starter, working copy, map, initial state, normal controls,
+   allowed edits and protected behavior. Identify the reported defect and its impact when applicable.
+2. **Change.** Describe the trigger, target, prerequisites, priority, costs, feedback, limits and
+   recovery. For a repair give reproduction steps, actual and expected results and a nearby valid case.
+3. **Verification.** Explain how to reach the situation, act, observe results, reset and retry. State
+   the existing behavior, restrictions and challenge that must survive. Avoid private detector details.
+4. **Delivery.** Specify the engine family, platform, required plugins, offline dependencies and
+   complete editable export. Keep the original entry point. No separate new GDD is required.
 
-Say how it will be checked, and that the normal amount of everything has to be there: emptying the road is not a fix.
+## Matched maintenance review
+
+In Stage 3, compare the starter, completed project and later the attempt from equivalent states.
+Keep seed, level, inputs, camera and settings comparable. Use corresponding actions if timing differs.
+For each change observe the initial condition, trigger, intermediate state, affected target, visible result
+and a downstream action that consumes it. Check the feature-off state, repetition, interruption and
+retry where relevant. For fixes repeat the original fault and a nearby valid action. Include a control
+that delivers the change but damages protected behavior. Detect inherited faults separately.
+
+Select only relevant integration checks. For shared resources, trace ownership and simultaneous events.
+For navigation, change a route or target. For events and callbacks, remove, reuse or cancel an object
+and check for stale side effects. Check Blueprint and C++ calls, referenced assets, map loading,
+effective defaults and instance overrides where affected. Test real process restarts and old saves
+only when relevant. Reopen both editable copies and clean-build without local caches. Verify default
+entry and affected level, recovery, stability and logs. Match hardware, settings, workload and sampling
+when checking stated performance targets. Never invent a threshold or require one implementation.
+
+During Stage 4 run `python review_rubric.py --task <task folder> --draft`. In the private
+maintenance-review.json choose kind feature, bugfix, mesh_repair or rig_repair. Record one focus,
+exact versions or source manifest hashes including assets, matched setup, edit boundaries and protected
+behaviors. Fill the integration, boundary, recovery, clean rebuild and evidence fields with results
+or precise evidence references. Explain any inapplicable subcase. Set decision to verified only after
+inspection. Refresh the draft after setting the scope and before signing off individual rows.
+
+For every rubric-review.json row record starter_observation, reference_observation and contrast_control.
+Use the same stimulus for both observations. Cite the near miss or independently broken control.
+For each positive row show the added value beyond the starter. For each negative row identify the
+formerly working behavior and demonstrate a regression. A missing change loses change credit only.
+Keep the kit's zero starter rule and deterministic deductions. Do not turn an inherited defect or
+an unobservable event into a deduction. Record an unresolved visual regression in the audit when a
+reliable allowed check is missing. Reconcile the attempt separately during Stage 5.
+
+Run the review again without --draft and the normal calibration check. The helper checks record
+structure and flags changed inputs. It cannot establish that gameplay occurred or that all assets
+match a commit. Verify source manifests and inspect the evidence. Keep these records private.
 
 ## What the checker has to do
 

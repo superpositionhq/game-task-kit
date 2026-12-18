@@ -29,6 +29,8 @@ def review(task, draft=False):
         raise ValueError("Expected rubric items")
     saved = json.loads(path.read_text(encoding="utf-8-sig")) if path.exists() else {}
     current, issues, seen = {}, [], set()
+    import t3_review
+    context = t3_review.inspect(task, draft, issues)
     manifest = source.parent / "grader/sol_items.json"
     judged = set()
     if manifest.exists() or (source.parent / "grader/visual_judge.py").exists():
@@ -64,10 +66,24 @@ def review(task, draft=False):
         if prior.get("stamp") == stamp:
             for field in (*FIELDS, "observations", "partial_case", "decision"):
                 entry[field] = prior.get(field, entry[field])
+        if context is not None:
+            weight = item.get("weight")
+            if type(weight) is not int or weight not in (10, 7, 3, -3, -7, -10):
+                raise ValueError(f"{key} invalid T3 weight")
+            entry["role"] = "requested change" if weight > 0 else "regression"
+            entry["context"] = hashlib.sha256(json.dumps(context, sort_keys=True).encode()).hexdigest()
+            for field in t3_review.ROW_FIELDS:
+                entry[field] = prior.get(field, "") if prior.get("stamp") == stamp else ""
+            if prior.get("context") != entry["context"] or prior.get("role") != entry["role"]:
+                entry["decision"] = "open"
         current[key] = entry
         observations = entry["observations"]
         names = [clean(v) for v in observations] if isinstance(observations, list) else []
         missing = [field for field in FIELDS if clean(entry[field]) in EMPTY]
+        if context is not None:
+            missing.extend(k for k in t3_review.ROW_FIELDS if clean(entry[k]) in EMPTY)
+            if clean(entry["starter_observation"]) == clean(entry["reference_observation"]) and weight > 0:
+                missing.append("distinct evidence of the requested change")
         if not names or set(names) & EMPTY or len(set(names)) != len(names):
             missing.append("observations (distinct nonempty list)")
         if mode == "binary" and len(names) > 1 and clean(entry["partial_case"]) in EMPTY:
