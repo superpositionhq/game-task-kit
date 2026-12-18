@@ -7,6 +7,7 @@ runs out is written down as not met and the play goes on: one missed control cos
 as play.py; the status file is status.jsonl beside the output folder, and what was waited for is in waits.jsonl there.
 """
 import json
+import math
 import os
 import sys
 import tempfile
@@ -21,6 +22,7 @@ os.environ.setdefault("REAL_INPUT_GPU", "")  # any NVIDIA card; set here, becaus
 import play  # noqa: E402
 from grade import rows_of  # noqa: E402
 from desktop_guard import Desktop, Interrupted, NO_UDP  # noqa: E402
+import focus_probe  # noqa: E402
 
 guard = None
 
@@ -32,7 +34,7 @@ def load_timeline(path):
     """Rows timed from the last wait become rows on one clock. The tool's own checks still read every other row."""
     out, base, last = [], 0.0, 0.0
     for at, action, *values in json.loads(Path(path).read_text(encoding="utf-8")):
-        if not isinstance(at, (int, float)) or at < last:
+        if not isinstance(at, (int, float)) or not math.isfinite(at) or at < last:
             raise ValueError("times go up, and start again at 0 after a wait")
         last = at
         if action == "wait":
@@ -45,8 +47,10 @@ def load_timeline(path):
             base, last = base + at, 0.0
     with tempfile.TemporaryDirectory() as folder:
         plain = Path(folder) / "timeline.json"
-        plain.write_text(json.dumps([row for row in out if row[1] != "wait"]), encoding="utf-8")
+        plain.write_text(json.dumps([row for row in out if row[1] not in ("wait", "focus_loss")]), encoding="utf-8")
         real["load_timeline"](plain)
+    if any(row[1] == "focus_loss" for row in out):
+        clock["limits"] += sum(focus_probe.validate(out)) + 2
     return out
 
 
@@ -69,6 +73,14 @@ def wait_until(target, game, video=None):
 def act(action, values, window, out):
     if guard:
         guard.check()
+    if action == "focus_loss":
+        if not guard or guard.hwnd != int(window):
+            raise Interrupted("focus probe requires the guarded game")
+        start = time.monotonic()
+        evidence = focus_probe.transfer(guard, values[0])
+        (Path(out) / "focus-loss.json").write_text(json.dumps(evidence), encoding="utf-8")
+        clock["late"] += time.monotonic() - start
+        return
     if action != "wait":
         return real["act"](action, values, window, out)
     wanted, limit = values

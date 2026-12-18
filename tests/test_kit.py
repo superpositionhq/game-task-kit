@@ -399,6 +399,18 @@ class Waits(unittest.TestCase):
             play.act(action, values, "1", self.dir / "window")
         return [(a, t - origin) for a, t in play.SENT], self.w.rows_of(self.dir / "waits.jsonl")
 
+    def test_controlled_focus_row(self):
+        from unittest.mock import Mock, patch
+        self.w.guard = Mock(hwnd=1)
+        out = self.dir / "window"
+        out.mkdir()
+        with patch.object(self.w.focus_probe, "transfer", return_value={"samples": 16}) as transfer:
+            sent, _ = self.replay([[0, "focus_loss", .5], [.01, "shot", "back"]])
+            transfer.assert_called_once_with(self.w.guard, .5)
+        self.assertEqual([a for a, _ in sent], ["shot"])
+        self.assertEqual(json.loads((out / "focus-loss.json").read_text()), {"samples": 16})
+        self.assertGreaterEqual(self.w.clock["limits"], .5)
+
     def test_the_shared_tool_still_works_as_expected(self):
         source = (Path(SHARED) / "win_real_input/play.py").read_text(encoding="utf-8")
         for line in ("events = load_timeline(args.timeline)", "for at, action, *values in events:",
