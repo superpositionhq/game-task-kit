@@ -83,17 +83,27 @@ def invoke(item, request, images, folder):
     config = json.loads(os.environ["SOL_RUNNER_CONFIG"])
     policy = json.loads(POLICY.read_bytes())
     key = item["id"]
-    envelope = dict(protocol=1, run=config["run"], package=config["package"], item=key,
+    check(policy["protocol"] == 2, "Three-reading Sol policy required")
+    envelope = dict(protocol=2, run=config["run"], package=config["package"], item=key,
                     request=request, images=[base64.b64encode(data).decode("ascii") for data in images])
     body = encode(envelope)
-    receipt = post(config["bucket"], body, config["deadline"])
-    check(receipt["digest"] == hashlib.sha256(body).hexdigest()
-          and receipt["effort"] == policy["effort"] and receipt["policy"] == hashlib.sha256(encode(policy)).hexdigest()
-          and receipt["model"] in ("gpt-6.1-sol", "gpt-6.1-sol-2026-09-29")
-          and receipt["request_id"] not in _seen and receipt["protocol"] == 1
-          and receipt["output_limit"] == "provider-default", "Sol receipt mismatch")
-    _seen.add(receipt["request_id"])
-    (folder / "provider.json").write_bytes(encode(receipt))
-    decision = json.loads(receipt["original_decision"])
-    check(set(decision) == {"sufficient", "level", "reason"}, "Invalid Sol response")
-    return dict(model="GPT-6.1 Sol", request_id=receipt["request_id"], **decision)
+    batch = post(config["bucket"], body, config["deadline"])
+    (folder / "provider.json").write_bytes(encode(batch))
+    check(batch.get("protocol") == 2 and isinstance(batch.get("readings"), list)
+          and len(batch["readings"]) == 3, "Sol receipt mismatch")
+    records = []
+    for receipt in batch["readings"]:
+        check(receipt["digest"] == hashlib.sha256(body).hexdigest()
+              and receipt["effort"] == policy["effort"]
+              and receipt["policy"] == hashlib.sha256(encode(policy)).hexdigest()
+              and receipt["model"] in ("gpt-6.1-sol", "gpt-6.1-sol-2026-09-29")
+              and receipt["request_id"] not in _seen and receipt["protocol"] == 2
+              and receipt["output_limit"] == "provider-default"
+              and re.fullmatch("[a-f0-9]{64}", receipt["wire_sha256"])
+              and receipt["wire_sha256"] == batch["readings"][0]["wire_sha256"]
+              and receipt["model"] == batch["readings"][0]["model"], "Sol receipt mismatch")
+        _seen.add(receipt["request_id"])
+        decision = json.loads(receipt["original_decision"])
+        check(set(decision) == {"sufficient", "level", "reason"}, "Invalid Sol response")
+        records.append(dict(model="GPT-6.1 Sol", request_id=receipt["request_id"], **decision))
+    return records

@@ -30,6 +30,20 @@ class Client(unittest.TestCase):
             return judge.evaluate(self.item, [(0, self.image)], self.root)
         return judge.run_check(self.item, check, {}, {"R08"})
 
+    def test_consensus(self):
+        def votes(*levels):
+            return [dict(model="GPT-6.1 Sol", request_id=str(i), reason=f"frame {i}",
+                         sufficient=True, level=v) for i, v in enumerate(levels)]
+        rows = votes(.75, .5, .75)
+        self.assertEqual(judge.consensus(rows, expected=.75), rows[0])
+        self.assertEqual(judge.consensus(votes(0, .25, 0))["level"], 0)
+        with self.assertRaisesRegex(ValueError, "anchor"):
+            judge.consensus(rows, expected=.5)
+        for invalid in (votes(.25, .75, .75), votes(1, 1), votes(0, 0, 0, 0),
+                        [rows[0], rows[0], rows[1]], votes(.75, True, .75)):
+            with self.assertRaises(ValueError):
+                judge.consensus(invalid)
+
     def test_missing_route(self):
         with patch.dict(os.environ, {}, clear=True), self.assertRaisesRegex(RuntimeError,"No approved"):
             self.call()
@@ -54,11 +68,11 @@ class Client(unittest.TestCase):
             self.assertEqual(sent["run"],self.config["run"])
             self.assertEqual(sent["item"],"R08")
             self.assertFalse(any(b in body for b in (b"max_output_tokens",b"max_completion_tokens")))
-            return dict(digest=hashlib.sha256(body).hexdigest(), protocol=1,
+            return dict(protocol=2, readings=[dict(digest=hashlib.sha256(body).hexdigest(), protocol=2, wire_sha256="a"*64,
                         policy=hashlib.sha256(client.encode(policy)).hexdigest(),
-                        model="gpt-6.1-sol", request_id="fixture", effort=policy["effort"],
+                        model="gpt-6.1-sol", request_id=f"fixture-{i}", effort=policy["effort"],
                         output_limit="provider-default",
-                        original_decision=json.dumps(dict(sufficient=True,level=.5,reason="Frame 0")))
+                        original_decision=json.dumps(dict(sufficient=True,level=.5,reason="Frame 0"))) for i in range(3)])
         with patch.dict(os.environ,SOL_RUNNER_CONFIG=json.dumps(self.config)), \
                 patch.object(client,"post",reply), patch.object(client,"_seen",set()):
             self.assertEqual(self.call()[0],.5)
@@ -66,7 +80,7 @@ class Client(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,"receipt mismatch"):
                 self.call()
         with patch.dict(os.environ,SOL_RUNNER_CONFIG=json.dumps(self.config)), \
-                patch.object(client,"post",lambda *args:dict(reply(*args),digest="unrelated")), \
+                patch.object(client,"post",lambda *args:dict(reply(*args), readings=[])), \
                 self.assertRaisesRegex(ValueError,"receipt mismatch"):
             self.call()
 

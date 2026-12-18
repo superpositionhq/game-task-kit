@@ -64,10 +64,11 @@ class Visual(unittest.TestCase):
             image = Path(tmp) / "solver_name.png"
             image.write_bytes(b"fixture")
             def check(**changes):
+                calls = iter(["first", "test", "third"])
                 def invoke(request, images):
                     self.assertEqual(images, [b"fixture"])
                     self.assertNotIn("solver_name", str(request))
-                    return dict(reply, **changes)
+                    return dict(dict(reply, request_id=next(calls)), **changes)
                 return visual_judge.run_check(item, lambda _: visual_judge.evaluate(
                     item, [(1, image)], tmp, invoke), {}, {"A"})
             self.assertEqual(check()[0], .75)

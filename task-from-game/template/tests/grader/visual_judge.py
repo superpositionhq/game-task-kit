@@ -31,7 +31,7 @@ def budget(items, manifest):
 
 
 def run_check(item, check, plays, ids):
-    """Only a declared check can invoke Sol, exactly once, for its own item."""
+    """One three-reading batch per declared item."""
     ctx = dict(item=item if item["id"] in ids else None, called=False, result=None)
     token = _active.set(ctx)
     try:
@@ -82,16 +82,38 @@ def evaluate(item, frames, artifacts, invoke=None):
     save(folder / "request.json", dict(item=item["id"], request=request))
     if invoke is None:
         import sol_client
-        response = sol_client.invoke(item, request, images, folder)
+        responses = sol_client.invoke(item, request, images, folder)
     else:
-        response = invoke(request, images)
-    record = {k: response.get(k) for k in ("model", "request_id", "level", "reason", "sufficient")}
+        # A custom adapter provides one authenticated response per call.
+        responses = []
+        for i in range(3):
+            response = invoke(json.loads(json.dumps(request)), images.copy())
+            save(folder / f"reading-{i+1}.json", response)
+            responses.append(response)
+    save(folder / "readings.json", responses)
+    record = consensus(responses)
     save(folder / "decision.json", record)
-    if record["model"] != "GPT-6.1 Sol" or record["sufficient"] is not True or not all(
-            isinstance(record[k], str) and record[k].strip() for k in ("reason", "request_id")):
-        raise ValueError("Unverified invocation or insufficient evidence")
-    level = record["level"]
-    if type(level) not in (int, float) or level not in (0, .25, .5, .75, 1):
-        raise ValueError("Invalid visual level")
-    ctx["result"] = level, f"visual/{folder.name} " + record["reason"]
+    ctx["result"] = record["level"], f"visual/{folder.name} " + record["reason"]
     return ctx["result"]
+
+
+def consensus(responses, *, expected=None):
+    """Use the same precommitted rule for controls and scoring. Never replace a vote."""
+    if len(responses) != 3:
+        raise ValueError("Need three Sol readings")
+    for record in responses:
+        if (not isinstance(record, dict) or record.get("model") != "GPT-6.1 Sol"
+                or record.get("sufficient") is not True or not all(
+                    isinstance(record.get(k), str) and record[k].strip() for k in ("reason", "request_id"))):
+            raise ValueError("Unverified invocation or insufficient evidence")
+        level = record.get("level")
+        if type(level) not in (int, float) or level not in (0, .25, .5, .75, 1):
+            raise ValueError("Invalid visual level")
+    if len({r["request_id"].strip() for r in responses}) != 3:
+        raise ValueError("Duplicate Sol request ID")
+    low, median, high = sorted(responses, key=lambda r: r["level"])
+    if high["level"] - low["level"] > .25:
+        raise ValueError("Sol spread exceeds one anchor. Review required")
+    if expected is not None and (type(expected) not in (int, float) or median["level"] != expected):
+        raise ValueError("Control median missed the predeclared anchor")
+    return median
