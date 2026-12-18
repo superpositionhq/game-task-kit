@@ -33,6 +33,22 @@ f.write('{"phase": "won"}\\n{"phase": "ended"}\\n'); f.flush()
 
 @unittest.skipUnless(SHARED, "TASK_KIT_SHARED is not set")
 class Kit(unittest.TestCase):
+    def test_check_coverage(self):
+        from unittest.mock import patch
+        with patch.object(sys, "argv", ["grade.py", "--check-coverage", "R01", "R02", "R03"]):
+            self.assertEqual(self.g.main(), 0)
+        with patch.object(sys, "argv", ["grade.py", "--check-rubric"]):
+            self.assertEqual(self.g.main(), 0)
+            self.c.CHECKS = {"R01": None, "extra": lambda plays: None}
+            with self.assertRaisesRegex(self.g.CheckerError, "missing: R02, R03.*unexpected: extra.*not callable: R01"):
+                self.g.check_coverage(["R01", "R02", "R03"], self.c)
+            self.assertEqual(self.g.main(), 2)
+        self.c.CHECKS = {}
+        with patch.object(sys, "argv", ["grade.py"]), patch.object(self.g, "grade") as grade:
+            self.assertEqual(self.g.main(), 2)
+            grade.assert_not_called()
+            self.assertFalse(self.g.REWARD.exists())
+
     def setUp(self):
         self.dir = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.dir)

@@ -329,6 +329,9 @@ The task's own verifier must penalize visible defects, including small ones. Fol
 
 When a material outcome lacks evidence, design and run a targeted probe. Improve it until the evidence
 settles the question or a specific blocker requires escalation. A list of gaps cannot complete Stage 4.
+As each measurement proves useful, implement and exercise its real package check immediately.
+Follow the [incremental check procedure](checker.md#build-checks-as-you-go). Keep pilots unweighted.
+Do not advance to Stage 5 with missing or untested checks, even if a private comparison looks decisive.
 Pilot deterministic measurements and, where visual quality needs judgment, evaluate the
 [UE5-50 Sol route](visual-judging.md) before deciding criteria or assigning points. Use two fresh,
 independent GPT-6.1 Sol sessions for blind local calibration of proposed model judgments when authorized
