@@ -154,6 +154,29 @@ class Kit(unittest.TestCase):
             change(bad)
             self.assertTrue(faults(bad))
 
+    def test_evaluation_privacy(self):
+        self.package_folder()
+        brief = self.dir / "instruction.md"
+        for source in (GRADER.parents[1] / "instruction.md", GRADER.parents[2] / "instruction-whole-game.md"):
+            brief.write_bytes(source.read_bytes())
+            self.assertEqual(self.g.told(self.dir)[0], [], source)
+        for leak in ("This is an RL benchmark.", "Handing back the starting project unchanged scores 0.",
+                     "A run that downloads anything is void.", "How the game is checked", "The verifier uses hidden tests.",
+                     "This is a benchmark task.", "Your submission will be scored.",
+                     "LLM-as-a-judge", "See reward.json", "The scoring\nrubric determines partial credit."):
+            brief.write_text(leak)
+            self.assertEqual(self.g.check_text(self.dir), 2, leak)
+        brief.write_text("First to 10 points wins. A goal scores 1 point. Keep the parry window at 190 ms. "
+                         "Verify the player can retry. Keep -InputFile and -StatusFile working.")
+        self.assertEqual(self.g.told(self.dir), ([], [], []))
+        assets = self.dir / "environment/inputs/assets"
+        assets.mkdir(parents=True, exist_ok=True)
+        (assets / "supplied.md").write_text("See the hidden tests.")
+        self.assertEqual(self.g.check_text(self.dir), 2)
+        (assets / "supplied.md").unlink()
+        (assets / "game.cpp").write_text("// Our grader checks this")
+        self.assertTrue(self.g.told(self.dir)[1])
+
     def test_the_model_is_not_told_how_it_is_marked(self):
         self.package_folder()
         text, refs = self.dir / "instruction.md", self.dir / "environment/inputs/assets/refs"
