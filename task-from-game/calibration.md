@@ -44,8 +44,9 @@ checks record structure only. During proof verify coverage and both predictions 
 If revisiting an older task keep the old notes and scores intact in the original revision.
 
 Predict observable differences against the approved game and, for maintenance, the unchanged start.
-Compare equivalent situations. Judge only what the public task actually promises. Separate minor client
-visual checks, preferences and inherited defects from material failures of explicit requirements. A missing
+Compare equivalent situations. Judge only what the public task actually promises. Include visible defects
+of any size in normal play, including those found beyond the maker's feedback. Distinguish actual defects
+from preferences, capture errors and unchanged inherited faults outside the task. A missing
 obligation in the brief is a task design issue. Never invent a hidden requirement or use a comment as a
 numerical pass mark. Keep the original record and log corrections in locks.md.
 
@@ -55,6 +56,8 @@ Use the existing checks.md rows. Link observation IDs to rubric IDs, evidence lo
 and why the measurement distinguishes the requested outcome from a plausible imitation. Record what the
 evidence cannot establish. If the evidence is insufficient, first inspect retained clips, then add a targeted
 play if needed. Calibrate genuinely unresolved subjective boundaries using checker.md.
+For each confirmed visual defect, identify the single scoring consequence and a clean control.
+If both get the same credit, or one fault changes several awards, keep the finding open until corrected.
 
 In the existing audit.md record **all** findings, each on one line in the same four-field format.
 Use headings for provenance. Do not put pipes inside the first three fields.

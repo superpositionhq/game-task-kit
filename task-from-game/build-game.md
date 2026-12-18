@@ -4,7 +4,7 @@ You are helping someone make an Unreal game on their own Windows PC. Check the P
 with them. They may not be a developer: do the technical work yourself, and say plainly what you need from them.
 
 **Do 1 and 2 once,** in order. When both are done, write `setup.md` in the game's folder: the date, the version of each tool,
-and anything still missing. In a later chat, if `setup.md` is there, don't repeat them; go straight to 3. If the game was
+and anything still missing. In a later chat, if `setup.md` is there, check only missing or unrecorded items, then go to 3. If the game was
 started without this guide, check it against all three and fix what is missing.
 
 ## 1. Check the PC
@@ -20,6 +20,8 @@ accepting a licence, or a Windows prompt for permission.
 | Memory, processor, space | 32 GB, 8 cores, and 300 GB free on an SSD |
 | Epic Games Launcher | Installed, and they are signed in. The account is free |
 | Unreal Engine 5.8 | Installed from the Launcher. Read `Engine\Build\Build.version` |
+| Templates and Feature Packs | In the selected UE 5.8 install, look for a .uproject in `Templates\TP_ThirdPerson` and `FeaturePacks\TP_ThirdPerson.upack`. If either is missing, confirm the selection in the Launcher. |
+| MetaHuman Creator Core Data | Check the data files below even if the plugin is present. Only needed to create MetaHumans. |
 | Visual Studio | The "Game development with C++" workload and a Windows 11 SDK, in a version Unreal 5.8 accepts |
 | Blender 5.2 | `blender --version` works in a new terminal |
 | Python 3 | `python` works in a new terminal, with NumPy, SciPy and Pillow |
@@ -27,8 +29,23 @@ accepting a licence, or a Windows prompt for permission.
 | Long paths | Turned on in Windows |
 
 - **If the PC is weaker than this,** say what may not work and let them decide.
-- **Epic's licence.** Ask them to accept the newest Unreal Engine licence on Epic's website. A new account gets it by
-  itself; an older one has to accept it once. The older licence didn't allow Unreal projects to be used for AI training.
+
+**Epic setup.** Check these in the same engine installation the project uses. For MetaHuman Creator, look under
+`Engine\Plugins\MetaHuman\MetaHumanCharacter\Content\Optional` for at least one `.ar` file anywhere in
+`TextureSynthesis` and a `.uasset` file directly in `BodyTextures`. If either is missing, report Core Data as
+missing or incomplete. A plugin folder alone is insufficient.
+
+**Manual steps.** Give the person only the steps they still need. Keep working on anything unaffected.
+
+- Ask them to sign in to Epic Games Launcher and confirm they've accepted the current Unreal Engine licence on
+  Epic's website if either is unconfirmed. They handle sign-in and licence acceptance themselves.
+- For missing components, name the exact boxes to select. In Epic Games Launcher, open **Unreal Engine → Library**,
+  open the dropdown on the **UE 5.8** tile, choose **Options**, tick the missing components and click **Apply**.
+  Leave other selections alone. If the game doesn't use MetaHumans, mark Core Data optional and skip that download.
+  Recheck the files after installation and update `setup.md`.
+- For MetaHuman work, check that **MetaHuman Creator** is enabled in the project. If needed, guide them through
+  **Edit → Plugins → MetaHuman Creator**, then restart the editor. Auto-rigging and texture synthesis use Epic's
+  cloud services. If prompted, have them sign in from the editor. Record cloud access as unverified until confirmed.
 - Nothing has to be bought, apart from the AI plan they already have.
 
 ## 2. Set up the project

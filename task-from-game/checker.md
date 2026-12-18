@@ -321,9 +321,20 @@ corrections. Never fit weights or cutoffs to the score gap, nor require a gap wh
   mixed up. Read a number from all its pictures: use it only if most can be read and those all agree. Blank, unreadable
   and 0 are three different answers.
 - A check that breaks stops the grade with an error. Handle a play that crashed or is empty, and say why in the result.
-- **Leave small visual faults to us, unless repairing one is the task:** flicker, clipping, holes, cut-off text. The instructions ask for a game free of
-  visible defects, and we add those checks. Don't list them in the text or score them, and don't count that line as
-  missing a check.
+- **Score visible defects in this verifier.** There is no separate visual pass. Inspect normal gameplay,
+  transitions and menus for flicker, clipping, mesh gaps, broken poses, disappearing geometry and cut-off
+  text. Include small visible faults. Use a short sequence around the event to distinguish a real defect
+  from occlusion, intended effects, creative variation or capture errors. A brief fault can be real.
+- Map each confirmed in-scope fault to the affected outcome. It must cost credit exactly once. Use the
+  applicable binary failure, a lower anchored quality level, or a permitted independent deduction.
+  Respect the mode's scoring rules. Match the consequence to severity, duration and impact on play.
+  Repeated frames and camera angles corroborate one fault. Preserve unrelated successes.
+- For example, a strike can land while the blade visibly cuts through the attacker's helmet. Test swing
+  quality separately from damage. A projected overlap alone cannot prove penetration. Compare another
+  view or adjacent frames and challenge the detector with a visually valid near miss.
+- Before locking, show in the existing controls that a visible fault loses credit and a clean alternative
+  retains it. If the verifier misses the fault, improve the deterministic measurement and repeat the
+  control. Keep unresolved coverage open in the audit. Never assume a later reviewer will adjust a score.
 
 ### Let the maker set the pass marks that are a matter of taste
 

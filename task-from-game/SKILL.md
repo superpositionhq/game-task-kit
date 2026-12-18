@@ -188,6 +188,10 @@ Then copy the start to `package/environment/inputs/assets/starter/` and the fini
 requirements mandatory. Give each "don't" its own paragraph. If exact controls or file formats make it long, put
 them in `environment/inputs/assets/GDD.md` and point to it.
 
+Make the visual requirement explicit in the public brief. Whole games must be free of defects visible
+during normal play. Changes must fix requested visual faults and introduce no new ones. Keep valid art
+styles open. Describe player expectations without revealing private test cases.
+
 Keep solver wall time in `task.toml` and the launch settings. Check they agree before launching. Leave it out of
 the game brief unless the client expressly requires disclosure. Do not assume the solver sees a clock. Keep
 in-game time rules and the direction to export working versions throughout development.
@@ -319,6 +323,9 @@ captures and keep the new results separate from any scored attempt.
 While Stage 3 awaits real input, continue developing and testing individual measurements on available
 evidence. Follow [the desktop scheduling rule](checker.md#before-unattended-desktop-tests) even when
 the very first menu preflight is pending. Keep the stage open and defer final scoring decisions.
+
+The task's own deterministic verifier must penalize visible defects, including small ones. Follow
+`checker.md` for coverage and controls. No later visual review supplies missing checks.
 
 When a material outcome lacks evidence, design and run a targeted probe. Improve it until the evidence
 settles the question or a specific blocker requires escalation. A list of gaps cannot complete Stage 4.
