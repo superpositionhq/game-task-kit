@@ -333,9 +333,12 @@ As each measurement proves useful, implement and exercise its real package check
 Follow the [incremental check procedure](checker.md#build-checks-as-you-go). Keep pilots unweighted.
 Do not advance to Stage 5 with missing or untested checks, even if a private comparison looks decisive.
 Pilot deterministic measurements and, where visual quality needs judgment, evaluate the
-[UE5-50 Sol route](visual-judging.md) before deciding criteria or assigning points. Use two fresh,
+[UE5-50 Sol route](visual-judging.md) before deciding criteria or assigning points. Use three fresh,
 independent GPT-6.1 Sol sessions for blind local calibration of proposed model judgments when authorized
 and available. Keep solver sessions separate from judges. Local calibration cannot supply formal scores.
+For each visual control and scored item, collect exactly three independent Sol readings of identical
+evidence. Use the median once. A range above 0.25 or a missing or invalid vote blocks the result for
+review. Require the predicted median on controls. Preserve every reading. Never replace a vote.
 For Sol pilots and scoring, omit generation-token caps. Use the approved provider default.
 Keep the verifier deadline and report timeouts and incomplete responses separately from judgments.
 Freeze the prompts, effort and evidence transformation with the grader. See [Sol setup](visual-judging.md#package-and-run).
