@@ -328,6 +328,12 @@ proves their measurements. Preserve the first review, including the maker's qual
 For a requested retrospective use a private revision starting here. Preserve earlier locks, reuse valid
 captures and keep the new results separate from any scored attempt.
 
+Before a restart, kit upgrade or rubric rewrite, recover the maker's decisions from the entire task
+history, including later hands-on comparisons. Preserve them separately from old weights and grader
+code. Follow [maker decision controls](calibration.md#maker-decision-controls). Reconcile both sides
+of each boundary against the new scoring path before formal validation. Keep diagnostic work moving
+while a comparison is open. Report any missing decision explicitly in the handoff.
+
 For T3, also run the [matched maintenance review](maintenance.md#matched-maintenance-review).
 The private review helper reads package/task.toml and creates maintenance-review.json alongside
 rubric-review.json for T3 tasks. Keep both outside the package.

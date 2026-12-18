@@ -48,7 +48,80 @@ Compare equivalent situations. Judge only what the public task actually promises
 of any size in normal play, including those found beyond the maker's feedback. Distinguish actual defects
 from preferences, capture errors and unchanged inherited faults outside the task. A missing
 obligation in the brief is a task design issue. Never invent a hidden requirement or use a comment as a
-numerical pass mark. Keep the original record and log corrections in locks.md.
+numerical pass mark. A deliberate hands-on boundary comparison is a decision, distinct from an
+informal comment. Keep the original record and log corrections in locks.md.
+
+## Maker decision controls
+
+At intake and after each comparison, inventory the original conversation, later playtests, ladder
+artifacts, prior checks and revision notes. Separate the maker's accepted and rejected examples from
+reviewer estimates, preferences and withdrawals. Preserve alternative interpretations of borderline
+answers. A fresh grader starts with these decisions even if the old code, weights and scores are set
+aside. Compare the IDs to the preceding inventory at handoff. Keep the original with its source records.
+Only a specific superseding decision can retire a comparison. Cite it and the retired ID in locks.md.
+Record observations without a paired boundary in the ordinary feedback rows above.
+
+If there are no paired decisions, put `# Maker decisions none` on its own line in the private
+calibration.md after checking the sources. Otherwise list the stable IDs in lexical order on that line,
+for example `# Maker decisions L01 L02`. Keep one ID per boundary, including separate low and high
+ends. Copy the private maker-decisions.json forward independently of rubric numbering. Example entry
+for one boundary (declare just L01 for this example)
+
+```json
+{
+  "L01": {
+    "source": "Playtest 2, clips B2 and B3, maker called B3 too easy",
+    "requirement": "D4 reward a well-timed catch",
+    "context": "Same approach, measured from input to the last successful catch",
+    "units": "seconds",
+    "accepted": "B2",
+    "rejected": "B3",
+    "accepted_value": 0.2,
+    "rejected_value": 0.4,
+    "pass_mark": 0.3
+  }
+}
+```
+
+Use observed values in the check's units. Check timing origin, pauses, sample resolution and ambiguity.
+Repeat a finer measurement if both settings appear identical. Never infer a cutoff from a model score.
+Use the same rule for every implementation. Verify legitimate alternatives and the reference separately.
+
+Before Stage 4 sign-off, get the digest with `python calibration.py --task <task folder> --control-fingerprint`.
+Run the real scoring function on matched variants with other conditions held fixed. Reuse valid captured
+evidence. Save the resulting item rows from the private harness under the task folder outside package.
+Each row is a separate JSON file with the actual `id`, `level` and `why` plus `decision` (L01),
+`variant` (B2 or B3 here) and the run's `fingerprint`. Write maker-controls.json alongside the inventory.
+For example
+
+```json
+{
+  "fingerprint": "<digest from this run>",
+  "controls": {
+    "L01": {
+      "item": "R12",
+      "check": "catch.py score_catch",
+      "evidence": "catch-test.py, recordings B2 and B3",
+      "units": "seconds",
+      "pass_mark": 0.3,
+      "accepted": "controls/L01-B2.json",
+      "rejected": "controls/L01-B3.json"
+    }
+  }
+}
+```
+
+Put the original numeric pass mark directly in the scoring condition. Read the active value and
+units from that checker into the control report. Convert measurements into the calibrated units.
+Do not replace the tolerance with a related behavioral test. For a qualitative comparison with no
+numerical boundary, use `"units": "qualitative"` and omit all three numerical fields.
+The accepted variant must earn more item credit than the adjacent rejected variant. If another failure masks the difference, isolate the property. Preserve partial credit for
+independent successes. A missing observation stays open. Do not add a second reward for one behavior.
+
+The normal calibration command checks the inventory, agreement with recorded tolerances, control records,
+item IDs, levels and freshness. Review the original history, test harness and cited footage independently.
+A digest cannot prove the inventory is complete or that the harness ran the claimed code. Rerun the
+paired checks on revision. Keep this private check out of the solver and submitted grader.
 
 ## Stages 3 and 4
 
