@@ -455,7 +455,10 @@ report what changed for each point, and pack it again.
   Never silently switch a background probe to desktop input. Batch necessary real-input checks and hands-on
   comparisons into agreed desktop sessions. Tell the maker when the desktop is free again.
 - **Nobody may use the PC during a real-input window play.** Tell them before you start one. Run the short
-  desktop preflight in `checker.md` with the actual packaged game before unattended window plays.
+  [desktop preflight](checker.md#before-unattended-desktop-tests) on **both the reference and
+  the submitted build** before unattended window plays. Keep each verified launch path fixed
+  across sessions and retries. Give each attempt its own evidence folder. A changed path or
+  build needs a new preflight.
 - For an explicit live focus-loss requirement use the dedicated experimental `focus_loss` action
   in [checker.md](checker.md#test-automatic-pause-on-focus-loss). Pilot it in an authorized desktop
   slot before relying on it. Keep normal guards and background replay behavior unchanged.

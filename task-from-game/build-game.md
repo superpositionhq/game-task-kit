@@ -69,6 +69,13 @@ If you can't open them, tell me, and don't add any assets until you can.
 **Prove it works before building anything:** the empty project builds, opens, and runs as a packaged Windows game. Commit
 that.
 
+**Before leaving packaged Windows tests unattended**, launch each build once while the person is
+available. Use the exact folder you will run from later. Keep that verified build in place across
+retries and put each attempt's logs and recordings in a separate folder. A new path can trigger
+another Windows Firewall prompt even for the same game. Repeat the check after a rebuild or move.
+For offline play, decline inbound access when you can verify the prompt belongs to this game.
+Leave unrelated prompts alone and flag anything you cannot verify. Never change firewall settings.
+
 ## 3. What every game has to have
 
 **Assets.** Read [asset-rules.md](https://raw.githubusercontent.com/superpositionhq/game-task-kit/main/task-from-game/asset-rules.md)
