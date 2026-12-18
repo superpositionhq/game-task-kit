@@ -170,7 +170,7 @@ The mode's file says how to find the task and make the two ends.
   "it is fiddly to set up" don't count.
 - You have named the shortcut a weak model would take, and how a test would catch it.
 - For each central outcome you can explain what a convincing result, a superficial imitation and a material
-  failure would look like in play, and how a deterministic observation can distinguish them. Use existing
+  failure would look like in play, and how to distinguish them using repeatable evidence. Use existing
   examples or a written prediction. Do not build three versions. Rework an unmeasurable core task here.
 - Both ends build from a clean copy, and both packaged games start and play.
 - **The maker has played this finished version and says the work is done well.** If it is simply their game as it is now,
@@ -324,12 +324,13 @@ While Stage 3 awaits real input, continue developing and testing individual meas
 evidence. Follow [the desktop scheduling rule](checker.md#before-unattended-desktop-tests) even when
 the very first menu preflight is pending. Keep the stage open and defer final scoring decisions.
 
-The task's own deterministic verifier must penalize visible defects, including small ones. Follow
+The task's own verifier must penalize visible defects, including small ones. Follow
 `checker.md` for coverage and controls. No later visual review supplies missing checks.
 
 When a material outcome lacks evidence, design and run a targeted probe. Improve it until the evidence
 settles the question or a specific blocker requires escalation. A list of gaps cannot complete Stage 4.
-Pilot deterministic measurements before deciding the final criteria or assigning points. Then use
+Pilot deterministic measurements and, where visual quality needs judgment, evaluate the
+[UE5-50 Sol route](visual-judging.md) before deciding criteria or assigning points. Then use
 one criterion per independent outcome. Choose binary for clear-cut results and
 consider five anchored gradient levels for measurable degrees of quality. Follow the rubric review
 in [checker.md](checker.md#stage-4-checks-pass-marks-points) before finalizing and locking checks.
@@ -338,8 +339,10 @@ For variable routes, freeze the task-specific rules in Stage 3. In Stage 4 test 
 implementation as well as a broken one. Reuse saved evidence when it covers both cases.
 
 Read `local-jobs.md` for development. Use the shared machine slots and verified build cache. Put unattended
-replay, frame extraction and measurement jobs in private plans. Start the worker once and track its progress
-while doing independent work. Before closing stage 4, review fragile boundaries on repeated controls. Keep
+replays, extraction, measurements and audits in private plans. Enqueue all ready plans with batch_queue.py.
+Do independent work, then use wait in this turn, inspect receipts and act on results. On returning check
+status first. A pending worker or review flag alone is no reason to end a turn. Before closing stage 4,
+review fragile boundaries on repeated controls. Keep
 all job files and instrumented builds out of the game and submission. Formal validation still starts clean.
 
 ## Stage 5: test it on models, then judge if it is fair

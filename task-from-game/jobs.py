@@ -206,14 +206,14 @@ def run(folder):
         return 0
 
 
-def launch(folder):
+def launch(folder, script=__file__, action="worker"):
     with (folder / "worker.log").open("ab", buffering=0) as log:
         kwargs = {"start_new_session": True}
         if os.name == "nt":
             kwargs = {"creationflags": subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP |
                       subprocess.BELOW_NORMAL_PRIORITY_CLASS}
-        proc = subprocess.Popen([sys.executable, "-u", "-X", "utf8", str(Path(__file__).resolve()),
-                                 "worker", str(folder)], cwd=folder, stdin=subprocess.DEVNULL,
+        proc = subprocess.Popen([sys.executable, "-u", "-X", "utf8", str(Path(script).resolve()),
+                                 action, str(folder)], cwd=folder, stdin=subprocess.DEVNULL,
                                 stdout=log, stderr=log, close_fds=True, **kwargs)
     print(json.dumps({"pid": proc.pid, "job": str(folder)}))
 

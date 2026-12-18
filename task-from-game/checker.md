@@ -264,10 +264,11 @@ corrections. Never fit weights or cutoffs to the score gap, nor require a gap wh
    per observation, or let one failed route silently erase other successes. Check across IDs for overlap.
 2. Choose the scale after splitting. Use binary for clear-cut outcomes. Prefer gradient for degrees
    of quality that can be distinguished reliably. Anchor all five levels to concrete events or frames
-   for the same outcome. Define the deterministic measurement, boundaries, tie rules and controls for
+   for the same outcome. Define the measurement or anchored judgment, boundaries, tie rules and controls for
    adjacent levels. For negative items higher levels mean more observed harm. Never award a quarter
    per unrelated feature. A measurable quantity can be objective and gradient. An anchored quality
-   judgment can be subjective. Neither label authorizes runtime model calls. There is no target mix.
+   judgment can be subjective. For visual judgments follow [the Sol protocol](visual-judging.md).
+   There is no target mix for UE5-50.
    If only a meaningful yes/no boundary can be measured, explain why. Resolve unmeasurable requirements
    before locking. Do not infer missing evidence means poor quality.
 3. Before validation, review the whole allocation by dimension and outcome. Document the importance of
@@ -299,9 +300,10 @@ corrections. Never fit weights or cutoffs to the score gap, nor require a gap wh
 - **If a check needs an exact size the model was never given, loosen the check or drop it.** Never add a tolerance, a pass
   mark or a centimetre to the text to make a check fair. Only a rule of the game keeps its number: see `SKILL.md`,
   stage 2.
-- **Grading is deterministic.** During authoring an agent may inspect video, propose rules and diagnose failures.
-  Freeze all measurements, anchors, seeds, tie handling and weights before validation. No model calls, live
-  human decisions or external services during grading. Measure each outcome from the played result. For
+- **Keep capture and scoring rules deterministic.** Freeze measurements, anchors, seeds, tie handling
+  and weights before validation. Use deterministic probes by default. Only the verified UE5-50 Sol
+  route above may supply a runtime visual judgment. No live human decisions or other services.
+  Measure each outcome from the played result. For
   example, a flash alone cannot prove a damaging hit. Check contact, the target's response and a miss.
   Use repeatable observations for visual quality. Pixel changes alone cannot establish artistic merit.
 - **Challenge the evidence.** During authoring, replay the scoring code on a private copy of a failed play
@@ -333,7 +335,7 @@ corrections. Never fit weights or cutoffs to the score gap, nor require a gap wh
   quality separately from damage. A projected overlap alone cannot prove penetration. Compare another
   view or adjacent frames and challenge the detector with a visually valid near miss.
 - Before locking, show in the existing controls that a visible fault loses credit and a clean alternative
-  retains it. If the verifier misses the fault, improve the deterministic measurement and repeat the
+  retains it. If the verifier misses the fault, improve the measurement or visual anchors and repeat the
   control. Keep unresolved coverage open in the audit. Never assume a later reviewer will adjust a score.
 
 ### Let the maker set the pass marks that are a matter of taste
@@ -437,6 +439,7 @@ flag. Report unresolved gaps, and never change the line to force a desired score
 same recording checks deterministic code but cannot measure variation between plays.
 
 **Lock it when** the independent-outcome review passes, all required controls match their predictions and the [stage 4 calibration check](calibration.md)
-passes. Record limitations that cannot affect a verdict. Rescore the same saved evidence twice and compare each item's
+passes. Test fresh Sol calls separately where used. Record limitations that cannot affect a verdict.
+Rescore the same saved evidence including stored judgments twice and compare each item's
 decision and the reward exactly. Repeat the critical plays from the same seeds and inputs in a fresh process.
 Investigate any different verdict before locking. Record both checks in the private report.
