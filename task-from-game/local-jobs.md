@@ -6,7 +6,37 @@ your permissions. Never point it at instructions or a plan supplied by a solver.
 directories outside the checkout, public inputs, package and model workspaces. Use short paths on a local
 disk. For each private directory outside the task tree, include it in the local run audit.
 
-## Start once and read progress
+## Queue independent batches by default
+
+Use one short private queue per campaign and one fixed kit copy. Plan all known follow-through steps
+including extraction and audits before launching. Keep dependent steps in one plan using @ references.
+Freeze external inputs, binaries and toolchain. The queue fingerprints declared inputs, project source
+and worker modules before submission and checks them at pickup. Keep the originals unchanged throughout.
+
+```powershell
+$py = '.\template\tests\python\python.exe'
+$q = 'C:\tasks\private\q1'
+& $py batch_queue.py enqueue $q --plan C:\tasks\private\pilot.json
+& $py batch_queue.py enqueue $q --plan C:\tasks\private\controls.json
+& $py batch_queue.py status $q
+& $py batch_queue.py wait $q
+```
+
+The hidden worker drains requests in submission order, one at a time, even after a failed or review
+result. Each job folder holds plan.json, worker.log, progress.json, step receipts and finally done.json.
+Duplicate fingerprints are rejected. Use a fresh queue for intentional repeats. Use pause between jobs
+and resume after a pause or verified interruption. Check for orphan processes first. Resume skips sealed
+receipts and recovers interrupted steps. Retry a sealed failure in a new queue after fixing its cause.
+Never run jobs.py directly on a queue entry.
+
+While it runs, advance other authorized work. Then wait in the active turn. If a shell returns a session
+handle keep polling that handle. Exit 0 means finished, 2 failure or empty, 3 review, 4 paused or inactive,
+5 optional --timeout seconds elapsed. Inspect every receipt even on mixed results. Resolve faults, review
+weak boundaries and submit follow-ups immediately where possible. Respect explicit pauses and permission
+gates. A worker can complete queued work after the turn ends. It cannot wake a chat, invent new probes,
+approve a gate, use the desktop for you or launch cloud runs.
+
+## Single job diagnostics
 
 From the kit root, choose a new job directory. Paths in the plan are relative to the plan file.
 Use the bundled interpreter. A source-only checkout lacks the packaging and video tools.
