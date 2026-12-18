@@ -19,9 +19,10 @@ formats. Link an existing specification when useful. Describe the original behav
 ## 2. Change
 
 **D03.** FILL in the requested feature or repair. Continue numbering requirements without gaps.
-For a feature describe prerequisites, trigger, target, priority, costs, feedback, limits and recovery.
+For a feature describe prerequisites, trigger, target, costs, feedback, limits and recovery.
+Where actions compete, describe which action takes precedence in play.
 For a defect give reproduction steps, actual result, expected result and a nearby valid case.
-FILL in the action or outcome to prioritize. All requirements are mandatory.
+All requirements are mandatory.
 
 FILL only when the change needs an original asset. Describe its function, visibility, scale and fit.
 State what is unavailable and whether modifying a supplied asset is allowed.

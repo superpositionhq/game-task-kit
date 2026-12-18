@@ -156,8 +156,9 @@ define exact values without repeating them. Spell out any changed settings.
 
 1. **Baseline.** Name the version, read-only starter, working copy, map, initial state, normal controls,
    allowed edits and protected behavior. Identify the reported defect and its impact when applicable.
-2. **Change.** Describe the trigger, target, prerequisites, priority, costs, feedback, limits and
-   recovery. For a repair give reproduction steps, actual and expected results and a nearby valid case.
+2. **Change.** Describe the trigger, target, prerequisites, costs, feedback, limits and recovery.
+   Where actions compete, specify which takes precedence in play. For a repair give reproduction
+   steps, actual and expected results and a nearby valid case.
 3. **Verification.** Explain how to reach the situation, act, observe results, reset and retry. State
    the existing behavior, restrictions and challenge that must survive. Avoid private detector details.
 4. **Delivery.** Specify the engine family, platform, required plugins, offline dependencies and

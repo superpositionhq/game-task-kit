@@ -40,8 +40,8 @@ menus worth copying. If this one is small, say so before you go on, and offer `a
 ## The instructions
 
 Use `instruction-whole-game.md` in place of `package/instruction.md`. Say what a player meets, in order, and give 3 to 5
-central decisions or interactions. Describe the cues, actions and consequences in plain language. State the
-first playable milestone and keep the full scope mandatory. Use the same game title throughout.
+central decisions or interactions. Describe the cues, actions and consequences in plain language. Keep the
+full scope mandatory. Use the same game title throughout.
 
 **The design goes in `environment/inputs/assets/GDD.md`,** whole and checked against the finished version. For each thing the
 game does, give what starts it, what it needs first, what changes, what the player sees and hears, what it costs, the
