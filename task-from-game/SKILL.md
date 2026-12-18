@@ -336,6 +336,9 @@ Pilot deterministic measurements and, where visual quality needs judgment, evalu
 [UE5-50 Sol route](visual-judging.md) before deciding criteria or assigning points. Use two fresh,
 independent GPT-6.1 Sol sessions for blind local calibration of proposed model judgments when authorized
 and available. Keep solver sessions separate from judges. Local calibration cannot supply formal scores.
+For Sol pilots and scoring, omit generation-token caps. Use the approved provider default.
+Keep the verifier deadline and report timeouts and incomplete responses separately from judgments.
+Freeze the prompts, effort and evidence transformation with the grader. See [Sol setup](visual-judging.md#package-and-run).
 **Hard kit limit** — at most 20% of all available positive rubric points may depend on an LLM.
 Declare every such ID in tests/grader/sol_items.json. All deductions stay deterministic. Then use
 one criterion per independent outcome. Choose binary for clear-cut results and
@@ -407,6 +410,11 @@ from the same game.
 
 `package/` is the Harbor format for Windows. Keep its names exactly. Fill in the `task.toml` fields marked `FILL` and
 leave the others.
+
+For judged items include the private Sol adapter, policy, prompts and manifest in `tests/grader/`.
+You can assemble and test a private Harbor-format candidate while the live route is being provisioned.
+Label its status in the external report. Verify actual calls on the approved route before certifying scores
+or declaring this stage complete. Do not ship credentials, a local relay address or the worker service.
 
 Leave out `Binaries`, `Intermediate`, `Saved`, `DerivedDataCache`, `.git`, Python caches and every `PUT-HERE.txt`. Check
 that large files are real and not Git LFS pointers. Keep `assets.md` and the `licences` folder in both ends. Remove passwords, keys, personal names and paths from this PC.
