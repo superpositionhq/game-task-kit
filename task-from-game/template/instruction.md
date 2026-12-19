@@ -1,4 +1,4 @@
-# FILL â€” Game and requested change
+# FILL — Game and requested change
 
 ## 1. Baseline
 

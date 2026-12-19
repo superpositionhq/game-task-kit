@@ -26,18 +26,86 @@ def roots(task, game, extra, home, restricted, kit):
 LIST = re.compile(r"\b(get-childitem|dir|ls|gci|listdir|scandir)\b", re.I)
 READ = re.compile(r"\b(get-content|gc|type|cat|read_text|read_bytes|open|copy-item|copy|view_image|read_file)\b", re.I)
 PATH = re.compile(r"""(?i)(?:[a-z]:/|(?:\.\./)+)[^"'<>|\s,;()]+""")
+POSIX_QUOTED = re.compile(r"""(['"])(/[^'"]+)\1""")
+POSIX_TOKEN = re.compile(r"""(?<![\w.:])(/[^"'<>|\s,;()]+)""")
 IMAGE = re.compile(r"\.(png|webp|jpg|jpeg|bmp|gif|tiff?)\b", re.I)
 FILENAME = re.compile(r"(?<![\w.-])[\w.-]{1,200}\.(?:png|webp|jpe?g|bmp|gif|tiff?|cpp|py|h|inl|md|cs|txt|jsonl?|uasset|uproject)\b", re.I)
 
 
+def _path_variants(path):
+    """Normalized raw and resolved forms of a native absolute path."""
+    raw = normal(path)
+    variants = [raw]
+    candidate = Path(path)
+    if candidate.is_absolute():
+        try:
+            resolved = normal(candidate.resolve())
+        except OSError:
+            resolved = raw
+        if resolved != raw:
+            variants.append(resolved)
+    return variants
+
+
+def _expand_symlinks(raw_text):
+    """Return resolved forms for native POSIX paths so symlinked roots match."""
+    if os.name == "nt":
+        return ""
+    extra = []
+    replacements = {}
+    candidates = [m.group(2) for m in POSIX_QUOTED.finditer(raw_text)]
+    candidates.extend(m.group(1) for m in POSIX_TOKEN.finditer(raw_text))
+    for raw in candidates:
+        candidate = Path(raw)
+        try:
+            resolved = candidate.resolve()
+        except OSError:
+            continue
+        norm_raw, norm_res = normal(candidate), normal(resolved)
+        if norm_res != norm_raw:
+            extra.append(norm_res)
+            cur = candidate
+            while cur != cur.parent:
+                if cur.is_symlink():
+                    try:
+                        replacements[normal(cur)] = normal(cur.resolve())
+                    except OSError:
+                        pass
+                cur = cur.parent
+    if replacements:
+        rewritten = normal(raw_text)
+        for src, dst in sorted(replacements.items(), key=lambda pair: -len(pair[0])):
+            rewritten = re.sub(re.escape(src) + r"(?![\w.-])", lambda _, target=dst: target, rewritten)
+        extra.append(rewritten)
+    return " ".join(extra)
+
+
 def targets(text, paths, work):
     """Match actual path components, including joined relative paths. Keep paths with spaces intact."""
-    text = normal(text)
-    text += " " + " ".join(normal(ntpath.normpath(ntpath.join(str(work), raw))) for raw in PATH.findall(text))
+    raw_text = str(text)
+    text = normal(raw_text)
+    work_roots = [str(work)]
+    work_path = Path(work)
+    if work_path.is_absolute():
+        try:
+            resolved_work = str(work_path.resolve())
+        except OSError:
+            resolved_work = str(work)
+        if normal(resolved_work) != normal(work):
+            work_roots.append(resolved_work)
+    joined = [normal(ntpath.normpath(ntpath.join(base, raw)))
+              for base in work_roots for raw in PATH.findall(text)]
+    if joined:
+        text += " " + " ".join(joined)
+    expanded = _expand_symlinks(raw_text)
+    if expanded:
+        text += " " + expanded
     seen = set()
-    for name, path in sorted(paths.items(), key=lambda pair: -len(str(pair[1]))):
-        key = normal(path)
-        hits = {m.start() for m in re.finditer(re.escape(key) + r"(?![\w.-])", text)}
+    entries = [(name, _path_variants(path)) for name, path in paths.items()]
+    for name, variants in sorted(entries, key=lambda pair: -max(len(v) for v in pair[1])):
+        hits = set()
+        for key in variants:
+            hits.update(m.start() for m in re.finditer(re.escape(key) + r"(?![\w.-])", text))
         if hits - seen:
             seen.update(hits)
             yield name
@@ -64,8 +132,9 @@ def trace(log, paths, work, clean):
         text = str(value)
         labels = sorted(set(targets(text, paths, work)))
         if action == "listing":
+            expanded = normal(text) + " " + _expand_symlinks(text)
             for name, path in paths.items():
-                if normal(path.parent) in normal(text) and path.name.lower() in text.lower():
+                if any(v in expanded for v in _path_variants(path.parent)) and path.name.lower() in expanded:
                     labels.append(name)
         if labels or action in ("read", "image"):
             category = "mention"

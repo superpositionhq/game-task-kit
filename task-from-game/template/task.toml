@@ -23,14 +23,14 @@ domain_knowledge = "FILL"       # what someone has to know to do it
 development_type = "T3"         # T3 maintenance; T1 a whole game from text; T2 a whole game from pictures
 requirement_form = "not_applicable"   # for T3. For a whole game: "detailed"
 starter_project = "environment/inputs/assets/starter/UEGame.uproject"
-ue_version = "5.8.2"            # the client's written version; the instructions say "Unreal Engine 5.8"
+ue_version = "5.8.2"            # target engine patch version; the instructions say "Unreal Engine 5.8"
 
 [agent]
-timeout_sec = 43200.0           # the client's limit: 12 hours
+timeout_sec = 43200.0           # evaluation limit: 12 hours
 
 [verifier]
 environment_mode = "shared"
-timeout_sec = 18000.0           # the client's limit: 5 hours
+timeout_sec = 18000.0           # evaluation limit: 5 hours
 
 [environment]
 workdir = "/workspace"
