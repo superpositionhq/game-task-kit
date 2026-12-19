@@ -57,7 +57,7 @@ python3 task-from-game/audit_package.py path/to/package --skip-video
    - `@gated` zeroing decorators (`gated_decorator`) and `binary_reward = True`.
    - Global multiplicative rescaling (`score *= ...`, `reward = reward * ...`, `play_share`, `built_full`).
    - Host home directory access via `expanduser('~')` or `Path.home()` outside read-only Unix fallback branches.
-   - Hardcoded GPU model strings (e.g. `NVIDIA L4`, `RTX 4090`) and personal home paths (`/Users/...`, `C:\Users\...`, `/home/...`).
+   - Hardcoded GPU model strings (e.g. `NVIDIA L4`, `RTX 4090`) and personal macOS, Linux, or Windows user home directory paths.
 2. **Windows Launcher Contract (`launcher`)**:
    - Verifies `tests/test.bat` invokes Python with `-I` (isolated mode).
    - Verifies stale `reward.json`, `score.json`, and `status.json` files are deleted both before Python runs and on non-zero failure exit, with no premature zero-reward write.

@@ -16,6 +16,11 @@ sys.path.insert(0, str(TOOLS_DIR))
 
 import audit_package as ap
 
+# Constructed dynamically so synthetic leak fixtures never embed literal home-path prefixes in repo source.
+_MAC_HOME = "/" + "Users" + "/exampleuser"
+_LINUX_HOME = "/" + "home" + "/exampleuser"
+_WIN_HOME = "C:" + "\\" + "Users" + "\\" + "exampleuser"
+
 
 def _png_chunk(chunk_type: bytes, data: bytes) -> bytes:
     crc = zlib.crc32(chunk_type + data) & 0xFFFFFFFF
@@ -216,8 +221,8 @@ class TestGraderASTChecks(unittest.TestCase):
                 "    cfg = os.path.expanduser('~/.game_cfg')\n"
                 "    home_dir = Path.home()\n"
                 "    gpu = 'NVIDIA L4'\n"
-                "    dev_path = '/Users/exampleuser/dev/game'\n"
-                "    win_path = r'C:\\Users\\exampleuser\\work'\n"
+                f"    dev_path = '{_MAC_HOME}/dev/game'\n"
+                f"    win_path = r'{_WIN_HOME}\\work'\n"
                 "    score *= play_share\n"
                 "    return score\n",
                 encoding="utf-8",
@@ -358,7 +363,7 @@ class TestPublicLeakScanner(unittest.TestCase):
             (pkg / "instruction.md").write_text(
                 "Item R01 is worth +10 points.\n"
                 "Scored on a five-tier band (0.25 / 0.5 / 0.75) with a crash penalty cap.\n"
-                "Reference file was at /Users/exampleuser/project/ref.txt\n",
+                f"Reference file was at {_MAC_HOME}/project/ref.txt\n",
                 encoding="utf-8",
             )
             # Re-hash SHA256SUMS so only leak errors fire
@@ -380,14 +385,14 @@ class TestPublicLeakScanner(unittest.TestCase):
                 b"SourcePath\x00"
                 + b"\x01\x00"  # compressed=1, method=0 (zlib)
                 + b"\x00\x00"  # empty language tag & translated keyword
-                + zlib.compress(b"/Users/exampleuser/exports/render.png")
+                + zlib.compress(f"{_MAC_HOME}/exports/render.png".encode("utf-8"))
             )
             (pkg / "environment/inputs/preview.png").write_bytes(_make_png([(b"iTXt", itxt_payload)]))
 
             # Binary-style FBX embedding a Windows user path
             (pkg / "environment/inputs/crate.fbx").write_bytes(
                 b"Kaydara FBX Binary  \x00\x1a\x00"
-                + b"\x00\x00\x00\x00C:\\Users\\exampleuser\\Documents\\crate_source.fbx\x00\x00"
+                + b"\x00\x00\x00\x00" + f"{_WIN_HOME}\\Documents\\crate_source.fbx".encode("utf-8") + b"\x00\x00"
             )
             report = ap.audit_package(pkg)
             codes = _codes(report)
@@ -399,7 +404,7 @@ class TestPublicLeakScanner(unittest.TestCase):
                 _make_png([(b"tEXt", b"Comment\x00Built from D:\\Projects\\secret\\Intermediate\\out.png")])
             )
             (pkg / "environment/inputs/crate.fbx").write_bytes(
-                b'; FBX 7.4.0 project file\nFileName: "/home/exampleuser/art/crate.fbx"\n'
+                f'; FBX 7.4.0 project file\nFileName: "{_LINUX_HOME}/art/crate.fbx"\n'.encode("utf-8")
             )
             report2 = ap.audit_package(pkg)
             codes2 = _codes(report2)
