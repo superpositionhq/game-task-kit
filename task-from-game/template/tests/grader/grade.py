@@ -43,14 +43,64 @@ sys.path.insert(0, str(HERE))
 from desktop_guard import INTERRUPTED, NO_UDP, Interrupted
 import job_slots
 import visual_judge
+import winbox
 
 PROJECT = Path(r"C:\workspace\exports\project")
 REWARD = Path(r"C:\logs\verifier\reward.json")
 ARTIFACTS = Path(r"C:\logs\artifacts")
 BUILT = {"Binaries", "Intermediate", "Saved", "DerivedDataCache", ".git", ".vs"}
 
-TIME_LIMIT = 290 * 60  # seconds for a whole check; the client stops it at five hours
-CLOCK = {"ends": None, "step": "starting"}
+DEFAULT_LIMIT_S = 300 * 60
+TEARDOWN_RESERVE_S = 600
+CANDIDATE_CRASH_EXIT = 42
+STAGES = ("package", "plays", "score")
+
+
+def resolve_time_limit(env=None, grader_dir=None, task_root=None, reserve_s=TEARDOWN_RESERVE_S):
+    """Resolve total check budget in seconds from GRADER_LIMIT_S -> verifier_limit.json -> task.toml -> fallback,
+    minus teardown reserve."""
+    env = os.environ if env is None else env
+    grader_dir = Path(grader_dir) if grader_dir is not None else HERE
+    task_root = Path(task_root) if task_root is not None else TESTS.parent
+    raw_limit, source = None, "default"
+    raw_env = (env.get("GRADER_LIMIT_S") or "").strip()
+    if raw_env:
+        try:
+            val = float(raw_env)
+            if math.isfinite(val) and val > 0:
+                raw_limit, source = val, "GRADER_LIMIT_S"
+        except ValueError:
+            pass
+    if raw_limit is None:
+        limit_json = grader_dir / "verifier_limit.json"
+        if limit_json.is_file():
+            try:
+                data = json.loads(limit_json.read_text(encoding="utf-8-sig"))
+                val = float(data["timeout_sec"])
+                if math.isfinite(val) and val > 0:
+                    raw_limit, source = val, "verifier_limit.json"
+            except (OSError, ValueError, KeyError, TypeError):
+                pass
+    if raw_limit is None:
+        task_toml = task_root / "task.toml"
+        if task_toml.is_file():
+            try:
+                import tomllib
+                data = tomllib.loads(task_toml.read_text(encoding="utf-8-sig"))
+                val = float(data["verifier"]["timeout_sec"])
+                if math.isfinite(val) and val > 0:
+                    raw_limit, source = val, "task.toml"
+            except (OSError, ValueError, KeyError, TypeError):
+                pass
+    if raw_limit is None:
+        raw_limit = float(DEFAULT_LIMIT_S)
+    effective_reserve = float(reserve_s) if raw_limit > reserve_s else 0.0
+    return max(1.0, raw_limit - effective_reserve), source
+
+
+_DEFAULT_TIME_LIMIT = resolve_time_limit()[0]
+TIME_LIMIT = _DEFAULT_TIME_LIMIT
+CLOCK = {"ends": None, "step": "starting", "started": None, "limit": None, "done_stages": set()}
 
 WEIGHTS = {10, 7, 3, -3, -7, -10}
 LEVELS = {0, 0.25, 0.5, 0.75, 1}
@@ -60,6 +110,16 @@ DIMENSIONS = {"完整性", "可玩性", "需求对齐", "美观度与表现质�
 
 class CheckerError(Exception):
     """The PC, Unreal or the checker failed. Never a score."""
+
+
+class DeadlineError(CheckerError):
+    """The check reached its configured time budget before completion."""
+
+
+def effective_time_limit():
+    if TIME_LIMIT != _DEFAULT_TIME_LIMIT:
+        return float(TIME_LIMIT), "override"
+    return resolve_time_limit()
 
 
 def say(text):
@@ -73,14 +133,31 @@ def time_left():
         return float("inf")
     left = CLOCK["ends"] - time.monotonic()
     if left <= 0:
-        raise CheckerError(f"the check ran out of time ({TIME_LIMIT / 60:.0f} minutes); the last step was: {CLOCK['step']}")
+        limit = CLOCK["limit"] or effective_time_limit()[0]
+        raise DeadlineError(f"the check ran out of time ({limit / 60:.0f} minutes); the last step was: {CLOCK['step']}")
     return left
+
+
+def write_status(state, unfinished_stages=(), reason=None):
+    """Write structured status.json beside reward.json."""
+    REWARD.parent.mkdir(parents=True, exist_ok=True)
+    started = CLOCK.get("started")
+    elapsed = round(max(0.0, time.monotonic() - started), 2) if started is not None else 0.0
+    payload = {
+        "status": state,
+        "elapsed_s": elapsed,
+        "unfinished_stages": list(unfinished_stages),
+    }
+    if reason:
+        payload["reason"] = reason
+    (REWARD.parent / "status.json").write_text(json.dumps(payload, indent=1, ensure_ascii=False), encoding="utf-8")
+    return payload
 
 
 # --- the rubric -------------------------------------------------------------------------------------------------------
 
 def rubric_faults(items):
-    """What the client's specification would refuse in rubric.json."""
+    """What the rubric specification would refuse in rubric.json."""
     out = []
     for n, item in enumerate(items, 1):
         name = item.get("id", f"item {n}")
@@ -135,7 +212,7 @@ def load_rubric():
 
 
 def total(items, levels):
-    """The client's formula: max(0, (points earned - deductions) / all positive points)."""
+    """Normalized reward formula: max(0, (points earned - deductions) / all positive points)."""
     plus = sum(i["weight"] for i in items if i["weight"] > 0)
     return round(max(0.0, sum(i["weight"] * levels[i["id"]] for i in items) / plus), 4)
 
@@ -463,11 +540,38 @@ def stable_archive(exe, out):
     return moved
 
 
+def resolve_packaged_exe(exe):
+    """Prefer the inner Windows/<Game>/Binaries/Win64/<Game>.exe over an outer UE bootstrapper stub."""
+    path = Path(exe)
+    parts_low = [part.lower() for part in path.parts]
+    if len(parts_low) >= 3 and parts_low[-3:-1] == ["binaries", "win64"]:
+        return path
+    parent = path.parent
+    direct = parent / path.stem / "Binaries" / "Win64" / path.name
+    if direct.is_file() and direct.stat().st_size > 0:
+        return direct
+    bin_dir = parent / path.stem / "Binaries" / "Win64"
+    if bin_dir.is_dir():
+        exes = [p for p in sorted(bin_dir.glob("*.exe")) if p.is_file() and p.stat().st_size > 0]
+        if exes:
+            preferred = [p for p in exes if not p.stem.lower().endswith("-cmd")]
+            return preferred[0] if preferred else exes[0]
+    if parent.is_dir():
+        for child in sorted(parent.iterdir()):
+            if not child.is_dir() or child.name.lower() == "engine":
+                continue
+            cand = child / "Binaries" / "Win64" / path.name
+            if cand.is_file() and cand.stat().st_size > 0:
+                return cand
+    return path
+
+
 def scheduled(kind):
     def wrap(fn):
         @functools.wraps(fn)
         def call(*args, **kwargs):
-            with job_slots.slot(kind, timeout=min(time_left(), TIME_LIMIT),
+            limit = CLOCK.get("limit") or effective_time_limit()[0]
+            with job_slots.slot(kind, timeout=min(time_left(), limit),
                                 report=lambda state, why: say(f"{kind} {state}: {why}")):
                 time_left()
                 return fn(*args, **kwargs)
@@ -483,12 +587,25 @@ def package():
     if engine is None:
         raise CheckerError(MISSING)
     out = ARTIFACTS / "package"
-    run = subprocess.run([sys.executable, "-X", "utf8", str(SHARED / "win_package" / "package.py"), "--project",
-                          str(PROJECT / "UEGame.uproject"), "--out", str(out), "--engine-root", engine,
-                          "--timeout", str(int(min(3600, time_left())) or 1)],
-                         capture_output=True, text=True, encoding="utf-8", errors="replace")
+    timeout_s = int(min(3600, time_left())) or 1
+    pkg_script = SHARED / "win_package" / "package.py"
+    if winbox.is_enabled():
+        runner_dir = out / "_runner"
+        runner_dir.mkdir(parents=True, exist_ok=True)
+        staged = runner_dir / "package.py"
+        shutil.copy2(pkg_script, staged)
+        cmd = [sys.executable, "-I", "-X", "utf8", str(staged), "--project",
+               str(PROJECT / "UEGame.uproject"), "--out", str(out), "--engine-root", engine,
+               "--timeout", str(timeout_s)]
+        cmd = winbox.wrap_windows_cmd(cmd, timeout_s=timeout_s + 60, project=PROJECT, writable=[out], cwd=PROJECT)
+    else:
+        cmd = [sys.executable, "-X", "utf8", str(pkg_script), "--project",
+               str(PROJECT / "UEGame.uproject"), "--out", str(out), "--engine-root", engine,
+               "--timeout", str(timeout_s)]
+    run = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
     if run.returncode == 0:
-        return stable_archive(Path(run.stdout.strip().splitlines()[-1]), out), None
+        exe = stable_archive(Path(run.stdout.strip().splitlines()[-1]), out)
+        return resolve_packaged_exe(exe), None
     why = run.stderr.strip()[-1500:]
     if run.returncode == 1:
         return None, why
@@ -551,9 +668,21 @@ def headless(exe, play, folder, ended):
     cap = min(play.get("cap_s", 900), time_left())
     folder.mkdir(parents=True)
     status, started = folder / "status.jsonl", time.monotonic()
-    proc = subprocess.Popen([str(exe), NO_UDP, "-notraceserver", *fill(play["args"], folder),
-                             "-nullrhi", "-nosound", "-unattended",
-                             f"-abslog={folder / 'game.log'}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    flags = list(getattr(game_exit, "FLAGS", ()))
+    cmd = [str(exe), NO_UDP, "-notraceserver", *flags, *fill(play["args"], folder),
+           "-nullrhi", "-nosound", "-nosplash", "-unattended",
+           f"-abslog={folder / 'game.log'}"]
+    if winbox.is_enabled():
+        pkg_root = winbox.packaged_game_root(exe)
+        cmd = winbox.wrap_windows_cmd(
+            cmd,
+            timeout_s=cap if math.isfinite(cap) else 900,
+            project=pkg_root,
+            writable=[folder],
+            cwd=Path(exe).resolve().parent,
+            reacl_project=False,
+        )
+    proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     how = game_exit.wait(proc, lambda: has_ended(status, ended), grace_s=30, stall_s=play.get("stall_s", 180),
                          output=status, cap_s=cap)
     if how in ("timeout", "stalled"):
@@ -568,7 +697,7 @@ def window_ending(why):
     found = re.search(r"game exited during window startup \((-?\d+)\)|ended early \(game=(-?\d+)", why)
     if found:
         return "closed" if int(found[1] or found[2]) == 0 else "crashed"
-    return "no window" if re.search(r"no visible \S+ game window|game window did not fit", why) else None
+    return "no window" if re.search(r"no (?:visible|foreground) \S+ game window|game window did not fit", why) else None
 
 
 @scheduled("desktop")
@@ -580,10 +709,16 @@ def window(exe, play, folder, title):
     timeline, started = folder / "timeline.json", time.monotonic()
     timeline.write_text(json.dumps(play["timeline"]), encoding="utf-8")
     extra = ["--relative"] if any(row[1] == "relative" for row in play["timeline"]) else []
-    run = subprocess.Popen([sys.executable, "-X", "utf8", str(HERE / "window_play.py"), "--timeline", str(timeline),
-                            "--output", str(folder / "window"), "--title", title, "--warmup", str(play.get("warmup", 5)),
-                            *extra, str(exe), *fill(play["args"], folder)], stdout=subprocess.PIPE,
-                           stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
+    winbox_args = []
+    if winbox.is_disabled():
+        winbox_args = ["--no-winbox"]
+    elif winbox.is_enabled():
+        winbox.prepare_candidate_dir(folder)
+        winbox_args = ["--winbox-scope", winbox.scope_sid()]
+    run = subprocess.Popen([sys.executable, "-X", "utf8", str(HERE / "window_play.py"), *winbox_args,
+                            "--timeline", str(timeline), "--output", str(folder / "window"), "--title", title,
+                            "--warmup", str(play.get("warmup", 5)), *extra, str(exe), *fill(play["args"], folder)],
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
     try:
         said, _ = run.communicate(timeout=None if left == float("inf") else left)
     except subprocess.TimeoutExpired:
@@ -595,9 +730,12 @@ def window(exe, play, folder, title):
         if INTERRUPTED in why:
             raise Interrupted(why.rsplit(INTERRUPTED, 1)[1].strip().splitlines()[0])
         (folder / "play-error.txt").write_text(why, encoding="utf-8")
-        ended = window_ending(why)
-        if ended is None:
-            raise CheckerError(f"play {play['name']}: {why}")
+        if run.returncode == CANDIDATE_CRASH_EXIT:
+            ended = "crashed"
+        else:
+            ended = window_ending(why)
+            if ended is None:
+                raise CheckerError(f"play {play['name']}: {why}")
     save(folder, play["name"], ended, started)
 
 
@@ -723,23 +861,43 @@ def finish(reward, rows, reason="", quick=False):
     if not quick:
         REWARD.parent.mkdir(parents=True, exist_ok=True)
         REWARD.write_text(json.dumps({"reward": reward}), encoding="utf-8")
+        (REWARD.parent / "reward.txt").write_text(f"{reward}\n", encoding="utf-8")
+        write_status("scored", unfinished_stages=[])
     say(f"{'estimate' if quick else 'score'} {reward} {reason}")
 
 
 def grade(items, checks, quick):
+    started = time.monotonic()
+    CLOCK["started"] = started
+    CLOCK["done_stages"] = set()
     if not (PROJECT / "UEGame.uproject").is_file():
+        CLOCK["done_stages"].update(STAGES)
         return finish(0.0, [], "there is no UEGame.uproject in the hand-back", quick)
     if (ARTIFACTS / "plays").exists():
         raise CheckerError(f"{ARTIFACTS} still holds an earlier grade: move it away first")
     ARTIFACTS.mkdir(parents=True, exist_ok=True)
     (ARTIFACTS / "project.json").write_text(json.dumps(digest(PROJECT)), encoding="utf-8")
-    started = time.monotonic()
-    CLOCK["ends"] = started + TIME_LIMIT
+    limit, limit_src = effective_time_limit()
+    CLOCK["limit"] = limit
+    CLOCK["ends"] = started + limit
+    say(f"time budget {limit:.0f} s ({limit_src})")
+    if winbox.is_enabled():
+        try:
+            winbox.preflight_isolation(grader_root=HERE, logs_root=REWARD.parent, cand_dir=PROJECT)
+        except Exception as exc:
+            raise CheckerError(f"isolation preflight failed: {exc}") from None
     exe, why = package()
+    CLOCK["done_stages"].add("package")
     if exe is None:
+        CLOCK["done_stages"].update(STAGES)
         return finish(0.0, [], "the project does not build: " + why, quick)
+    if winbox.is_enabled():
+        winbox.prepare_packaged_root(exe)
     play_all(exe, checks, chosen(checks, quick), ARTIFACTS / "plays")
-    finish(*score(items, checks, ARTIFACTS, quick), quick=quick)
+    CLOCK["done_stages"].add("plays")
+    reward, rows = score(items, checks, ARTIFACTS, quick)
+    CLOCK["done_stages"].add("score")
+    finish(reward, rows, quick=quick)
     say(f"built, played and scored in {(time.monotonic() - started) / 60:.0f} minutes")
 
 
@@ -789,6 +947,8 @@ def update(items, checks, folder, quick):
         exe, why = package()
         if exe is None:
             raise CheckerError("this project built before and does not now: " + why)
+        if winbox.is_enabled():
+            winbox.prepare_packaged_root(exe)
         play_all(exe, checks, [p for p in chosen(checks, quick) if p["name"] in old], folder / "plays")
     say(f"{len(old)} plays made, the others kept")
     write_rescore(items, checks, folder, quick)
@@ -834,7 +994,15 @@ def main():
     parser.add_argument("--check-text", action="store_true")
     parser.add_argument("--check-assets", action="store_true")
     parser.add_argument("--same-as", type=Path)
+    parser.add_argument("--no-winbox", action="store_true")
     args = parser.parse_args()
+    if args.no_winbox:
+        os.environ[winbox.DISABLE_ENV] = "1"
+    saved = args.rescore or args.update or args.status or args.baseline
+    formal_run = not (args.check_text or args.same_as or args.check_assets or args.stamp or args.check_coverage
+                      or saved or args.check_rubric or args.quick)
+    CLOCK["started"] = time.monotonic()
+    CLOCK["done_stages"] = set()
     try:
         if args.check_text:
             return check_text(TESTS.parent)
@@ -852,9 +1020,10 @@ def main():
             check_coverage(args.check_coverage, checks)
             say(f"{len(checks.CHECKS)} pilot checks registered (execution still required)")
             return 0
-        saved = args.rescore or args.update or args.status or args.baseline
-        if not saved and not args.check_rubric and not args.quick and REWARD.exists():
-            REWARD.unlink()
+        if formal_run:
+            for stale in (REWARD, REWARD.parent / "reward.txt", REWARD.parent / "status.json"):
+                if stale.exists():
+                    stale.unlink()
         if args.status:
             import checks
             status(checks, args.status)
@@ -875,10 +1044,28 @@ def main():
             return 0
         grade(items, checks, args.quick)
         return 0
+    except DeadlineError as error:
+        say(f"CHECKER ERROR, no score: {error}")
+        if formal_run:
+            for stale in (REWARD, REWARD.parent / "reward.txt"):
+                stale.unlink(missing_ok=True)
+            unfinished = [s for s in STAGES if s not in CLOCK["done_stages"]]
+            write_status("deadline", unfinished_stages=unfinished, reason=str(error))
     except CheckerError as error:
         say(f"CHECKER ERROR, no score: {error}")
+        if formal_run:
+            for stale in (REWARD, REWARD.parent / "reward.txt"):
+                stale.unlink(missing_ok=True)
+            unfinished = [s for s in STAGES if s not in CLOCK["done_stages"]]
+            write_status("error", unfinished_stages=unfinished, reason=str(error))
     except Exception:
-        say("CHECKER ERROR, no score:\n" + traceback.format_exc())
+        tb = traceback.format_exc()
+        say("CHECKER ERROR, no score:\n" + tb)
+        if formal_run:
+            for stale in (REWARD, REWARD.parent / "reward.txt"):
+                stale.unlink(missing_ok=True)
+            unfinished = [s for s in STAGES if s not in CLOCK["done_stages"]]
+            write_status("error", unfinished_stages=unfinished, reason=tb.strip().splitlines()[-1] if tb.strip() else "error")
     return 2
 
 

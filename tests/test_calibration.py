@@ -4,9 +4,13 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "task-from-game"))
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "task-from-game"))
+sys.path.insert(0, str(ROOT / "task-from-game/template/tests/grader"))
 import calibration as c
+import grade
 
 
 class TestCalibration(unittest.TestCase):
@@ -27,13 +31,15 @@ class TestCalibration(unittest.TestCase):
         grader = package / "tests/grader"
         grader.mkdir(parents=True)
         (package / "instruction.md").write_text("D1 Make contact")
-        for name in ("grade.py", "checks.py", "probes.py"):
-            (grader / name).write_text("raise RuntimeError('must not run')")
+        for name in ("grade.py", "checks.py", "probes.py", "visual_judge.py", "sol_client.py"):
+            (grader / name).write_text(f"# {name}\nraise RuntimeError('must not run')")
+        (grader / "sol_items.json").write_text("[]")
+        (grader / "sol_policy.json").write_text('{"protocol": 2, "model": "visual-judge", "effort": "xhigh", "prompts": {}}')
         rubric = grader.parent / "rubric.json"
         rubric.write_text(json.dumps([dict(id="R01", type="binary", description="contact", weight=7),
                                       dict(id="R02", type="binary", description="drift", weight=-3)]))
-        stamp = hashlib.sha256(json.dumps([c.digest(x) for x in
-            (grader / "checks.py", grader / "probes.py", rubric)]).encode()).hexdigest()[:16]
+        with patch.object(grade, "HERE", grader), patch.object(grade, "TESTS", grader.parent):
+            stamp = grade.score_mark()
         self.result = dict(score=1, mark=stamp, items=[
             dict(id="R01", weight=7, level=1, why="contact"),
             dict(id="R02", weight=-3, level=0, why="no drift")])
@@ -195,6 +201,42 @@ class TestCalibration(unittest.TestCase):
         quick = self.score.rename(self.root / "quick.json")
         with self.assertRaisesRegex(ValueError, "quick"):
             c.reconcile(self.root, quick, self.review, draft=True)
+
+    def test_score_mark_matches_grade_across_all_seven_files(self):
+        grader = self.root / "package/tests/grader"
+        tests_dir = grader.parent
+        seven = [
+            grader / "checks.py",
+            grader / "probes.py",
+            tests_dir / "rubric.json",
+            grader / "sol_items.json",
+            grader / "visual_judge.py",
+            grader / "sol_client.py",
+            grader / "sol_policy.json",
+        ]
+        with patch.object(grade, "HERE", grader), patch.object(grade, "TESTS", tests_dir):
+            baseline_grade = grade.score_mark()
+            baseline_cal = c.score_mark(c.sources(self.root)[3])
+            self.assertEqual(baseline_cal, baseline_grade)
+            self.assertEqual(self.result["mark"], baseline_grade)
+            for target in seven:
+                original = target.read_bytes()
+                try:
+                    if target.name == "rubric.json":
+                        target.write_text(json.dumps([
+                            dict(id="R01", type="binary", description="contact changed", weight=7),
+                            dict(id="R02", type="binary", description="drift", weight=-3),
+                        ]))
+                    else:
+                        target.write_bytes(original + b"\n# changed\n")
+                    updated_grade = grade.score_mark()
+                    updated_cal = c.score_mark(c.sources(self.root)[3])
+                    self.assertNotEqual(updated_grade, baseline_grade, f"{target.name} must change grade.score_mark()")
+                    self.assertEqual(updated_cal, updated_grade, f"{target.name} must match between calibration and grade")
+                    with self.assertRaisesRegex(ValueError, "does not match this checker"):
+                        self.check(draft=True)
+                finally:
+                    target.write_bytes(original)
 
 
 if __name__ == "__main__":

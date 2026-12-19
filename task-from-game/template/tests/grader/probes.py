@@ -208,3 +208,67 @@ def evaluate(rows, spec):
     kind = spec.get("kind", "measure")
     fn = {"measure": measure, "motion": motion, "contact": contact, "event": event_time}[kind]
     return fn(rows, **{k: v for k, v in spec.items() if k != "kind"})
+
+
+def audio_events(source, *, asset=None, sound_class=None, after=None, until=None, device=None):
+    """Load and optionally filter Audio.SoundStart events from a .utrace file, JSONL/JSON file, bytes, or rows."""
+    from pathlib import Path
+
+    if isinstance(source, (bytes, bytearray)):
+        try:
+            from . import utrace_parser
+        except ImportError:
+            import utrace_parser
+        rows, _, _ = utrace_parser.parse_utrace_bytes(bytes(source))
+    elif isinstance(source, (str, Path)):
+        path = Path(source)
+        suffix = path.suffix.lower()
+        if suffix == ".utrace":
+            try:
+                from . import utrace_parser
+            except ImportError:
+                import utrace_parser
+            rows, _, _ = utrace_parser.parse_utrace(path)
+        elif suffix == ".json":
+            loaded = json.loads(path.read_text(encoding="utf-8-sig"))
+            if not isinstance(loaded, list):
+                raise ValueError("Expected a JSON list of audio event objects")
+            rows = loaded
+        else:
+            rows = []
+            for raw in path.read_text(encoding="utf-8-sig").splitlines():
+                line = raw.strip()
+                if line:
+                    rows.append(json.loads(line))
+    else:
+        rows = list(source)
+
+    lo = number(after) if after is not None else -math.inf
+    hi = number(until) if until is not None else math.inf
+    asset_needle = asset.lower() if isinstance(asset, str) else None
+    class_needle = sound_class.lower() if isinstance(sound_class, str) else None
+    result = []
+    for row in rows:
+        if not isinstance(row, dict):
+            raise ValueError("Audio event row must be a dict")
+        t = number(row["trace_s"])
+        if not (lo - 1e-8 <= t <= hi + 1e-8):
+            continue
+        if device is not None and row.get("device") != device:
+            continue
+        row_asset = str(row.get("asset", ""))
+        row_class = str(row.get("sound_class", ""))
+        if asset is not None:
+            if callable(asset):
+                if not asset(row_asset):
+                    continue
+            elif asset_needle not in row_asset.lower():
+                continue
+        if sound_class is not None:
+            if callable(sound_class):
+                if not sound_class(row_class):
+                    continue
+            elif class_needle not in row_class.lower():
+                continue
+        result.append(dict(row))
+    return result

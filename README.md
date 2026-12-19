@@ -46,3 +46,8 @@ Before you install anything else, or run an AI model on their PC, ask them and s
 | `task-from-game/` | The instructions the agent follows, for building a game and for making a task from it, and the template for a task |
 | `tests/` | Tests for the checker and the model runner |
 | `tools/` | Builds the zip for a release |
+
+## Graphics hardware and local isolation
+
+- **DirectX 12 hardware GPUs (AMD, Intel, NVIDIA):** Windows hardware detection and VRAM checks use DXGI (`CreateDXGIFactory1` / `IDXGIAdapter1::GetDesc1` + `D3D12CreateDevice` feature level `11_0`) and reject software WARP adapters. `nvidia-smi` is optional and used only when an NVIDIA adapter is present.
+- **Candidate isolation on Windows:** Formal grading runs isolate candidate build and game processes inside a restricted token, Low Integrity Level, and kill-on-close Job Object (`winbox.py`). For non-elevated local development runs, opt out by setting `WINBOX_DISABLE=1` or passing `--no-winbox` to `grade.py`.

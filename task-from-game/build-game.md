@@ -16,7 +16,7 @@ accepting a licence, or a Windows prompt for permission.
 | Needed | What to check |
 |---|---|
 | Windows 11 | The version |
-| NVIDIA graphics card | DirectX 12, 8 GB or more of video memory, and a current driver (`nvidia-smi`) |
+| DirectX 12 graphics card | Hardware DirectX 12 GPU (AMD, Intel, or NVIDIA; software WARP is not supported), 8 GB or more of video memory, and a current driver (detected via DXGI; `nvidia-smi` is optional on NVIDIA GPUs) |
 | Memory, processor, space | 32 GB, 8 cores, and 300 GB free on an SSD |
 | Epic Games Launcher | Installed, and they are signed in. The account is free |
 | Unreal Engine 5.8 | Installed from the Launcher. Read `Engine\Build\Build.version` |

@@ -98,6 +98,9 @@ class Kit(unittest.TestCase):
         isolated = patch.object(g.job_slots, "slot", partial(g.job_slots.slot, namespace=self.dir.name))
         isolated.start()
         self.addCleanup(isolated.stop)
+        no_winbox = patch.dict(os.environ, {"WINBOX_DISABLE": "1"})
+        no_winbox.start()
+        self.addCleanup(no_winbox.stop)
         g.PROJECT, g.REWARD = self.dir / "project", self.dir / "logs/verifier/reward.json"
         g.ARTIFACTS = self.dir / "logs/artifacts"
         raw = json.loads((self.dir / "tests/rubric.json").read_text(encoding="utf-8"))
@@ -666,6 +669,489 @@ class RunModel(unittest.TestCase):
         ran = self.run_()[0]
         self.assertEqual(ran.returncode, 2)
         self.assertIn("codex login", ran.stdout)
+
+
+class LauncherAndDeadlineContract(unittest.TestCase):
+    """Cross-platform tests for test.bat, dynamic deadline, status.json/reward.txt, exit 42, headless flags, and inner exe."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        before = list(sys.path)
+        self.addCleanup(lambda: sys.path.__setitem__(slice(None), before))
+        if str(GRADER) not in sys.path:
+            sys.path.insert(0, str(GRADER))
+        for name in ("grade", "job_slots", "winbox", "visual_judge", "desktop_guard"):
+            sys.modules.pop(name, None)
+        self.addCleanup(lambda: [sys.modules.pop(n, None) for n in ("grade", "job_slots", "winbox", "visual_judge", "desktop_guard")])
+        self.g = importlib.import_module("grade")
+        self.g.PROJECT = self.tmp / "project"
+        self.g.REWARD = self.tmp / "logs/verifier/reward.json"
+        self.g.ARTIFACTS = self.tmp / "logs/artifacts"
+
+    def test_test_bat_contract(self):
+        bat = (GRADER.parent / "test.bat").read_text(encoding="utf-8")
+        self.assertIn('"%~dp0python\\python.exe" -I -X utf8 "%~dp0grader\\grade.py"', bat)
+        # Stale output cleanup before launch AND after non-zero exit with verification.
+        self.assertGreaterEqual(bat.count("for %%F in (reward.json reward.txt score.json status.json)"), 2)
+        self.assertGreaterEqual(bat.count('if exist "%VERIFIER_LOGS%\\%%F" del /f /q "%VERIFIER_LOGS%\\%%F"'), 2)
+        self.assertGreaterEqual(bat.count('if exist "%VERIFIER_LOGS%\\%%F" ('), 2)
+
+    def test_resolve_time_limit_precedence(self):
+        grader_dir = self.tmp / "grader"
+        task_root = self.tmp / "task"
+        grader_dir.mkdir()
+        task_root.mkdir()
+        # Fallback when nothing is configured: 18000 - 600 = 17400.
+        budget, src = self.g.resolve_time_limit(env={}, grader_dir=grader_dir, task_root=task_root)
+        self.assertEqual((budget, src), (17400.0, "default"))
+
+        # task.toml [verifier].timeout_sec.
+        (task_root / "task.toml").write_text("[verifier]\ntimeout_sec = 7200.0\n", encoding="utf-8")
+        budget, src = self.g.resolve_time_limit(env={}, grader_dir=grader_dir, task_root=task_root)
+        self.assertEqual((budget, src), (6600.0, "task.toml"))
+
+        # verifier_limit.json takes precedence over task.toml.
+        (grader_dir / "verifier_limit.json").write_text(json.dumps({"timeout_sec": 5400}), encoding="utf-8")
+        budget, src = self.g.resolve_time_limit(env={}, grader_dir=grader_dir, task_root=task_root)
+        self.assertEqual((budget, src), (4800.0, "verifier_limit.json"))
+
+        # GRADER_LIMIT_S env takes highest precedence.
+        budget, src = self.g.resolve_time_limit(env={"GRADER_LIMIT_S": "3600"}, grader_dir=grader_dir, task_root=task_root)
+        self.assertEqual((budget, src), (3000.0, "GRADER_LIMIT_S"))
+
+        # Small limits below teardown reserve still yield positive budget.
+        budget, src = self.g.resolve_time_limit(env={"GRADER_LIMIT_S": "120"}, grader_dir=grader_dir, task_root=task_root)
+        self.assertEqual((budget, src), (120.0, "GRADER_LIMIT_S"))
+
+    def test_status_json_and_reward_txt_on_score_deadline_and_error(self):
+        from unittest.mock import patch
+
+        rubric = json.loads((GRADER.parent / "rubric.json").read_text(encoding="utf-8"))
+        rubric = json.loads(json.dumps(rubric).replace("FILL (example): ", ""))
+        fake_checks = SimpleNamespace(
+            CHECKS={item["id"]: (lambda plays: (1, "ok")) for item in rubric},
+            PLAYS=[{"name": "p1", "args": []}],
+            ENDED={"phase": "ended"},
+            WINDOW_TITLE="Game",
+        )
+        # 1) Scored run (missing UEGame.uproject -> clean 0.0 score with reward.json, reward.txt, status.json).
+        self.g.PROJECT.mkdir(parents=True)
+        with patch.object(self.g, "load_rubric", return_value=rubric), \
+             patch.dict(sys.modules, {"checks": fake_checks}), \
+             patch.object(sys, "argv", ["grade.py", "--no-winbox"]):
+            rc = self.g.main()
+        self.assertEqual(rc, 0)
+        self.assertEqual(json.loads(self.g.REWARD.read_text(encoding="utf-8")), {"reward": 0.0})
+        self.assertEqual((self.g.REWARD.parent / "reward.txt").read_text(encoding="utf-8").strip(), "0.0")
+        st = json.loads((self.g.REWARD.parent / "status.json").read_text(encoding="utf-8"))
+        self.assertEqual(st["status"], "scored")
+        self.assertEqual(st["unfinished_stages"], [])
+        self.assertGreaterEqual(st["elapsed_s"], 0.0)
+
+        # 2) DeadlineError -> exit 2, no reward.json/reward.txt, status.json reports deadline + unfinished stages.
+        def hit_deadline(*args, **kwargs):
+            raise self.g.DeadlineError("the check ran out of time (1 minutes); the last step was: plays")
+
+        with patch.object(self.g, "load_rubric", return_value=rubric), \
+             patch.dict(sys.modules, {"checks": fake_checks}), \
+             patch.object(self.g, "grade", side_effect=hit_deadline), \
+             patch.object(sys, "argv", ["grade.py", "--no-winbox"]):
+            rc = self.g.main()
+        self.assertEqual(rc, 2)
+        self.assertFalse(self.g.REWARD.exists())
+        self.assertFalse((self.g.REWARD.parent / "reward.txt").exists())
+        st = json.loads((self.g.REWARD.parent / "status.json").read_text(encoding="utf-8"))
+        self.assertEqual(st["status"], "deadline")
+        self.assertEqual(st["unfinished_stages"], ["package", "plays", "score"])
+
+        # 3) CheckerError -> exit 2, no reward.json/reward.txt, status.json reports error.
+        def hit_error(*args, **kwargs):
+            self.g.CLOCK["done_stages"].add("package")
+            raise self.g.CheckerError("broken harness")
+
+        with patch.object(self.g, "load_rubric", return_value=rubric), \
+             patch.dict(sys.modules, {"checks": fake_checks}), \
+             patch.object(self.g, "grade", side_effect=hit_error), \
+             patch.object(sys, "argv", ["grade.py", "--no-winbox"]):
+            rc = self.g.main()
+        self.assertEqual(rc, 2)
+        self.assertFalse(self.g.REWARD.exists())
+        self.assertFalse((self.g.REWARD.parent / "reward.txt").exists())
+        st = json.loads((self.g.REWARD.parent / "status.json").read_text(encoding="utf-8"))
+        self.assertEqual(st["status"], "error")
+        self.assertEqual(st["unfinished_stages"], ["plays", "score"])
+
+    def test_window_ending_visible_and_foreground(self):
+        cases = [
+            ("play: no visible 1200x675 game window matched the title", "no window"),
+            ("play: no foreground 1200x675 game window matched the title", "no window"),
+            ("play: game window did not fit 1200x675", "no window"),
+            ("play: game exited during window startup (3)", "crashed"),
+            ("play: game or capture ended early (game=0, video=None)", "closed"),
+            ("play: Hardware DX12 device unavailable", None),
+        ]
+        for why, want in cases:
+            self.assertEqual(self.g.window_ending(why), want, why)
+
+    def test_window_exit_42_candidate_crash_vs_infra_error(self):
+        from unittest.mock import MagicMock, patch
+        import contextlib
+
+        @contextlib.contextmanager
+        def noop_slot(*a, **kw):
+            yield
+
+        fake_game_exit = SimpleNamespace(kill_tree=lambda proc: None)
+        play_spec = {"name": "win_play", "args": [], "timeline": [[1, "shot", "a"]]}
+
+        # Exit code 42 -> CandidateCrash recorded as ended="crashed", NOT CheckerError.
+        crash_proc = MagicMock(returncode=42)
+        crash_proc.communicate.return_value = ("play: candidate process fault -1073741819\n", "")
+        folder1 = self.tmp / "plays/p_crash"
+        with patch.object(self.g.job_slots, "slot", noop_slot), \
+             patch.dict(sys.modules, {"game_exit": fake_game_exit}), \
+             patch.object(self.g.winbox, "is_enabled", return_value=False), \
+             patch.object(self.g.subprocess, "Popen", return_value=crash_proc):
+            self.g.window(self.tmp / "UEGame.exe", play_spec, folder1, "Game")
+        self.assertEqual(json.loads((folder1 / "play.json").read_text(encoding="utf-8"))["ended"], "crashed")
+
+        # Non-42 non-zero exit with unrecognised error -> CheckerError (infrastructure fault).
+        infra_proc = MagicMock(returncode=1)
+        infra_proc.communicate.return_value = ("play: Hardware DX12 device unavailable\n", "")
+        folder2 = self.tmp / "plays/p_infra"
+        with patch.object(self.g.job_slots, "slot", noop_slot), \
+             patch.dict(sys.modules, {"game_exit": fake_game_exit}), \
+             patch.object(self.g.winbox, "is_enabled", return_value=False), \
+             patch.object(self.g.subprocess, "Popen", return_value=infra_proc):
+            with self.assertRaisesRegex(self.g.CheckerError, "Hardware DX12"):
+                self.g.window(self.tmp / "UEGame.exe", play_spec, folder2, "Game")
+
+    def test_headless_passes_game_exit_flags_and_nosplash(self):
+        from unittest.mock import MagicMock, patch
+        import contextlib
+
+        @contextlib.contextmanager
+        def noop_slot(*a, **kw):
+            yield
+
+        seen_cmds = []
+
+        def fake_popen(cmd, **kwargs):
+            seen_cmds.append(cmd)
+            return MagicMock()
+
+        fake_game_exit = SimpleNamespace(
+            FLAGS=["-ini:Engine:[/Script/Engine.RendererSettings]:r.GenerateMeshDistanceFields=False",
+                   "-ini:Engine:[/Script/Engine.RendererSettings]:r.MeshCardRepresentation=False"],
+            wait=lambda proc, ended, **kw: "ended",
+        )
+        exe = self.tmp / "Windows/UEGame/Binaries/Win64/UEGame.exe"
+        exe.parent.mkdir(parents=True)
+        exe.write_bytes(b"exe")
+        play_spec = {"name": "h1", "args": ["-seed=1"]}
+
+        with patch.object(self.g.job_slots, "slot", noop_slot), \
+             patch.dict(sys.modules, {"game_exit": fake_game_exit}), \
+             patch.object(self.g.winbox, "is_enabled", return_value=False), \
+             patch.object(self.g.subprocess, "Popen", side_effect=fake_popen):
+            self.g.headless(exe, play_spec, self.tmp / "plays/h1", {"phase": "ended"})
+
+        cmd = seen_cmds[0]
+        self.assertIn("-nosplash", cmd)
+        for flag in fake_game_exit.FLAGS:
+            self.assertIn(flag, cmd)
+
+    def test_resolve_packaged_exe_prefers_inner_over_bootstrapper(self):
+        win_dir = self.tmp / "archive/Windows"
+        outer = win_dir / "UEGame.exe"
+        inner = win_dir / "UEGame/Binaries/Win64/UEGame.exe"
+        inner.parent.mkdir(parents=True)
+        outer.write_bytes(b"stub")
+        inner.write_bytes(b"real-binary")
+
+        self.assertEqual(self.g.resolve_packaged_exe(outer), inner)
+        self.assertEqual(self.g.resolve_packaged_exe(inner), inner)
+
+        # Without inner binary, outer is returned unchanged.
+        inner.unlink()
+        self.assertEqual(self.g.resolve_packaged_exe(outer), outer)
+
+    def test_package_resolves_inner_exe_and_wraps_with_winbox_when_enabled(self):
+        from unittest.mock import MagicMock, patch
+        import contextlib
+
+        @contextlib.contextmanager
+        def noop_slot(*a, **kw):
+            yield
+
+        # Create fake package.py and fake packaged archive with outer + inner exe.
+        pkg_dir = self.tmp / "shared/win_package"
+        pkg_dir.mkdir(parents=True)
+        (pkg_dir / "package.py").write_text("# stub\n", encoding="utf-8")
+        self.g.SHARED = self.tmp / "shared"
+        self.g.PROJECT.mkdir(parents=True)
+        (self.g.PROJECT / "UEGame.uproject").write_text("{}", encoding="utf-8")
+
+        out_root = self.g.ARTIFACTS / "package"
+        outer = out_root / "run-001/archive/Windows/UEGame.exe"
+        inner = out_root / "run-001/archive/Windows/UEGame/Binaries/Win64/UEGame.exe"
+        inner.parent.mkdir(parents=True)
+        outer.write_bytes(b"stub")
+        inner.write_bytes(b"real")
+
+        seen_cmd = []
+
+        def fake_run(cmd, **kwargs):
+            seen_cmd.append(cmd)
+            return SimpleNamespace(returncode=0, stdout=str(outer) + "\n", stderr="")
+
+        fake_find_engine = SimpleNamespace(MISSING="no engine", find_engine=lambda log=None: str(self.tmp / "UE"))
+        with patch.object(self.g.job_slots, "slot", noop_slot), \
+             patch.dict(sys.modules, {"find_engine": fake_find_engine}), \
+             patch.object(self.g.winbox, "is_enabled", return_value=True), \
+             patch.object(self.g.winbox, "_is_windows", return_value=True), \
+             patch.object(self.g.subprocess, "run", side_effect=fake_run):
+            exe, why = self.g.package()
+
+        self.assertIsNone(why)
+        self.assertEqual(exe.parts[-4:], ("Windows", "UEGame", "Binaries", "Win64", "UEGame.exe")[-4:])
+        self.assertEqual(exe.name, "UEGame.exe")
+        self.assertIn("Binaries", exe.parts)
+        # Command was wrapped through winbox and staged package.py outside grader dir.
+        self.assertIn("run", seen_cmd[0])
+        self.assertIn("--", seen_cmd[0])
+        staged_arg = [a for a in seen_cmd[0] if a.endswith("package.py")][0]
+        self.assertTrue(Path(staged_arg).is_file())
+        self.assertNotIn(str(self.g.SHARED), staged_arg)
+
+
+class Dx12Portability(unittest.TestCase):
+    """Cross-platform tests for DXGI hardware DX12 detection, WARP rejection, VRAM fallback, and optional nvidia-smi."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        before = list(sys.path)
+        self.addCleanup(lambda: sys.path.__setitem__(slice(None), before))
+        if str(GRADER) not in sys.path:
+            sys.path.insert(0, str(GRADER))
+        for name in ("job_slots", "winbox", "window_play", "play"):
+            sys.modules.pop(name, None)
+        self.js = importlib.import_module("job_slots")
+
+    def test_is_hardware_dx12_adapter_rejects_warp_and_accepts_vendors(self):
+        # Reject software flag and Microsoft Basic Render vendor ID (WARP).
+        self.assertFalse(self.js._is_hardware_dx12_adapter(0x1414, 0))
+        self.assertFalse(self.js._is_hardware_dx12_adapter(0x10DE, self.js.DXGI_ADAPTER_FLAG_SOFTWARE))
+        self.assertFalse(self.js._is_hardware_dx12_adapter(0x1414, self.js.DXGI_ADAPTER_FLAG_SOFTWARE))
+        # Accept AMD, Intel, NVIDIA, and virtual hardware GPUs.
+        self.assertTrue(self.js._is_hardware_dx12_adapter(0x1002, 0))  # AMD
+        self.assertTrue(self.js._is_hardware_dx12_adapter(0x8086, 0))  # Intel
+        self.assertTrue(self.js._is_hardware_dx12_adapter(0x10DE, 0))  # NVIDIA
+        self.assertTrue(self.js._is_hardware_dx12_adapter(0x1AF4, 0))  # Virtual hardware GPU
+
+    def test_enumerate_dx12_hardware_adapters_com_vtables_and_warp_rejection(self):
+        import ctypes
+        from unittest.mock import patch
+
+        ptr = ctypes.c_void_p
+        # Build synthetic COM objects with real C function pointers to exercise vtable slots 0, 2, 10, 12, 14.
+        adapters_spec = [
+            # 0: Software WARP adapter -> must be rejected.
+            {"desc": "Microsoft Basic Render Driver", "vendor": 0x1414, "flags": 2, "vram_mb": 0, "dx12_ok": True, "budget_mb": 0, "usage_mb": 0},
+            # 1: Legacy hardware adapter failing D3D12CreateDevice (feature level 11_0) -> must be rejected.
+            {"desc": "Old Hardware GPU", "vendor": 0x8086, "flags": 0, "vram_mb": 2048, "dx12_ok": False, "budget_mb": 2048, "usage_mb": 512},
+            # 2: AMD Radeon hardware DX12 adapter -> must be accepted with DXGI free VRAM!
+            {"desc": "AMD Radeon RX 7800 XT", "vendor": 0x1002, "flags": 0, "vram_mb": 16384, "dx12_ok": True, "budget_mb": 15000, "usage_mb": 3000},
+        ]
+        keepalive = []
+        adapter_objs = {}
+        adapter3_objs = {}
+
+        def make_com_obj(slots):
+            max_slot = max(slots) + 1
+            vtbl = (ptr * max_slot)()
+            for idx, cb in slots.items():
+                keepalive.append(cb)
+                vtbl[idx] = ctypes.cast(cb, ptr)
+            keepalive.append(vtbl)
+            obj = ptr(ctypes.addressof(vtbl))
+            keepalive.append(obj)
+            return obj
+
+        for idx, spec in enumerate(adapters_spec):
+            def make_a3(sp):
+                def qvmi(self_p, node, seg, out_p):
+                    info = ctypes.cast(out_p, ctypes.POINTER(self.js._DXGI_QUERY_VIDEO_MEMORY_INFO)).contents
+                    info.Budget = sp["budget_mb"] * 1024 * 1024
+                    info.CurrentUsage = sp["usage_mb"] * 1024 * 1024
+                    return 0
+                cb_rel = ctypes.CFUNCTYPE(ctypes.c_long, ptr)(lambda self_p: 0)
+                cb_qvmi = ctypes.CFUNCTYPE(ctypes.c_long, ptr, ctypes.c_uint32, ctypes.c_uint32,
+                                           ctypes.POINTER(self.js._DXGI_QUERY_VIDEO_MEMORY_INFO))(qvmi)
+                return make_com_obj({2: cb_rel, 14: cb_qvmi})
+
+            a3 = make_a3(spec)
+            adapter3_objs[idx] = a3
+
+            def make_a1(sp, a3_obj):
+                def qi(self_p, iid, out_p):
+                    out_p[0] = ctypes.addressof(a3_obj)
+                    return 0
+
+                def get_desc1(self_p, desc_p):
+                    d = desc_p.contents
+                    d.Description = sp["desc"]
+                    d.VendorId = sp["vendor"]
+                    d.Flags = sp["flags"]
+                    d.DedicatedVideoMemory = sp["vram_mb"] * 1024 * 1024
+                    return 0
+
+                cb_qi = ctypes.CFUNCTYPE(ctypes.c_long, ptr, ctypes.c_char_p, ctypes.POINTER(ptr))(qi)
+                cb_rel = ctypes.CFUNCTYPE(ctypes.c_long, ptr)(lambda self_p: 0)
+                cb_desc = ctypes.CFUNCTYPE(ctypes.c_long, ptr, ctypes.POINTER(self.js._DXGI_ADAPTER_DESC1))(get_desc1)
+                return make_com_obj({0: cb_qi, 2: cb_rel, 10: cb_desc})
+
+            a1 = make_a1(spec, a3)
+            adapter_objs[ctypes.addressof(a1)] = spec
+            adapters_spec[idx]["obj"] = a1
+
+        def enum_adapters1(self_p, idx, out_p):
+            if idx >= len(adapters_spec):
+                return -2005270526  # DXGI_ERROR_NOT_FOUND
+            out_p[0] = ctypes.addressof(adapters_spec[idx]["obj"])
+            return 0
+
+        cb_f_rel = ctypes.CFUNCTYPE(ctypes.c_long, ptr)(lambda self_p: 0)
+        cb_enum = ctypes.CFUNCTYPE(ctypes.c_long, ptr, ctypes.c_uint, ctypes.POINTER(ptr))(enum_adapters1)
+        factory_obj = make_com_obj({2: cb_f_rel, 12: cb_enum})
+
+        class FakeDxgi:
+            class CreateDXGIFactory1:
+                argtypes = None
+                restype = None
+
+                def __new__(cls, iid, out_ref):
+                    ctypes.cast(out_ref, ctypes.POINTER(ptr)).contents.value = ctypes.addressof(factory_obj)
+                    return 0
+
+        class FakeD3D12:
+            class D3D12CreateDevice:
+                argtypes = None
+                restype = None
+
+                def __new__(cls, adapter_p, feature_level, iid, out_dev):
+                    assert feature_level == self.js.D3D_FEATURE_LEVEL_11_0
+                    spec = adapter_objs[adapter_p.value]
+                    return 0 if spec["dx12_ok"] else -2147467259  # E_FAIL
+
+        with patch.object(self.js.os, "name", "nt"), \
+             patch.object(ctypes, "WINFUNCTYPE", ctypes.CFUNCTYPE, create=True), \
+             patch.object(ctypes, "OleDLL", return_value=FakeDxgi, create=True), \
+             patch.object(ctypes, "WinDLL", return_value=FakeD3D12, create=True):
+            found = self.js.enumerate_dx12_hardware_adapters()
+            ready = self.js.dx12_ready()
+
+        self.assertTrue(ready)
+        self.assertEqual(len(found), 1)
+        self.assertEqual(found[0]["vendor_id"], 0x1002)
+        self.assertEqual(found[0]["description"], "AMD Radeon RX 7800 XT")
+        self.assertEqual(found[0]["vram_mb"], 16384)
+        self.assertEqual(found[0]["free_vram_mb"], 12000)
+
+    def test_gpu_free_uses_dxgi_and_optional_nvidia_smi(self):
+        from unittest.mock import patch
+
+        with patch.object(self.js.os, "name", "nt"):
+            # AMD DX12 adapter with DXGI free VRAM -> returns DXGI reading without calling nvidia-smi.
+            amd = [{"vendor_id": 0x1002, "description": "AMD RX", "vram_mb": 16384, "free_vram_mb": 9200}]
+            with patch.object(self.js, "enumerate_dx12_hardware_adapters", return_value=amd), \
+                 patch.object(self.js, "_nvidia_smi_free_vram", side_effect=AssertionError("should not call nvidia-smi")):
+                self.assertEqual(self.js.gpu_free(), 9200)
+
+            # Intel DX12 adapter without free_vram_mb -> returns None cleanly without calling nvidia-smi.
+            intel = [{"vendor_id": 0x8086, "description": "Intel Arc", "vram_mb": 8192, "free_vram_mb": None}]
+            with patch.object(self.js, "enumerate_dx12_hardware_adapters", return_value=intel), \
+                 patch.object(self.js, "_nvidia_smi_free_vram", side_effect=AssertionError("should not call nvidia-smi")):
+                self.assertIsNone(self.js.gpu_free())
+
+            # NVIDIA adapter when DXGI free_vram_mb is None -> optionally queries nvidia-smi.
+            nv = [{"vendor_id": 0x10DE, "description": "NVIDIA RTX", "vram_mb": 12288, "free_vram_mb": None}]
+            with patch.object(self.js, "enumerate_dx12_hardware_adapters", return_value=nv), \
+                 patch.object(self.js, "_nvidia_smi_free_vram", return_value=6400):
+                self.assertEqual(self.js.gpu_free(), 6400)
+
+            # NVIDIA adapter when nvidia-smi is missing -> returns None gracefully.
+            with patch.object(self.js, "enumerate_dx12_hardware_adapters", return_value=nv), \
+                 patch.object(self.js, "_nvidia_smi_free_vram", return_value=None):
+                self.assertIsNone(self.js.gpu_free())
+
+    def test_window_play_gpu_check_and_winbox_wiring(self):
+        from unittest.mock import patch
+
+        # Load window_play against the synthetic TOOL stub (no TASK_KIT_SHARED required).
+        sandbox = self.tmp / "wp_grader"
+        shutil.copytree(GRADER, sandbox)
+        (sandbox / "shared/win_real_input").mkdir(parents=True)
+        (sandbox / "shared/win_real_input/play.py").write_text(TOOL, encoding="utf-8")
+        sys.path.insert(0, str(sandbox))
+        for name in ("play", "window_play", "grade", "job_slots", "winbox", "visual_judge", "desktop_guard", "focus_probe"):
+            sys.modules.pop(name, None)
+        self.addCleanup(lambda: [sys.modules.pop(n, None) for n in ("play", "window_play", "grade", "job_slots", "winbox", "visual_judge", "desktop_guard", "focus_probe")])
+        wp = importlib.import_module("window_play")
+        out = self.tmp / "out"
+        out.mkdir()
+
+        # 1) AMD-only DX12 adapter succeeds without nvidia-smi.
+        amd = [{"vendor_id": 0x1002, "description": "AMD Radeon RX 7900", "vram_mb": 20480, "free_vram_mb": 14000}]
+        with patch.object(wp, "enumerate_dx12_hardware_adapters", return_value=amd), \
+             patch.object(wp.subprocess, "run", side_effect=AssertionError("nvidia-smi must not run on AMD")):
+            wp.gpu_check(out)
+        self.assertIn("AMD Radeon RX 7900", (out / "gpu.txt").read_text(encoding="utf-8"))
+
+        # 2) NVIDIA adapter with missing nvidia-smi still succeeds via DXGI.
+        nv = [{"vendor_id": 0x10DE, "description": "NVIDIA RTX 4080", "vram_mb": 16384, "free_vram_mb": 12000}]
+        with patch.object(wp, "enumerate_dx12_hardware_adapters", return_value=nv), \
+             patch.object(wp.shutil, "which", return_value=None):
+            wp.gpu_check(out)
+        self.assertIn("NVIDIA RTX 4080", (out / "gpu.txt").read_text(encoding="utf-8"))
+
+        # 3) No hardware DX12 adapters -> writes gpu.txt and raises RuntimeError.
+        with patch.object(wp, "enumerate_dx12_hardware_adapters", return_value=[]):
+            with self.assertRaisesRegex(RuntimeError, "Hardware DX12 device unavailable"):
+                wp.gpu_check(out)
+        self.assertIn("No hardware DirectX 12 adapter", (out / "gpu.txt").read_text(encoding="utf-8"))
+
+        # 4) wrap_game_for_winbox wraps game when enabled and passes through when disabled.
+        game_exe = self.tmp / "Windows/UEGame/Binaries/Win64/UEGame.exe"
+        (self.tmp / "Windows/Engine").mkdir(parents=True)
+        game_exe.parent.mkdir(parents=True)
+        game_exe.write_bytes(b"exe")
+        args_enabled = SimpleNamespace(game=game_exe, game_args=["-seed=1"], output=out)
+        with patch.object(wp.winbox, "is_enabled", return_value=True), \
+             patch.object(wp.winbox, "prepare_packaged_root", return_value=self.tmp / "Windows") as prep:
+            wp.wrap_game_for_winbox(args_enabled)
+        prep.assert_called_once_with(game_exe.resolve())
+        self.assertIn("--", args_enabled.game_args)
+        cut = args_enabled.game_args.index("--")
+        self.assertEqual(args_enabled.game_args[cut + 1], str(game_exe.resolve()))
+        self.assertIn(wp.NO_UDP, args_enabled.game_args[cut + 2:])
+
+        args_disabled = SimpleNamespace(game=game_exe, game_args=["-seed=1"], output=out)
+        with patch.object(wp.winbox, "is_enabled", return_value=False):
+            wp.wrap_game_for_winbox(args_disabled)
+        self.assertEqual(args_disabled.game, game_exe)
+        self.assertEqual(args_disabled.game_args, [wp.NO_UDP, "-seed=1"])
+
+        # 5) _consume_winbox_flags strips custom flags before play.main().
+        with patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("WINBOX_DISABLE", None)
+            os.environ.pop("GRADER_WINBOX_SCOPE", None)
+            cleaned = wp._consume_winbox_flags(["--winbox-scope", "S-1-5-21-1-2-3-1001", "--no-winbox", "--timeline", "t.json"])
+            self.assertEqual(cleaned, ["--timeline", "t.json"])
+            self.assertEqual(os.environ["GRADER_WINBOX_SCOPE"], "S-1-5-21-1-2-3-1001")
+            self.assertEqual(os.environ["WINBOX_DISABLE"], "1")
 
 
 if __name__ == "__main__":
