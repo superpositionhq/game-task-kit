@@ -1,4 +1,4 @@
-"""UE5-50 visual evidence adapter. No transport, credentials or fallback judge."""
+"""Visual evidence adapter. No transport, credentials or fallback judge."""
 import hashlib
 from contextvars import ContextVar
 import json

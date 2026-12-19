@@ -23,7 +23,8 @@ def check(ok, message):
 
 
 def metadata(path):
-    conn = http.client.HTTPConnection("metadata.google.internal", timeout=10)
+    host = os.environ.get("SOL_METADATA_HOST", "metadata.google.internal")
+    conn = http.client.HTTPConnection(host, timeout=10)
     try:
         conn.request("GET", "/computeMetadata/v1/instance/service-accounts/default/" + path,
                      headers={"Metadata-Flavor": "Google"})
@@ -63,7 +64,8 @@ def post(bucket, body, deadline):
     run, key = obj["run"], obj["item"]
     if not re.fullmatch("[0-9a-f]{32}",run) or not re.fullmatch("R[0-9]+",key):
         raise ValueError("Invalid judge request")
-    audience = "urn:sf-sol:v1:" + hashlib.sha256(body).hexdigest()
+    prefix = os.environ.get("SOL_BROKER_AUDIENCE_PREFIX", "urn:visual-judge:v1:")
+    audience = prefix + hashlib.sha256(body).hexdigest()
     proof = metadata("identity?format=full&audience=" + quote(audience,safe="")).decode("ascii")
     # The broker checks the VM identity before processing this request. The identity assertion is bound to these exact bytes.
     transfer(bucket, f"requests/{run}/{key}.json", proof.encode("ascii") + b"\n" + body)
@@ -75,6 +77,17 @@ def post(bucket, body, deadline):
             raise RuntimeError("Sol returned no verified decision")
         time.sleep(5)
     raise TimeoutError("Verifier deadline expired waiting for Sol")
+
+
+def allowed_models(policy):
+    models = {policy["model"]}
+    for name in policy.get("allowed_models", ()):
+        if isinstance(name, str) and name.strip():
+            models.add(name.strip())
+    for name in os.environ.get("SOL_ALLOWED_MODELS", "").split(","):
+        if name.strip():
+            models.add(name.strip())
+    return models
 
 
 def invoke(item, request, images, folder):
@@ -91,12 +104,13 @@ def invoke(item, request, images, folder):
     (folder / "provider.json").write_bytes(encode(batch))
     check(batch.get("protocol") == 2 and isinstance(batch.get("readings"), list)
           and len(batch["readings"]) == 3, "Sol receipt mismatch")
+    models = allowed_models(policy)
     records = []
     for receipt in batch["readings"]:
         check(receipt["digest"] == hashlib.sha256(body).hexdigest()
               and receipt["effort"] == policy["effort"]
               and receipt["policy"] == hashlib.sha256(encode(policy)).hexdigest()
-              and receipt["model"] in ("gpt-6.1-sol", "gpt-6.1-sol-2026-09-29")
+              and receipt["model"] in models
               and receipt["request_id"] not in _seen and receipt["protocol"] == 2
               and receipt["output_limit"] == "provider-default"
               and re.fullmatch("[a-f0-9]{64}", receipt["wire_sha256"])
@@ -105,5 +119,5 @@ def invoke(item, request, images, folder):
         _seen.add(receipt["request_id"])
         decision = json.loads(receipt["original_decision"])
         check(set(decision) == {"sufficient", "level", "reason"}, "Invalid Sol response")
-        records.append(dict(model="GPT-6.1 Sol", request_id=receipt["request_id"], **decision))
+        records.append(dict(model=request["model"], request_id=receipt["request_id"], **decision))
     return records

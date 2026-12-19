@@ -1,4 +1,5 @@
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -124,6 +125,21 @@ class Audit(unittest.TestCase):
             self.assertEqual(run_model.main(), 0)
         self.assertIn("private-1", json.loads((out / "contamination.json").read_text())["events"][0]["locations"])
         self.assertEqual(json.loads((out / "run.json").read_text())["contamination_review"]["status"], "review required")
+
+    def test_symlinked_private_roots(self):
+        if os.name == "nt":
+            self.skipTest("POSIX symlink test")
+        real_base = (self.root / "real_store").resolve()
+        real_extra = real_base / "Extra Copy"
+        real_extra.mkdir(parents=True)
+        link_base = self.root / "linked_store"
+        os.symlink(real_base, link_base)
+        link_extra = link_base / "Extra Copy"
+        resolved_paths = {"private-1": real_extra}
+        raw_paths = {"private-1": link_extra}
+        self.assertEqual(list(audit.targets(f"cat '{link_extra}/demo.cpp'", resolved_paths, self.work)), ["private-1"])
+        self.assertEqual(list(audit.targets(f"cat {link_extra}/demo.cpp", resolved_paths, self.work)), ["private-1"])
+        self.assertEqual(list(audit.targets(f"cat '{real_extra}/demo.cpp'", raw_paths, self.work)), ["private-1"])
 
 
 if __name__ == "__main__":

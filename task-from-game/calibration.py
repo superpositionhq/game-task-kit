@@ -8,6 +8,23 @@ import sys
 import maker_controls
 
 
+SCORE_MARK_KEYS = (
+    "tests/grader/checks.py",
+    "tests/grader/probes.py",
+    "tests/rubric.json",
+    "tests/grader/sol_items.json",
+    "tests/grader/visual_judge.py",
+    "tests/grader/sol_client.py",
+    "tests/grader/sol_policy.json",
+)
+
+
+def score_mark(stamps):
+    """Match grade.py score_mark() across the same seven checker files."""
+    hashes = [stamps["package/" + k] for k in SCORE_MARK_KEYS if "package/" + k in stamps]
+    return hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest()[:16]
+
+
 def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -102,9 +119,7 @@ def reconcile(task, score=None, review=None, draft=False, diagnostic=False):
     else:
         require(score.name == "score.json" or re.fullmatch(r"rescore-\d{8}-\d{6}\.json", score.name),
                 "Use a full score or rescore, never a quick estimate")
-        keys = ["tests/grader/checks.py", "tests/grader/probes.py", "tests/rubric.json"]
-        hashes = [stamps["package/" + k] for k in keys if "package/" + k in stamps]
-        mark = hashlib.sha256(json.dumps(hashes).encode()).hexdigest()[:16]
+        mark = score_mark(stamps)
         require(isinstance(data, dict) and data.get("mark") == mark and "score" in data,
                 "Score does not match this checker. Check --status or use --diagnostic for a private investigation.")
     actual = indexed(data["items"] if isinstance(data, dict) else data)

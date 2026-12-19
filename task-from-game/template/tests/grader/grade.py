@@ -157,7 +157,7 @@ def write_status(state, unfinished_stages=(), reason=None):
 # --- the rubric -------------------------------------------------------------------------------------------------------
 
 def rubric_faults(items):
-    """What the client's specification would refuse in rubric.json."""
+    """What the rubric specification would refuse in rubric.json."""
     out = []
     for n, item in enumerate(items, 1):
         name = item.get("id", f"item {n}")
@@ -212,7 +212,7 @@ def load_rubric():
 
 
 def total(items, levels):
-    """The client's formula: max(0, (points earned - deductions) / all positive points)."""
+    """Normalized reward formula: max(0, (points earned - deductions) / all positive points)."""
     plus = sum(i["weight"] for i in items if i["weight"] > 0)
     return round(max(0.0, sum(i["weight"] * levels[i["id"]] for i in items) / plus), 4)
 
