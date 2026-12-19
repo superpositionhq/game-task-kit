@@ -1,8 +1,8 @@
-# Visual judgments for UE5-50
+# Visual judgments
 
-Sections 15, 17 and 19 of the UE5-50 brief allow anchored subjective judgments and identify GPT-6.1 Sol.
-There is no stated 70/30 allocation here. Keep the existing weights, dimensions and reward calculation.
-The separate 150-game brief budgets positive weight by criterion type. It does not set the share of calls here.
+The evaluation specification allows anchored subjective judgments with the configured visual judge model.
+There is no fixed criterion-type ratio here. Keep the existing weights, dimensions and reward calculation.
+Positive weight allocation by criterion type does not set the share of judge calls here.
 
 ## Enforce the internal 20% ceiling
 
@@ -14,11 +14,11 @@ This limits the maximum contribution to 0.20 of normalized reward. The number of
 calls and points earned by a particular game do not enter the calculation. Zero judged points is fine.
 
 Set tests/grader/sol_items.json to the exact JSON list of IDs, for example ["R04", "R09"], or [].
-Keep the client rubric schema unchanged. A deterministic Subjective check costs no judge budget.
+Keep the rubric schema unchanged. A deterministic Subjective check costs no judge budget.
 If an LLM influences any part of a scored outcome, count its entire weight. Never allow a model to
 select evidence for other checks, determine eligibility, gate scoring or change deductions. Use only
 the supplied adapter within each declared check. Review custom code for indirect dependencies or
-other model calls. Never inflate P, duplicate outcomes or change client weights to make room.
+other model calls. Never inflate P, duplicate outcomes or change permitted weights to make room.
 When over budget, prioritize outcomes needing perception and validate deterministic alternatives for
 the rest. Resolve gaps before lock. Both rubric review and the packaged grader check this limit.
 
@@ -58,7 +58,7 @@ An author vision review can inform anchors but contributes no runtime points.
 
 ## Package and run
 
-For UE5-50 keep the normal Windows Harbor layout, shared verifier, `tests/test.bat` and numeric reward file.
+Keep the normal Windows Harbor layout, shared verifier, `tests/test.bat` and numeric reward file.
 The private grader includes `visual_judge.py`, `sol_client.py`, `sol_items.json` and `sol_policy.json`.
 Set the last file's prompts map to the exact extra instructions per declared ID, including leading spaces.
 Use the same prompts, ordered frame bytes, timestamps, model and reasoning effort in calibration and grading.
@@ -69,8 +69,8 @@ in private pilots too. Record the provider default and returned usage. A short s
 require substantial reasoning. Respect the verifier deadline and actual transport constraints. Never turn
 an incomplete response, timeout or missing provider into a game failure or a replacement vote.
 
-For our runner, call `visual_judge.evaluate(item, frames, artifacts)` and return its result unchanged.
-Preview `python runs.py start <package> --only reference,start` in the model runner.
+For the evaluation runner, call `visual_judge.evaluate(item, frames, artifacts)` and return its result unchanged.
+Preview controls with the runner CLI before running full evaluations.
 The runner supplies a per-grade connection to an isolated Sol worker. Both controls and every solver
 use that connection independently of their solver model. No Sol solver run is needed.
 The default client requires the runner's `SOL_RUNNER_CONFIG`. For another approved grading service
@@ -83,8 +83,8 @@ Do not expose the worker or the provider's credentials to the task, including in
 Use one evaluation per declared item per scoring pass. Protocol 2 sends one authenticated batch
 to a compatible worker, which makes exactly three independent provider calls on identical input.
 Custom adapters receive three calls from evaluate instead. Never nest these loops. Keep one solver run,
-one awarded anchor per item and one normalized reward. Count each weight once. This is the kit policy
-for UE5-50, not a buyer-specified call count. Verify support on the target runner before release.
+one awarded anchor per item and one normalized reward. Count each weight once. This is the kit's
+visual evaluation policy, not an externally mandated call count. Verify support on the target runner before release.
 Pass the rubric item, ordered (seconds, PNG or JPEG path) pairs from normal gameplay and a directory
 under C:/logs/artifacts. A custom transport implements invoke(request, images) with the ordered
 image bytes attached. Use bounded timeouts. Preserve sanitized

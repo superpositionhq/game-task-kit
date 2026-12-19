@@ -89,9 +89,13 @@ seconds. Use a complete formal play for longer sequences.
 - All cooperating v0.7 workers and grader processes share Windows mutexes. With at least 24 GiB RAM and
   eight logical processors, two CPU replays or one CPU replay and one renderer can coexist. Otherwise one job
   runs. A build or recorded desktop play reserves the machine's kit slots. On low available RAM or less than
-  1536 MiB free NVIDIA VRAM, relevant jobs wait with a timeout. Without a VRAM reading the one-renderer limit
-  still applies. Other applications and older kits are outside this scheduler. The official grade time limit
-  still applies, including waits. Never run two jobs against the same formal workspace.
+  1536 MiB free VRAM (queried via DXGI on AMD, Intel, or NVIDIA DirectX 12 hardware, with `nvidia-smi` strictly
+  optional when an NVIDIA adapter is present), relevant jobs wait with a timeout. Without a VRAM reading the
+  one-renderer limit still applies. Other applications and older kits are outside this scheduler. The official
+  grade time limit still applies, including waits. Never run two jobs against the same formal workspace.
+- Formal Windows grading runs enforce restricted-token + Low-IL + kill-on-close Job Object isolation (`winbox.py`)
+  for candidate build and game processes, which requires an elevated verifier session. For non-elevated local
+  development runs, set `WINBOX_DISABLE=1` in the environment or pass `--no-winbox` to `grade.py`.
 - The build cache is shared only by jobs given the same private cache directory. It fingerprints source,
   configuration, assets, engine markers, packaging code, toolchain label and instrumentation. It skips
   top-level generated folders. Put all required source files in the source tree and use self-contained

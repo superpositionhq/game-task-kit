@@ -243,7 +243,7 @@ Continue unrelated work. Missing evidence cannot earn a pass or a zero. A materi
 - The shared scheduler permits up to two CPU replays across kit sessions when resources allow. Check that
   parallel results match serial ones. Window plays and builds run alone. Run one formal grade at a time on
   the fixed submission paths. The worker's separate output folders are for development.
-- The client's machine is smaller than most: 8 cores, 32 GB of memory and 64 GB of disk. The whole check must end within
+- The evaluation machine is smaller than most: 8 cores, 32 GB of memory and 64 GB of disk. The whole check must end within
   5 hours there. `grade.py` stops after 4 hours 50 with an error that names the last step, never a score. Aim for under
   2 hours here, and drop repeats before kinds of play. Write in the report how long it took and how much disk it used.
 
@@ -279,7 +279,7 @@ a constant, a saved verdict, or a separate scoring script for the check.
   prove the checks work. Resolve every missing execution or contrast before Stage 5.
 
 Only after the pilots establish what the measurements distinguish, finalize the independent criteria,
-choose scales and allocate the client's allowed weights by importance. Record the evidence in the existing
+choose scales and allocate the permitted weights by importance. Record the evidence in the existing
 `checks.md`. Freeze the rubric before formal validation. Point predictions below apply to scored validation
 runs. During unweighted pilots predict the observable result instead.
 
@@ -297,7 +297,7 @@ If a shared piece has a fault, fix it and say so in the report, so that everyone
 | Command (with `tests\python\python.exe`) | What it does |
 |---|---|
 | `grade.py --baseline <folder>` | From the untouched start's saved plays: refuses if any item pays it a point or charges it one |
-| `grade.py --check-rubric` | Checks the client's rubric rules and exact callable coverage before building |
+| `grade.py --check-rubric` | Checks the rubric rules and exact callable coverage before building |
 | `grade.py --check-assets` | Finds assets that the start or the finished version uses but the package doesn't hold, and supplied ones missing from `supplied.md`. Run it from the package folder |
 | `grade.py --same-as <folder>` | Compares this package with another copy, and names every file that differs. `evidence\` is left out |
 | `grade.py --check-text` | Refuses tolerances and pass marks in what the model gets, and lists lines that might be one. Run it from the package folder |
@@ -328,7 +328,7 @@ Compare actual item decisions on both builds with the recorded predictions. Reso
 observable evidence, including mistakes in the prediction. Preserve original predictions and document
 corrections. Never fit weights or cutoffs to the score gap, nor require a gap where both perform equally.
 
-**What the client requires.** They refuse tasks that break these:
+**Rubric requirements.** Tasks that break these are rejected:
 
 - **Use one criterion per independent outcome.** Give each an `id` (R01, R02, ...), one primary
   dimension and a weight of **10, 7, 3, -3, -7 or -10**.
@@ -385,14 +385,14 @@ corrections. Never fit weights or cutoffs to the score gap, nor require a gap wh
    For a binary with multiple observations, fill partial_case with a mixed result, its expected credit
    and why keeping this boundary is justified. Split or graduate the item if that result is unfair.
    Mark decision verified only after testing. Refresh earlier private records on a separate revision.
-   Keep these fields out of the client rubric. Open or stale rows return 1. Run again without --draft before locking. Wording
+   Keep these fields out of the rubric. Open or stale rows return 1. Run again without --draft before locking. Wording
    flags are prompts. Inspect every item even if unflagged. This complements grade.py --check-rubric.
 
 - In `checks.md` link each rubric ID to the requirement, the play and the observed result that earns credit.
   Describe a defective implementation that could produce the same signal. Demonstrate how the check rejects
   it or use stronger evidence. A marker existing cannot establish legibility, or a moving outline establish
   grounded footwork. Demonstrate that a nearby failure changes only the intended outcome.
-  Keep the client's dimensions, weight choices, level definitions, deductions and arithmetic unchanged.
+  Keep the rubric dimensions, weight choices, level definitions, deductions and arithmetic unchanged.
 
 - **Pay for things working in play, not for things existing.** A file, a model or a word on screen earns next to nothing
   by itself. The mode's file says how to split the points.
@@ -407,7 +407,7 @@ corrections. Never fit weights or cutoffs to the score gap, nor require a gap wh
   mark or a centimetre to the text to make a check fair. Only a rule of the game keeps its number: see `SKILL.md`,
   stage 2.
 - **Keep capture and scoring rules deterministic.** Freeze measurements, anchors, seeds, tie handling
-  and weights before validation. Use deterministic probes by default. Only the verified UE5-50 Sol
+  and weights before validation. Use deterministic probes by default. Only the verified visual evaluation
   route above may supply a runtime visual judgment. No live human decisions or other services.
   Measure each outcome from the played result. For
   example, a flash alone cannot prove a damaging hit. Check contact, the target's response and a miss.
@@ -539,7 +539,7 @@ The quick scores are estimates, so one within 0.05 of its limit counts as over i
 **Stage 4 only, before the verifier is locked.** If a controlled validation build misses its prediction,
 inspect the individual items. Fix a check that measures the wrong thing. Change an item's weight only
 when the controls show that its weight misrepresents the importance of the published requirement.
-Use only the client's permitted weights and keep the scoring formula unchanged. Record the evidence
+Use only the permitted weights and keep the scoring formula unchanged. Record the evidence
 and reason in `checks.md`, then rescore the saved plays. After two failed fixes reassess the evidence
 or the design. Do not silently drop an obligation. Escalate an unresolved material gap before locking.
 

@@ -2,25 +2,62 @@
 """Build the starter folder that game makers download: the skill with the shared grader pieces in it.
 
     python tools/build_kit.py <folder of shared pieces> <out.zip>
+    python tools/build_kit.py --check-hygiene
 
 The shared pieces and the programs they carry (Python, FFmpeg, Tesseract) are too big for this repository, so they are
 only in the zip on the releases page. Standard library only.
 """
 import re
+import subprocess
 import sys
 import zipfile
 from pathlib import Path
 
-SKILL = Path(__file__).resolve().parent.parent / "task-from-game"
+REPO = Path(__file__).resolve().parent.parent
+SKILL = REPO / "task-from-game"
 GRADER = "template/tests/grader/shared/"
 PIECES = {"win_engine": GRADER, "win_game_exit": GRADER, "win_package": GRADER, "win_real_input": GRADER,
           "win_tesseract": GRADER, "win_python": "template/tests/"}
 LEAVE_OUT = {"proof", "vm", "__pycache__", "README.md", ".DS_Store", ".gitignore"}
 POINTER = b"version https://git-lfs.github.com/spec/"
-OURS = re.compile(r"\bGA-?\d{3}\b|\bgs://|[A-Za-z]:\\Users\\|/Users/|superpositionhq(?!/game-task-kit)", re.I)
+TEXT_SUFFIXES = {".py", ".md", ".json", ".toml", ".bat", ".ps1", ".txt", ".cs", ".cpp", ".h", ".yml", ".yaml"}
+MOJIBAKE = ("\u00e2\u20ac\u201d", "\u00e2\u20ac\u201c", "\u00e2\u20ac\u2122")
+OURS = re.compile(
+    r"\bGA-?\d{3}\b|\bUE5-\d+\b|\b150-game\b|\bruns\.py\b|\burn:sf-[a-z0-9:-]+"
+    r"|\bgs://|[A-Za-z]:\\Users\\|/Users/|/home/[A-Za-z0-9._-]+/"
+    r"|superpositionhq(?!/game-task-kit)",
+    re.I,
+)
+
+
+def check_hygiene(repo=REPO):
+    tracked = subprocess.check_output(["git", "ls-files"], cwd=repo, text=True).splitlines()
+    findings = []
+    for rel in tracked:
+        if rel == "tools/build_kit.py":
+            continue
+        path = repo / rel
+        if not path.is_file() or path.suffix.lower() not in TEXT_SUFFIXES:
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except UnicodeDecodeError as exc:
+            findings.append(f"{rel}: invalid UTF-8 ({exc})")
+            continue
+        for lineno, line in enumerate(text.splitlines(), 1):
+            if any(token in line for token in MOJIBAKE):
+                findings.append(f"{rel}:{lineno}: UTF-8 mojibake sequence")
+            if found := OURS.search(line):
+                findings.append(f"{rel}:{lineno}: {found[0]}")
+    if findings:
+        sys.exit("public hygiene check failed:\n  " + "\n  ".join(findings))
+    print(f"public hygiene check passed ({len(tracked)} tracked files)")
 
 
 def main():
+    if sys.argv[1:] == ["--check-hygiene"]:
+        check_hygiene()
+        return
     if len(sys.argv) != 3:
         sys.exit(__doc__)
     shared, out = Path(sys.argv[1]), Path(sys.argv[2])
@@ -36,8 +73,7 @@ def main():
     stubs = [str(p) for p, _ in entries if p.stat().st_size < 300 and p.read_bytes().startswith(POINTER)]
     if stubs:
         sys.exit("these are Git LFS pointers, not files:\n  " + "\n  ".join(stubs))
-    private = [f"{p}: {found[0]}" for p, rel in entries if "tests/python/" not in rel and p.suffix in
-               {".py", ".md", ".json", ".toml", ".bat", ".ps1", ".txt", ".cs", ".cpp", ".h"}
+    private = [f"{p}: {found[0]}" for p, rel in entries if "tests/python/" not in rel and p.suffix.lower() in TEXT_SUFFIXES
                and (found := OURS.search(p.read_text(encoding="utf-8", errors="replace")))]
     if private:
         sys.exit("these name our own tasks or machines:\n  " + "\n  ".join(private))
