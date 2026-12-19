@@ -95,25 +95,11 @@ run with how things are now, and names the least that has to be redone.
   or the text has to be opened a second time after a model run, stop: read the whole thing afresh, and tell the maker
   what keeps going wrong and what it would cost to go on.
 
-## Admin mode
-
-Only when the person says "admin mode". Never suggest it, and don't ask whether they want it. Write `admin mode` at the top
-of `ideas.md` so that later chats keep it, until they turn it off. It means they review the work themselves:
-
-- They don't record themselves playing. Use the checker's own video of a full round of the finished version as
-  `playthrough.mp4`, from the last full check.
-- No `first-review.zip`, and no waiting for us. Once they have played Astra's version and said it isn't as good, go on.
-- No Opus run. The team runs the client's own list of models afterwards.
-- Saying "admin mode" is also their yes to the model run in "Before you start". Don't ask again.
-
-Everything else stays the same, with them in the maker's place: they still play, judge and choose, and every check, lock
-and audit still has to pass.
-
 ## Before you start
 
 **Work it out yourself; don't ask.** Find the game, how it starts and what was hard about it from the folder you are in, its
 `setup.md` and `AGENTS.md`, the git history and the Codex chats. The defaults are maintenance tasks, all the stages, and up
-to 12 hours for a model run, which is the client's limit. Ask only if you can't find the game, or find two that fit.
+to 12 hours for a model run, which is the evaluation limit. Ask only if you can't find the game, or find two that fit.
 
 One thing needs a clear yes, once: **a model run uses their Codex allowance, and later their Claude allowance, keeps the PC
 busy for hours and has full access to it,** because it has to build the game. Explain this before asking.
@@ -222,7 +208,7 @@ during normal play. Changes must fix requested visual faults and introduce no ne
 styles open. Describe player expectations without revealing private test cases.
 
 Keep solver wall time in `task.toml` and the launch settings. Check they agree before launching. Leave it out of
-the game brief unless the client expressly requires disclosure. Do not assume the solver sees a clock. Keep
+the game brief unless the evaluation specification expressly requires disclosure. Do not assume the solver sees a clock. Keep
 in-game time rules and the direction to export working versions throughout development.
 
 **Reference images are for T2 only.** For T3, never give the solver reference images, even as
@@ -244,7 +230,7 @@ using the submitted layout. Check interaction beside a valid object and clearly 
 hidden reference radius, path, frame count or speed. Adding "about" does not fix unnecessary precision.
 
 Keep a number only for a genuine rule (what decision changes at another value?), an external interface (what
-would fail to interoperate?), or a documented client constraint (where is it specified?). A source constant,
+would fail to interoperate?), or a documented specification constraint (where is it specified?). A source constant,
 the reference's appearance or a convenient replay script is insufficient. This applies to the GDD too.
 
 Before approval run `python review_numbers.py --task <task folder> --draft` from the kit. It lists candidate
@@ -277,7 +263,7 @@ version breaks the rule even once, the rule is wrong.
 
 **Any tool may be used to make the game; the task may only count on what the final machine has:** Unreal 5.8, Blender 5.2,
 and Python with NumPy, SciPy and Pillow, with no network. Name the ones it needs in the instructions and in the report,
-because the client has to be told about anything beyond Unreal. They have to be on this PC too, as `blender` and `python`,
+because the evaluation environment must include anything beyond Unreal. They have to be on this PC too, as `blender` and `python`,
 before a model run.
 
 **Lock it when:**
@@ -331,17 +317,17 @@ The checker is the slowest part to make, so find out first whether the task is w
    - **No:** reuse the maker's comments on what worked and what fell short. Ask only about material gaps.
      Before writing checks, follow [playtest calibration](calibration.md) and record the expected distinctions
      privately, including positive examples and withdrawals. Keep the run for stage 5. Never derive a pass mark
-     or a target score from the model's result. This applies in admin mode too.
+     or a target score from the model's result.
 
-   That is all they decide. Whether it went wrong for a good reason is for us to judge.
-4. **They record themselves playing the finished version** (not in admin mode)**:** one round, from the menu to the end, with no cuts and the
+   That is all they decide. Whether it went wrong for a good reason is decided during review.
+4. **They record themselves playing the finished version:** one round, from the menu to the end, with no cuts and the
    change being used. Tell them how: start the game, press Windows + Alt + R, play, and press it again to stop. The video
    is in their `Videos\Captures` folder. Check that it shows the game and not a black screen.
-5. **Make `first-review.zip`** (not in admin mode)**:** the video, the instructions, `first-look.md`, what the maker said Astra got wrong, and two sentences from
-   you: what makes the task hard, and the shortcut a weak model might take and how a test would catch it. Then give it to
-   the maker to send us. The Google Doc they were given says where.
+5. **Make `first-review.zip`:** the video, the instructions, `first-look.md`, what the maker said the first model run got wrong, and two sentences from
+   you: what makes the task hard, and the shortcut a weak model might take and how a test would catch it. Then hand it to
+   the maker for review submission.
 
-**Stop there until we answer,** unless this is admin mode. We say go ahead, change something, or pick another task. Don't write the checker before
+**Stop there until review feedback arrives.** Reviewers decide whether to proceed, adjust the task, or pick another. Don't write the checker before
 that.
 
 ## Stages 3 and 4: the checker
@@ -380,7 +366,7 @@ As each measurement proves useful, implement and exercise its real package check
 Follow the [incremental check procedure](checker.md#build-checks-as-you-go). Keep pilots unweighted.
 Do not advance to Stage 5 with missing or untested checks, even if a private comparison looks decisive.
 Pilot deterministic measurements and, where visual quality needs judgment, evaluate the
-[UE5-50 Sol route](visual-judging.md) before deciding criteria or assigning points. Use three fresh,
+[visual evaluation route](visual-judging.md) before deciding criteria or assigning points. Use three fresh,
 independent GPT-6.1 Sol sessions for blind local calibration of proposed model judgments when authorized
 and available. Keep solver sessions separate from judges. Local calibration cannot supply formal scores.
 For each visual control and scored item, collect exactly three independent Sol readings of identical
@@ -431,7 +417,7 @@ and revalidation guidance in [checker.md](checker.md#prove-it). Never tune the r
    supporting line numbers in the private report. Do not count a run with unresolved material concerns.
 4. Put `runs\<run>\built\project` at `C:\workspace\exports\project`, run the full check on it, and move
    `C:\logs\artifacts` to `runs\<run>\artifacts`. Copy the video of its longest window play to `runs\<run>\gameplay.webm`:
-   the client asks for at least 60 seconds of the model's own game being tested.
+   the evaluation specification requires at least 60 seconds of the model's own game being tested.
 
 Score Astra's run from the first look; run it again only if `--status` says so. **Run Opus only once Astra has scored
 under 0.70 and the task is fair.** Then do the same for Opus. If it stops because their Claude plan ran out, that run
@@ -444,7 +430,7 @@ doesn't count: run it again once the allowance is back, or leave it to us and sa
 | 0.70 or more, from either model | Only after reconciliation confirms the result, deepen the task or choose another and repeat the affected runs |
 
 The task is ready when both models score under 0.70 and at least one scores above 0. Above about 0.60 is close to the
-limit: say so in the report. We run the client's other models ourselves.
+limit: say so in the report. Additional evaluation models are run during downstream review.
 
 **Reconcile every run before deciding eligibility, whatever the score.** Use [calibration.md](calibration.md)
 to compare every awarded, missed, partial and deducted item to independent play evidence and the maker's
@@ -486,7 +472,7 @@ environment/inputs/assets/starter. This kit supplies the completed editable expe
 solution/project. Link it once. Keep solver action traces separate from gameplay video and expert proof.
 
 The results in `evidence/` must come from the files you send. Put the maker's recording from the first review there too, as
-`playthrough.mp4` (in admin mode, the checker's video). If the finished version has changed since, ask them to record it
+`playthrough.mp4`. If the finished version has changed since, ask them to record it
 again.
 
 Two zips for each task:

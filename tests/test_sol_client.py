@@ -53,9 +53,14 @@ class Client(unittest.TestCase):
         with patch.object(client,"metadata",return_value=b"fixture") as identity, \
                 patch.object(client,"transfer",side_effect=[b"{}", b'{"id": 1}']) as transfer:
             self.assertEqual(client.post("unit",body,time.time()+10), {"id":1})
-            self.assertIn(hashlib.sha256(body).hexdigest(), identity.call_args.args[0])
+            self.assertIn("urn%3Avisual-judge%3Av1%3A" + hashlib.sha256(body).hexdigest(), identity.call_args.args[0])
             self.assertEqual(transfer.call_args_list[0].args[2], b"fixture\n"+body)
             self.assertEqual(transfer.call_args_list[1].args[1], "receipts/"+"1"*32+"/R08.json")
+        with patch.dict(os.environ, SOL_BROKER_AUDIENCE_PREFIX="urn:custom-judge:v2:"), \
+                patch.object(client,"metadata",return_value=b"fixture") as identity, \
+                patch.object(client,"transfer",side_effect=[b"{}", b'{"id": 2}']):
+            self.assertEqual(client.post("unit",body,time.time()+10), {"id":2})
+            self.assertIn("urn%3Acustom-judge%3Av2%3A" + hashlib.sha256(body).hexdigest(), identity.call_args.args[0])
         with patch.object(client,"metadata",return_value=b"fixture"), \
                 patch.object(client,"transfer",side_effect=[b"{}",None,b"{}"]), \
                 self.assertRaisesRegex(RuntimeError,"no verified decision"):
@@ -82,6 +87,19 @@ class Client(unittest.TestCase):
         with patch.dict(os.environ,SOL_RUNNER_CONFIG=json.dumps(self.config)), \
                 patch.object(client,"post",lambda *args:dict(reply(*args), readings=[])), \
                 self.assertRaisesRegex(ValueError,"receipt mismatch"):
+            self.call()
+        def reply_snapshot(service, body, deadline):
+            batch = reply(service, body, deadline)
+            for row in batch["readings"]:
+                row["model"] = "visual-judge-snapshot"
+            return batch
+        with patch.dict(os.environ, SOL_RUNNER_CONFIG=json.dumps(self.config),
+                        SOL_ALLOWED_MODELS="visual-judge-snapshot"), \
+                patch.object(client, "post", reply_snapshot), patch.object(client, "_seen", set()):
+            self.assertEqual(self.call()[0], .5)
+        with patch.dict(os.environ, SOL_RUNNER_CONFIG=json.dumps(self.config)), \
+                patch.object(client, "post", reply_snapshot), patch.object(client, "_seen", set()), \
+                self.assertRaisesRegex(ValueError, "receipt mismatch"):
             self.call()
 
 
