@@ -45,7 +45,19 @@ class Slots(unittest.TestCase):
             for kind in ["render", "build", "desktop"]:
                 self.assertEqual(self.attempt(kind), "busy")
         with job_slots.slot("desktop", 0, namespace=self.ns):
-            self.assertEqual(self.attempt("headless"), "busy")
+            self.assertEqual(self.attempt("headless"), "ok")
+            for kind in ("desktop", "render", "build"):
+                self.assertEqual(self.attempt(kind), "busy")
+        with job_slots.slot("headless", 0, namespace=self.ns):
+            self.assertEqual(self.attempt("desktop"), "ok")
+            self.assertEqual(self.attempt("headless"), "ok")
+            self.assertEqual(self.attempt("build"), "busy")
+        with job_slots.slot("build", 0, namespace=self.ns):
+            for kind in job_slots.KINDS:
+                self.assertEqual(self.attempt(kind), "busy")
+        with patch.object(job_slots, "memory", return_value=(16, 7)):
+            with job_slots.slot("desktop", 0, namespace=self.ns):
+                self.assertEqual(self.attempt("headless"), "busy")
         with patch.object(job_slots, "memory", return_value=(16, 7)):
             with job_slots.slot("headless", 0, namespace=self.ns):
                 self.assertEqual(self.attempt("headless"), "busy")
@@ -57,6 +69,37 @@ class Slots(unittest.TestCase):
         with patch.object(job_slots, "memory", return_value=(32, 1)):
             self.assertEqual(self.attempt("headless"), "busy")
         self.assertEqual(self.attempt("build"), "ok")
+
+    def test_desktop_and_headless_share_across_processes(self):
+        code = """import job_slots, sys
+job_slots.memory = lambda: (32, 10)
+job_slots.os.cpu_count = lambda: 8
+with job_slots.slot("headless", 0, namespace=sys.argv[1]):
+    print("held", flush=True)
+    sys.stdin.readline()
+"""
+        with job_slots.slot("desktop", 0, namespace=self.ns):
+            with subprocess.Popen([sys.executable, "-c", code, self.ns], cwd=jobs.GRADER,
+                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+                                  creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)) as p:
+                try:
+                    self.assertEqual(p.stdout.readline().strip(), "held")
+                    self.assertEqual(self.attempt("headless"), "busy")
+                    events = []
+                    def report(state, why):
+                        events.append(state)
+                        if state == "waiting":
+                            p.communicate(input="done", timeout=5)
+                    def wait_for_slot():
+                        with job_slots.slot("headless", 8, report, namespace=self.ns):
+                            events.append("entered")
+                    worker = threading.Thread(target=wait_for_slot)
+                    worker.start()
+                    worker.join(10)
+                    self.assertEqual(events, ["waiting", "running", "entered"])
+                finally:
+                    if p.poll() is None:
+                        p.kill()
 
     def test_process_exit_releases_slot(self):
         code = ("import job_slots,sys\nwith job_slots.lock(sys.argv[1]) as acquired:\n"

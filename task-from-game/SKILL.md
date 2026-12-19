@@ -32,7 +32,13 @@ two models and pack it. You do the technical work; they play, judge and decide.
 **Keep going between updates.** Before ending a turn, ask what you would do if the maker said “keep going”.
 If that step is already authorised and no required review or approval stands in the way, do it now.
 If it is blocked, check for other authorised work before ending the turn. A pending desktop slot
-blocks only work that needs the desktop. Start the next independent task in the same turn.
+blocks only work that needs the desktop. Start local validation asynchronously. Keep the job ID or
+process handle and separate evidence folders for each run. Use the shared machine slots. Run approved
+desktop plays through the guarded grader and queue unattended work separately with batch_queue.py.
+While a job waits or runs, start independent work in the same turn, such as a CPU-only replay in another
+queue, reviewing completed recordings or checking receipts. Check status before retrying. Resume dependent
+steps as results arrive. If nothing else is ready, wait for the existing job and inspect its result.
+Keep the grader, inputs and builds unchanged while jobs depend on them.
 For example, when desktop tests finish, tell the maker the PC is free and continue checking the saved evidence.
 If work remains and you must stop, say exactly what you need to resume.
 

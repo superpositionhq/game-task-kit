@@ -238,9 +238,9 @@ def slot(kind, timeout=1800, report=None, namespace="main"):
     while True:
         total, free = memory()
         n = capacity(total, os.cpu_count() or 1)
-        # A build or a recorded play has exclusive access. One offscreen renderer
-        # can coexist with one CPU-only replay on a sufficiently large machine.
-        choices = [[0, 1]] if kind in ("build", "desktop") else [[i] for i in range(n)]
+        # Only builds need both CPU slots. Desktop and offscreen plays
+        # each take one CPU slot and share the same exclusive GPU mutex.
+        choices = [[0, 1]] if kind == "build" else [[i] for i in range(n)]
         reason = "other kit work"
         if free < (4 if kind == "build" else 2):
             reason = "low available RAM"

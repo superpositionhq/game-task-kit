@@ -87,8 +87,13 @@ seconds. Use a complete formal play for longer sequences.
 ## Share the machine and builds
 
 - All cooperating v0.7 workers and grader processes share Windows mutexes. With at least 24 GiB RAM and
-  eight logical processors, two CPU replays or one CPU replay and one renderer can coexist. Otherwise one job
-  runs. A build or recorded desktop play reserves the machine's kit slots. On low available RAM or less than
+  eight logical processors, run up to two CPU-only replays or one CPU-only replay alongside one guarded
+  desktop recording or offscreen render. Smaller machines run one job. Builds reserve both CPU slots.
+  Desktop and offscreen recording share one GPU slot. The shared locks retry every two seconds while
+  busy and do not guarantee arrival order across queues. Keep desktop input in the guarded grader.
+  Use separate queues for independent campaigns. Check recording cadence and input timing against a
+  solo run before relying on concurrent captures. If contention degrades timing, repeat affected plays
+  without overlap before scoring. On low available RAM or less than
   1536 MiB free VRAM (queried via DXGI on AMD, Intel, or NVIDIA DirectX 12 hardware, with `nvidia-smi` strictly
   optional when an NVIDIA adapter is present), relevant jobs wait with a timeout. Without a VRAM reading the
   one-renderer limit still applies. Other applications and older kits are outside this scheduler. The official
