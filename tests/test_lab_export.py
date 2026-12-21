@@ -1,4 +1,6 @@
 """Offline conversion, launcher and broker contract tests. No game or judge execution."""
+import asyncio
+from contextlib import nullcontext
 import hashlib
 import json
 import os
@@ -10,7 +12,7 @@ import tempfile
 import tomllib
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 import zipfile
 
 KIT = Path(__file__).resolve().parents[1] / "task-from-game"
@@ -124,7 +126,8 @@ class Export(unittest.TestCase):
 
     def test_sol_release_required(self):
         (self.root / "tests/grader/sol_items.json").write_text('["R01"]')
-        for release in (None, "weighted_mean", "old"):
+        self.assertEqual(lab.SOL_MEDIAN_RELEASE, "7d7de6e6710ae2e53964d19a20449f8de913d26b")
+        for release in (None, "weighted_mean", "5395dbc14c1bae86e8f2be9f57e37a2e5d9c0120"):
             with self.assertRaisesRegex(ValueError, "sol_median"):
                 self.build(sol_median_release=release)
         files = self.build(sol_median_release=lab.SOL_MEDIAN_RELEASE)
@@ -291,10 +294,72 @@ class Broker(unittest.TestCase):
             buyer = grade.total(items, {r["id"]: .25 if r["id"] == "R01" else 0 for r in items})
             self.assertEqual(buyer, .0187)
             if os.getenv("LAB_BROKER_CHECKS"):
-                from app.factory.terminal_runner import judge_broker
-                parsed = judge_broker.JudgeRequestsManifest.model_validate_json(path.read_bytes())
-                value, _ = judge_broker.reduce_results(parsed, {}, {"R01": ["0.25"] * 3})
-                self.assertEqual(value, buyer)
+                for ballot in (dict(level=.25, sufficient=True, reason="Frame 0"),
+                               dict(level=None, sufficient=False, reason="Not visible")):
+                    with self.subTest(ballot=ballot):
+                        self.check_dispatch(path, q["rendered_input"], frames, ballot, buyer)
+
+    def check_dispatch(self, path, prompt, frames, ballot, buyer):
+        from app.factory.terminal_runner import judge_broker as broker
+
+        # Pin the imported broker bytes even when Lab is supplied as a source archive.
+        self.assertEqual(hashlib.sha256(Path(broker.__file__).read_bytes()).hexdigest(),
+                         "0ec3afc85c5ba34cac992a7a4af0af8418d302644509ff73574dd4e7bc59199d")
+        manifest = broker.JudgeRequestsManifest.model_validate_json(path.read_bytes())
+        media = {}
+        for ref in manifest.questions[0].media:
+            ref.gcs_key = ref.path
+            media[ref.path] = (path.parent / ref.path).read_bytes()
+
+        # Keep Lab's run registration, slot creation, parsing and settlement. Replace
+        # only persistence, media retrieval and the external model call.
+        rows = {}
+        tx = MagicMock()
+        tx.scalar.return_value = None  # No cached ballots.
+        tx.add.side_effect = lambda row: rows.update({row.id: row})
+        tx.get.side_effect = lambda model, key, **kwargs: rows[key]
+        run = broker.register_stage_b_judge_run(
+            tx, run_id=None, trial_id="offline", judge_requests_key=path.name,
+            judge_requests_bytes=manifest.model_dump_json().encode())
+        engine = broker.AsyncJudgeBroker(broker.registry_judge_dispatcher, session_factory=lambda: nullcontext(tx))
+        calls = []
+        raw = json.dumps(ballot)
+
+        def answer(function, model, text, **kwargs):
+            calls.append((text, kwargs))
+            response = SimpleNamespace(raw={"id": f"response-{len(calls)}", "model": model})
+            broker.observe.heard(function, model, "azure", {}, response)
+            return broker.structured.Answer(raw, 0)
+
+        with (patch.object(broker.workshop, "load_shared", side_effect=media.__getitem__),
+              patch.object(broker.structured, "json_answer", side_effect=answer)):
+            result = asyncio.run(engine.execute_run(None, run, manifest))
+
+        self.assertEqual(len(calls), 3 if ballot["sufficient"] else 1)
+        for text, kwargs in calls:
+            self.assertEqual(text, prompt)
+            self.assertEqual(kwargs["images"], tuple(("image/png", image.read_bytes()) for _, image in frames))
+            schema = kwargs["schema"]
+            self.assertEqual(schema["type"], "object")
+            self.assertIs(schema["additionalProperties"], False)
+            self.assertEqual(set(schema["required"]), set(ballot))
+            self.assertEqual(schema["properties"], {
+                "level": {"type": ["number", "null"]}, "sufficient": {"type": "boolean"},
+                "reason": {"type": "string"},
+            })
+        receipts = [row for row in rows.values() if isinstance(row, broker.FactoryJudgeLedger)
+                    and row.response_payload]
+        self.assertEqual(len(receipts), len(calls))
+        for row in receipts:
+            self.assertEqual(row.response_payload["raw_text"], raw)
+            self.assertEqual(row.parsed_option, "0.25" if ballot["sufficient"] else None)
+        if ballot["sufficient"]:
+            self.assertEqual(result.status, "completed")
+            self.assertEqual(result.reduced_reward, buyer)
+        else:
+            self.assertEqual(result.status, "failed")
+            self.assertIn("review required", result.error)
+            self.assertIsNone(result.reduced_reward)
 
     def test_formal_pending(self):
         with tempfile.TemporaryDirectory() as temp:

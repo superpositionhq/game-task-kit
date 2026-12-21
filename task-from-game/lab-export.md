@@ -14,10 +14,10 @@ All ZIP entries sit inside one folder named for the validated task ID. Lab strip
 
 ## Deferred Sol compatibility
 
-For a nonempty tests/grader/sol_items.json, verify the target runs Lab commit `5395dbc14c1bae86e8f2be9f57e37a2e5d9c0120` and run the broker integration checks below before export. Append `--sol-median-release 5395dbc14c1bae86e8f2be9f57e37a2e5d9c0120` to confirm that target. The offline exporter rejects omitted or unknown releases for Sol tasks. It cannot inspect a deployment. Older brokers reject the manifest. There is no weighted_mean fallback.
+For a nonempty tests/grader/sol_items.json, verify the target runs Lab commit `7d7de6e6710ae2e53964d19a20449f8de913d26b` and run the broker integration checks below before export. Append `--sol-median-release 7d7de6e6710ae2e53964d19a20449f8de913d26b` to confirm that target. The offline exporter rejects omitted or unknown releases for Sol tasks. It cannot inspect a deployment. The broker must accept the calibrated ballot with a boolean sufficient field, a numeric or null level, and a reason. Older brokers may request a string option instead. There is no weighted_mean fallback.
 
 For Sol tasks the exported launcher enables `HARBOR_STAGE_C_BROKER=1`. The buyer launcher also accepts this flag or `HARBOR_JUDGE_REQUESTS_PATH` pointing to judge_requests.json in VERIFIER_LOGS. With neither set, normal SOL_RUNNER_CONFIG behavior continues. Pending status and a manifest mean that Stage C must still settle the score. Use a broker supporting sol_median and signed deterministic_weights. Check Lab format, UE5 QC and actual Windows execution separately.
 
 ## Offline checks
 
-Run `python -m unittest discover -s tests` at the repository root. With Lab's formats and verifier-qc importable, set LAB_OFFLINE_CHECKS=1 for additional ZIP validation. With the updated Lab backend on PYTHONPATH, set LAB_BROKER_CHECKS=1 to validate the emitted manifest and replay fixed ballots through the reducer. These tests make no judge calls.
+Run `python -m unittest discover -s tests` at the repository root. With Lab's formats and verifier-qc importable, set LAB_OFFLINE_CHECKS=1 for additional ZIP validation. With the pinned Lab backend on PYTHONPATH, set LAB_BROKER_CHECKS=1 to verify the dispatcher prompt and schema and replay both sufficient and insufficient ballots through settlement. The tests use in-memory storage and a simulated provider.

@@ -150,7 +150,7 @@ def reference_files(folder, meta, rubric, root):
     return records
 
 
-SOL_MEDIAN_RELEASE = "5395dbc14c1bae86e8f2be9f57e37a2e5d9c0120"
+SOL_MEDIAN_RELEASE = "7d7de6e6710ae2e53964d19a20449f8de913d26b"
 
 
 def export(root, output, *, research=None, bundle=None, reference=None, sol_median_release=None):
