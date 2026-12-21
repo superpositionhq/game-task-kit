@@ -136,7 +136,7 @@ def require_finished(record):
             and record.get("partial_score") is None, "unfinished reference")
 
 
-def check_compact(files, meta):
+def check_compact(files, meta, rubric):
     """Reject stale or partial evidence. Never fill in absent measured identities."""
     pair = [files.get("evidence/reference/" + k + ".json") for k in ("score", "summary")]
     if not any(pair):
@@ -151,6 +151,21 @@ def check_compact(files, meta):
             require(record.get(field, expected) == expected, "compact reference identity conflict")
     require(all(score.get(k) == meta[k] for k in ("task_id", "task_version")), "unbound compact reference")
     require(summary.get("score_file_sha256") == hashlib.sha256(raw).hexdigest(), "compact reference checksum")
+    if "levels" in score:
+        levels = score["levels"]
+        evidence = score.get("deduction_evidence", {})
+        require(isinstance(levels, dict) and isinstance(evidence, dict), "invalid compact levels")
+        for row in rubric:
+            key = row.get("key", row["id"])
+            if row["weight"] >= 0 or (key not in levels and row["id"] not in levels):
+                continue
+            entry = evidence.get(key)
+            level = levels.get(row["id"], levels.get(key))
+            require(isinstance(entry, dict) and entry.get("measured") is True
+                    and type(level) in (int, float) and 0 <= level <= 1
+                    and type(entry.get("level")) in (int, float) and entry["level"] == level
+                    and not any(k in (score.get("unmeasured") or {}) for k in (row["id"], key)),
+                    "unverified compact deduction")
     total = score.get("reward", score.get("score"))
     require(type(total) in (int, float) and 0 <= total <= 1, "invalid compact total")
     for record in (score, summary):
@@ -283,7 +298,6 @@ def export(root, output, *, research=None, bundle=None, reference=None, sol_medi
     source = tomllib.loads(read(root / "task.toml"))
     add("task.toml", manifest(source, research, bundle, ue_version, preserve_grader=preserve_grader))
     meta = source["metadata"]
-    check_compact(files, meta)
     if bundle:
         prefix = "environment/" + bundle[1].removeprefix("/workspace/").casefold()
         require(not any(k == prefix or k.startswith(prefix + "/") for k in files), "bundle overlaps inline files")
@@ -324,6 +338,7 @@ def export(root, output, *, research=None, bundle=None, reference=None, sol_medi
         grade = code + f'\nGRADER_VERSION = "{version}"\n\n' + guard + tail
     add("tests/grader/grade.py", root / "tests/grader/grade.py" if preserve_grader else grade)
     rubric = json.loads(read(root / "tests/rubric.json"))
+    check_compact(files, meta, rubric)
     indexed = {row["id"]: row for row in rubric}
     require(len(indexed) == len(rubric) and indexed, "rubric ids")
     prefix = "evidence/records/reference/"

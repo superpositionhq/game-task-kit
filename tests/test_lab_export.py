@@ -396,6 +396,22 @@ grade.finish(0, [], "offline unit test")
         with self.assertRaisesRegex(ValueError, "checksum"):
             self.build()
 
+    def test_compact_penalty_requires_measurement(self):
+        score = self.work / "score.json"
+        summary = self.work / "summary.json"
+        files = {"evidence/reference/" + p.name: (p.name, p) for p in (score, summary)}
+        meta = dict(task_id="sample", task_version="1.0.0")
+        rubric = [dict(id="R01", key="P", weight=-1)]
+        for entry in ({}, {"measured": False}, {"measured": True, "level": 0},
+                      {"measured": True, "level": 1}):
+            score.write_text(json.dumps(dict(meta, reward=1, levels={"P": 1}, deduction_evidence={"P": entry})))
+            summary.write_text(json.dumps(dict(reward=1, score_file_sha256=hashlib.sha256(score.read_bytes()).hexdigest())))
+            if entry.get("level") == 1:
+                lab.check_compact(files, meta, rubric)
+            else:
+                with self.assertRaisesRegex(ValueError, "unverified compact deduction"):
+                    lab.check_compact(files, meta, rubric)
+
     def test_disagreeing_completion_is_not_final(self):
         ref = self.unit_reference()
         path = ref / "score.json"
