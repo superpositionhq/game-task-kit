@@ -274,8 +274,45 @@ grade.finish(0, [], "offline unit test")
         self.assertEqual(t["metadata"]["lab"]["start_bundle"]["sha256"], "a"*64)
         self.assertNotIn(self.start.relative_to(self.root).as_posix(), files)
 
+    def test_full_game_resources(self):
+        path = self.root / "task.toml"
+        source = tomllib.loads(lab.read(path))
+        source["metadata"]["expert_time_minutes"] = 7200
+        env = source["environment"]
+        env.update(cpus=16, memory_mb=65536, storage_mb=204800)
+        exported = tomllib.loads(lab.manifest(source))
+        self.assertEqual(exported["metadata"]["expert_time_estimate_hours"], 120)
+        for role in (exported["environment"], exported["verifier"]["environment"]):
+            self.assertEqual((role["cpus"], role["memory_mb"], role["storage_mb"]), (16, 57344, 204800))
+        self.assertEqual(env["memory_mb"], 65536)
+        source["metadata"]["expert_time_minutes"] = 12000
+        env.update(memory_mb=57344, storage_mb=307200)
+        self.assertEqual(tomllib.loads(lab.manifest(source))["metadata"]["expert_time_estimate_hours"], 200)
+        for field, value in (("cpus", 17), ("storage_mb", 307201), ("memory_mb", 57345),
+                             ("memory_mb", 65535), ("memory_mb", 65537), ("memory_mb", 65536.0)):
+            with self.subTest(field=field, value=value), patch.dict(env, {field: value}):
+                with self.assertRaisesRegex(ValueError, field):
+                    lab.manifest(source)
+
+    def test_package_size_limits(self):
+        self.assertEqual(lab.MAX_PACKAGE_BYTES, 10 * 1024**3)
+        # Use a small real ZIP to test both boundaries, including central directory bytes.
+        files = self.build()
+        expanded = sum(map(len, files.values()))
+        self.out.unlink()
+        with patch.object(lab, "MAX_PACKAGE_BYTES", expanded - 1):
+            with self.assertRaisesRegex(ValueError, "inline size exceeds"):
+                self.build()
+        stored = SimpleNamespace(ZipFile=zipfile.ZipFile, ZipInfo=zipfile.ZipInfo, ZIP_DEFLATED=zipfile.ZIP_STORED)
+        with patch.object(lab, "zipfile", stored), patch.object(lab, "MAX_PACKAGE_BYTES", expanded):
+            with self.assertRaisesRegex(ValueError, "ZIP exceeds"):
+                lab.export(self.root, self.out)
+        self.assertFalse(self.out.exists())
+        with patch.object(lab, "MAX_PACKAGE_BYTES", expanded):
+            self.assertEqual(self.build(), files)
+
     def test_reject_invalid(self):
-        for key, value in (("expert_time_minutes", 0), ("expert_time_minutes", 6001), ("ue_version", "5.8.*"),
+        for key, value in (("expert_time_minutes", 0), ("expert_time_minutes", 12001), ("ue_version", "5.8.*"),
                            ("task_id", "FILL"), ("task_version", "1.0"), ("task_id", "../x")):
             source = tomllib.loads(lab.read(self.root / "task.toml"))
             source["metadata"][key] = value
