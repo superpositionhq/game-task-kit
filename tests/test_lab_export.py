@@ -76,6 +76,91 @@ class Export(unittest.TestCase):
         audit_package.check_launcher(self.root, findings)
         self.assertEqual(findings, [])
 
+    def test_legacy_headers_and_unbound_starters(self):
+        path = self.root / "task.toml"
+        original = path.read_bytes()
+        solution = self.root / "solution/project/Game.uproject"
+        solution.parent.mkdir(exist_ok=True)
+        solution.write_bytes(b'{"EngineAssociation":"5.8"}')
+        self.start.write_bytes(b'{"EngineAssociation":""}\r\n')
+        for version, starter in (("1.8", self.start), ("2.0.0", self.root / "environment/inputs/project/Game.uproject")):
+            with self.subTest(version=version):
+                starter.parent.mkdir(exist_ok=True)
+                if starter != self.start:
+                    self.start.rename(starter)
+                path.write_bytes(original.replace(
+                    b'version = "1.3"', f'version = "{version}"'.encode()).replace(b"5.8.2", b"5.8"))
+                files = self.build(ue_version="5.8.4", preserve_grader=True)
+                meta = tomllib.loads(files["task.toml"].decode())["metadata"]
+                self.assertEqual(meta["task_version"], "1.0.0")
+                self.assertEqual(meta["game_runtime"]["engine_version"], "5.8.4")
+                for src in (solution, starter):
+                    self.assertEqual(files[src.relative_to(self.root).as_posix()], src.read_bytes())
+                self.out.unlink()
+
+    def test_invalid_legacy_headers(self):
+        source = lab.read(self.root / "task.toml")
+        for version in ("1.8", "2.0.0"):
+            for section, key in (("metadata", "task_version"), ("metadata", "ue_version"),
+                                 ("environment", "cpus"), ("agent", "timeout_sec"), ("verifier", "timeout_sec")):
+                data = tomllib.loads(source)
+                data["version"] = version
+                del data[section][key]
+                with self.subTest(version=version, field=key), self.assertRaisesRegex(ValueError, "missing"):
+                    lab.manifest(data, ue_version="5.8.4")
+                del data[section]
+                with self.assertRaisesRegex(ValueError, "invalid"):
+                    lab.manifest(data)
+        with self.assertRaisesRegex(ValueError, "unsupported buyer"):
+            lab.manifest(dict(tomllib.loads(source), version="2.0"))
+
+    def test_reject_unverified_engine_associations(self):
+        solution = self.root / "solution/Game.uproject"
+        self.start.write_text('{"EngineAssociation":""}')
+        with self.assertRaisesRegex(ValueError, "unbound"):
+            self.build(ue_version="5.8.4")
+        for invalid in ({}, {"EngineAssociation": None}, {"EngineAssociation": "5.9"},
+                        {"EngineAssociation": "5.8.3"}, {"EngineAssociation": ""}):
+            solution.write_text(json.dumps(invalid))
+            with self.assertRaisesRegex(ValueError, "engine mismatch"):
+                self.build(ue_version="5.8.4")
+        solution.write_text('{"EngineAssociation":"5.9"}')
+        with self.assertRaisesRegex(ValueError, "unbound"):
+            self.build(ue_version="5.9.1")
+        solution.write_text('{"EngineAssociation":"5.8"}')
+        with self.assertRaisesRegex(ValueError, "unbound"):
+            self.build()
+        for invalid in ({}, {"EngineAssociation": False}, {"EngineAssociation": " "},
+                        {"EngineAssociation": "5.8.3"}, {"EngineAssociation": "5.9"}):
+            self.start.write_text(json.dumps(invalid))
+            with self.assertRaisesRegex(ValueError, "engine mismatch"):
+                self.build(ue_version="5.8.4")
+
+    def test_archive_pins(self):
+        self.assertEqual(len(lab.VENDORED_ARCHIVES), 9)
+        rel = "tests/python/Lib/site-packages/trimesh/resources/templates/viewer.zip"
+        self.assertEqual(lab.VENDORED_ARCHIVES[rel],
+                         "721bcbb60cff2988cedfe547592994ded740a345ba4090e17edde381930749c5")
+        path = self.root / rel
+        path.parent.mkdir(parents=True)
+        # Exercise the complete byte check without distributing a third-party archive.
+        payload = b"PK\x05\x06" + bytes(18)
+        path.write_bytes(payload)
+        with self.assertRaisesRegex(ValueError, "modified vendored"):
+            self.build()
+        with patch.dict(lab.VENDORED_ARCHIVES, {rel: hashlib.sha256(payload).hexdigest()}):
+            self.assertEqual(self.build(preserve_grader=True)[rel], payload)
+            self.out.unlink()
+            path.write_bytes(payload + b"x")
+            with self.assertRaisesRegex(ValueError, "modified vendored"):
+                self.build()
+            path.unlink()
+            for other in (path.with_name("unknown.zip"), self.root / "tests/python/python312.zip"):
+                other.write_bytes(payload)
+                with self.assertRaisesRegex(ValueError, "remove nested archive"):
+                    self.build()
+                other.unlink()
+
     def test_legacy_deterministic_without_sol(self):
         (self.root / "tests/grader/sol_items.json").unlink()
         files = self.build()

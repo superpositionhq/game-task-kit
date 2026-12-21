@@ -1,5 +1,6 @@
 """Export an authored buyer directory as a separate Lab Harbor 1.4 task (Python 3.11+)."""
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -18,13 +19,35 @@ def require(condition, message):
         raise ValueError(message)
 
 
-def manifest(source, research=None, bundle=None):
+# All supported buyer headers use this same projection. Validate before applying
+# runtime overrides so an override cannot mask a missing source field.
+def buyer_metadata(source):
+    require(source.get("version") in ("1.3", "1.8", "2.0.0")
+            and source.get("artifacts") == ["/workspace/exports"], "unsupported buyer version or artifacts")
+    for section, fields in {
+        "metadata": ("task_id", "task_version", "expert_time_minutes", "category", "tags", "ue_version"),
+        "environment": ("cpus", "memory_mb", "storage_mb"),
+        "agent": ("timeout_sec",),
+        "verifier": ("timeout_sec",),
+    }.items():
+        table = source.get(section)
+        require(isinstance(table, dict), f"missing or invalid [{section}]")
+        for key in fields:
+            require(key in table, f"missing {section}.{key}")
     meta = source["metadata"]
+    for key in ("task_id", "task_version", "ue_version"):
+        require(isinstance(meta[key], str), f"invalid metadata.{key}")
+    require(re.fullmatch(r"5\.\d+(?:\.\d+)?", meta["ue_version"]), "invalid metadata.ue_version")
+    return meta
+
+
+def manifest(source, research=None, bundle=None, ue_version=None):
+    meta = buyer_metadata(source)
+    engine = meta["ue_version"] if ue_version is None else ue_version
     key, version = meta["task_id"], meta["task_version"]
-    require(source["version"] == "1.3" and source["artifacts"] == ["/workspace/exports"], "expected buyer 1.3")
     require(key.upper() != "FILL" and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}", key), "task_id")
     require(re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version), "task_version")
-    require(re.fullmatch(r"5\.\d+\.\d+", meta["ue_version"]), "concrete UE5 patch required")
+    require(re.fullmatch(r"5\.\d+\.\d+", engine), "concrete UE5 patch required")
     minutes = meta["expert_time_minutes"]
     require(type(minutes) in (int, float) and 0 < minutes <= 6000, "expert_time_minutes")
     require(meta["category"] == "unreal-engine", "expected unreal-engine")
@@ -38,7 +61,7 @@ def manifest(source, research=None, bundle=None):
         "": dict(schema_version="1.4", artifacts=source["artifacts"]),
         "metadata": dict(task_id=key, task_version=version, category="Software", tags=meta["tags"],
                          expert_time_estimate_hours=minutes / 60),
-        "metadata.game_runtime": dict(engine_version=meta["ue_version"], target_platform="pc"),
+        "metadata.game_runtime": dict(engine_version=engine, target_platform="pc"),
         "environment": dict(env, workdir="/workspace"),
         "verifier.environment": env,
     }
@@ -150,6 +173,59 @@ def reference_files(folder, meta, rubric, root):
     return records
 
 
+# Exact paths and SHA-256 of the still-compressed resources. Never unpack them.
+_PYTHON = "tests/python/Lib/site-packages/"
+_BLENDER = "tests/blender/5.2/python/lib/site-packages/"
+_NUMPY_DATA = {
+    "generator_pcg64_np121.pkl.gz": "11f43e5fbd0a9078010055f6a483dc09497830d3f564d44e697394ef9bdd8aa3",
+    "generator_pcg64_np126.pkl.gz": "7cdf1d78d5715fe1c42c0d5e219df691db58bdce21c0ac9aeb0bf4d0625e1f46",
+    "sfc64_np126.pkl.gz": "3156b5ca5172ec350f81404afa821e292755978518122377019ec6dec773cdac",
+}
+VENDORED_ARCHIVES = {
+    **{prefix + "numpy/random/tests/data/" + name: digest
+       for prefix in (_PYTHON, _BLENDER) for name, digest in _NUMPY_DATA.items()},
+    _BLENDER + "pkg_resources/tests/data/my-test-package-zip/my-test-package.zip":
+        "01845c437f4655e3cf9cc4fc4e49cfd607431f22675e1b611129a90239f34822",
+    _PYTHON + "trimesh/resources/schema/gltf2.schema.zip":
+        "cbd1699297e47bbd439885c93b6807e57e3f830b3b2d706fc3a94488eb308ca8",
+    _PYTHON + "trimesh/resources/templates/viewer.zip":
+        "721bcbb60cff2988cedfe547592994ded740a345ba4090e17edde381930749c5",
+}
+
+
+def vendored_bytes(path, name):
+    expected = VENDORED_ARCHIVES.get(name)
+    require(expected is not None, f"remove nested archive {name}")
+    # The largest pinned resource is under 174 KiB. Emit exactly the bytes checked.
+    with path.open("rb") as stream:
+        data = stream.read(256 * 1024)
+        require(not stream.read(1) and hashlib.sha256(data).hexdigest() == expected,
+                f"modified vendored archive {name}")
+    return data
+
+
+def check_projects(files, configured, override):
+    engine = override if override is not None else configured
+    versions = (engine, engine.rsplit(".", 1)[0])
+    unbound = None
+    matching_solution = False
+    for name, path in files.values():
+        if not name.lower().endswith(".uproject"):
+            continue
+        project = json.loads(read(path))
+        association = project.get("EngineAssociation") if isinstance(project, dict) else None
+        if association == "" and name.rsplit("/", 1)[0] in (
+                "environment/inputs/assets/starter", "environment/inputs/project"):
+            unbound = name
+            continue
+        require(association in versions, f"engine mismatch {name}")
+        if name.startswith("solution/"):
+            matching_solution = True
+    if unbound:
+        require(override and matching_solution and configured.split(".")[:2] == engine.split(".")[:2],
+                f"unbound starter requires --ue-version and matching solution: {unbound}")
+
+
 SOL_MEDIAN_RELEASE = "7d7de6e6710ae2e53964d19a20449f8de913d26b"
 
 
@@ -177,23 +253,21 @@ def export(root, output, *, research=None, bundle=None, reference=None, sol_medi
             continue
         if rel not in ("instruction.md", "GDD.md") and not rel.startswith(("tests/", "environment/", "solution/", "evidence/")):
             continue
-        require(path.suffix.lower() not in (".zip", ".7z", ".rar", ".tar", ".tgz", ".gz")
-                or re.fullmatch(r"tests/python/python[0-9]+\.zip", rel), f"remove nested archive {rel}")
+        data = path
+        if path.suffix.lower() in (".zip", ".7z", ".rar", ".tar", ".tgz", ".gz"):
+            data = vendored_bytes(path, rel)
         if not frozen and bundle and rel.startswith("environment/" + bundle[1].removeprefix("/workspace/") + "/"):
             continue
         require("runs" not in [part.lower() for part in path.relative_to(root).parts], f"private runs in {rel}")
         if rel == "GDD.md":
             rel = "evidence/GDD.md" if preserve_grader else "environment/inputs/assets/GDD.md"
         if frozen or path.suffix.lower() != ".pyc":
-            add(rel, path)
+            add(rel, data)
     for name in ("instruction.md", "tests/test.bat", "tests/rubric.json"):
         require(name in files, f"missing {name}")
     source = tomllib.loads(read(root / "task.toml"))
+    add("task.toml", manifest(source, research, bundle, ue_version))
     meta = source["metadata"]
-    if ue_version is not None:
-        source = dict(source, metadata=dict(meta, ue_version=ue_version))
-    add("task.toml", manifest(source, research, bundle))
-    engine_version = source["metadata"]["ue_version"]
     if bundle:
         prefix = "environment/" + bundle[1].removeprefix("/workspace/").casefold()
         require(not any(k == prefix or k.startswith(prefix + "/") for k in files), "bundle overlaps inline files")
@@ -209,10 +283,7 @@ def export(root, output, *, research=None, bundle=None, reference=None, sol_medi
                 "update the kit launcher before exporting")
         files["tests/test.bat"] = ("tests/test.bat", launcher.replace(
             "setlocal", 'setlocal\nset "HARBOR_STAGE_C_BROKER=1"', 1))
-    for name, path in files.values():
-        if name.lower().endswith(".uproject"):
-            engine = json.loads(read(path))["EngineAssociation"]
-            require(engine in (engine_version, engine_version.rsplit(".", 1)[0]), f"engine mismatch {name}")
+    check_projects(files, meta["ue_version"], ue_version)
     add("evidence/buyer_metadata.json", json.dumps(meta, ensure_ascii=False, indent=2))
     version = meta["task_version"]
     for name in ("README.md", "evidence/README.md", "CHANGES.md"):
@@ -252,7 +323,9 @@ def export(root, output, *, research=None, bundle=None, reference=None, sol_medi
         with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as archive:
             total = 0
             for name, data in files.values():
-                total += data.stat().st_size if isinstance(data, Path) else len(data.encode())
+                if isinstance(data, str):
+                    data = data.encode()
+                total += data.stat().st_size if isinstance(data, Path) else len(data)
                 require(total <= 5 << 30, "inline size exceeds 5 GiB")
                 member = f"{meta['task_id']}/{name}"
                 check_path(member)
