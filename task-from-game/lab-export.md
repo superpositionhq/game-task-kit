@@ -1,6 +1,6 @@
 # Lab Harbor 1.4 export
 
-Run the buyer audit on the authored 1.3 directory as usual. Use a current kit launcher and grader, including the release Python runtime. With Python 3.11 or newer, run this from the kit directory.
+Run the buyer audit on the authored directory as usual. Buyer headers 1.3, 1.8 and 2.0.0 share the required metadata, environment, agent and verifier fields. The export keeps the original task_version. Use a current kit launcher and grader, including the release Python runtime. With Python 3.11 or newer, run this from the kit directory.
 
 ```powershell
 python export_lab_package.py package task-lab.zip
@@ -12,9 +12,11 @@ All ZIP entries sit inside one folder named for the validated task ID. Lab strip
 * For an already prepared and verified starter bundle, append `--bundle SHA256 /workspace/inputs/assets/starter`. The corresponding subtree is omitted from the ZIP. Verify the bundle contents, mount and engine patch independently.
 * Supply a verified kit reference directory with `--reference DIRECTORY` or use evidence/records/reference inside the package. Provide the original score.json with task_id, task_version, score mark, descriptions, weights and measured levels, reward.json, status.json, versioned machine.txt and exit.txt. The grader records the identity when task.toml is present above tests. Leave unbound records out of the export and retain them privately. Never fill in missing receipt fields after a run. The exporter checks the mark against the authored scoring inputs and derives penalty occurrence and satisfaction from the measured levels. Keep the originals privately. Without records the ZIP is useful for diagnostics and will lack required evidence. Export cannot prove provenance.
 
+The exporter accepts only nine pinned nested archives from the NumPy, pkg_resources and trimesh runtime resources. Both their relative paths and compressed bytes must match. This includes no general Python ZIP exemption.
+
 ## Frozen tasks
 
-Use `python export_lab_package.py package task-lab.zip --ue-version 5.8.4 --preserve-grader` for a verified 5.8.4 project whose buyer metadata only specifies 5.8. The override applies to the Lab runtime. Project associations must still match. Missing sol_items.json means deterministic grading.
+Use `python export_lab_package.py package task-lab.zip --ue-version 5.8.4 --preserve-grader` for a verified 5.8.4 project whose buyer metadata only specifies 5.8. The override applies to the Lab runtime. Project associations must still match. A starter directly under environment/inputs/assets/starter or environment/inputs/project may have an explicitly empty EngineAssociation only with a concrete override, matching buyer major/minor and matching solution project. The descriptor stays unchanged. Missing sol_items.json means deterministic grading.
 
 Preservation keeps instruction.md, tests/, environment/inputs/ and solution/ byte-identical. A root GDD moves to evidence/ and an overlapping starter bundle is rejected. No grader version or broker activation is injected. Check historical version evidence, runner configuration and project limits separately. The package instruction alone cannot establish what an earlier solver received.
 
