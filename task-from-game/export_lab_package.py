@@ -10,6 +10,7 @@ import tempfile
 import tomllib
 import unicodedata
 import zipfile
+import warnings
 
 from runner_preflight import OPTIONS, buyer_environment, check_environment_file, check_projects
 from template.tests.grader import score_inputs
@@ -85,6 +86,12 @@ def manifest(source, research=None, bundle=None, ue_version=None, *, preserve_gr
         if name:
             lines.append(f"\n[{name}]")
         lines.extend(f"{k} = {json.dumps(v, ensure_ascii=False)}" for k, v in fields.items())
+    if "mcp_servers" in source["environment"]:
+        warnings.warn("Frozen stdio MCP declarations preserved for static validation. Lab cannot execute this ZIP.",
+                      stacklevel=2)
+        for server in source["environment"]["mcp_servers"]:
+            lines.append("\n[[environment.mcp_servers]]")
+            lines.extend(f"{key} = {json.dumps(value)}" for key, value in server.items())
     return "\n".join(lines) + "\n"
 
 
@@ -124,6 +131,57 @@ def walk(folder):
             yield path
 
 
+def require_finished(record):
+    require(isinstance(record, dict), "invalid reference record")
+    state = record.get("status", "scored")
+    if isinstance(state, dict):
+        require_finished(state)
+        state = state.get("status")
+    require(state in ("scored", "finished", "completed")
+            and not record.get("unfinished_stages") and not record.get("grader_errors")
+            and all(record.get(k, True) is True for k in ("finished", "complete", "final"))
+            and record.get("partial_score") is None, "unfinished reference")
+
+
+def check_compact(files, meta, rubric):
+    """Reject stale or partial evidence. Never fill in absent measured identities."""
+    pair = [files.get("evidence/reference/" + k + ".json") for k in ("score", "summary")]
+    if not any(pair):
+        return
+    require(all(pair), "incomplete compact reference")
+    raw = pair[0][1].read_bytes()
+    score, summary = json.loads(raw), json.loads(read(pair[1][1]))
+    for record in (score, summary):
+        require_finished(record)
+        for field in ("task_id", "task_version", "grader_version"):
+            expected = meta["task_version" if field == "grader_version" else field]
+            require(record.get(field, expected) == expected, "compact reference identity conflict")
+    require(all(score.get(k) == meta[k] for k in ("task_id", "task_version")), "unbound compact reference")
+    require(summary.get("score_file_sha256") == hashlib.sha256(raw).hexdigest(), "compact reference checksum")
+    if "levels" in score:
+        levels = score["levels"]
+        evidence = score.get("deduction_evidence", {})
+        require(isinstance(levels, dict) and isinstance(evidence, dict), "invalid compact levels")
+        for row in rubric:
+            key = row.get("key", row["id"])
+            if row["weight"] >= 0 or (key not in levels and row["id"] not in levels):
+                continue
+            entry = evidence.get(key)
+            level = levels.get(row["id"], levels.get(key))
+            require(isinstance(entry, dict) and entry.get("measured") is True
+                    and type(level) in (int, float) and 0 <= level <= 1
+                    and type(entry.get("level")) in (int, float) and entry["level"] == level
+                    and not any(k in (score.get("unmeasured") or {}) for k in (row["id"], key)),
+                    "unverified compact deduction")
+    total = score.get("reward", score.get("score"))
+    require(type(total) in (int, float) and 0 <= total <= 1, "invalid compact total")
+    for record in (score, summary):
+        require(any(k in record for k in ("score", "reward")), "missing compact total")
+        for k in ("score", "reward"):
+            require(type(record.get(k, total)) in (int, float) and record.get(k, total) == total,
+                    "conflicting compact total")
+
+
 def reference_files(folder, meta, rubric, root):
     """Only accept a complete, version-bound kit reference. Never synthesize missing results."""
     check_link(folder)
@@ -145,6 +203,7 @@ def reference_files(folder, meta, rubric, root):
     elapsed = status["elapsed_s"]
     require(type(elapsed) in (int, float) and 0 <= elapsed < float("inf"), "reference elapsed")
     for obj in (score, reward, status):
+        require_finished(obj)
         require(obj.get("task_id", meta["task_id"]) == meta["task_id"], "reference task")
         for field in ("task_version", "grader_version"):
             require(obj.get(field, version) == version, "reference version")
@@ -286,6 +345,7 @@ def export(root, output, *, research=None, bundle=None, reference=None, sol_medi
         grade = code + f'\nGRADER_VERSION = "{version}"\n\n' + guard + tail
     add("tests/grader/grade.py", root / "tests/grader/grade.py" if preserve_grader else grade)
     rubric = json.loads(read(root / "tests/rubric.json"))
+    check_compact(files, meta, rubric)
     indexed = {row["id"]: row for row in rubric}
     require(len(indexed) == len(rubric) and indexed, "rubric ids")
     prefix = "evidence/records/reference/"

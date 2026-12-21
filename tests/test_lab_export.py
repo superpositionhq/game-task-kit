@@ -98,6 +98,22 @@ class Export(unittest.TestCase):
                     self.assertEqual(files[src.relative_to(self.root).as_posix()], src.read_bytes())
                 self.out.unlink()
 
+    def test_preserve_frozen_solver_tools_only(self):
+        source = tomllib.loads((self.root / "task.toml").read_text())
+        tools = [dict(name=n, transport="stdio", command=rf"C:\ProgramData\AgentRemotes\mcp\{n}\launch.cmd", args=[])
+                 for n in ("unreal", "node-repl")]
+        source["environment"]["mcp_servers"] = tools
+        with self.assertRaises(ValueError):
+            lab.manifest(source)
+        with self.assertWarnsRegex(UserWarning, "cannot execute"):
+            output = tomllib.loads(lab.manifest(source, preserve_grader=True))
+        self.assertEqual(output["environment"]["mcp_servers"], tools)
+        self.assertNotIn("mcp_servers", output["verifier"]["environment"])
+        for change in (dict(command="other"), dict(args=["unexpected"]), dict(env={"X": "1"})):
+            source["environment"]["mcp_servers"] = [tools[0] | change, tools[1]]
+            with self.assertRaisesRegex(ValueError, "MCP"):
+                lab.manifest(source, preserve_grader=True)
+
     def test_invalid_legacy_headers(self):
         source = lab.read(self.root / "task.toml")
         for version in ("1.8", "2.0.0"):
@@ -371,6 +387,53 @@ grade.finish(0, [], "offline unit test")
               patch.dict(grade.CLOCK, started=None)):
             grade.finish(1, rows)
         return ref
+
+    def test_compact_reference_is_verified_without_rewriting(self):
+        folder = self.root / "evidence/reference"
+        folder.mkdir(parents=True, exist_ok=True)
+        path = folder / "score.json"
+        summary = folder / "summary.json"
+        base = dict(task_id="sample", task_version="1.0.0", reward=0.75)
+        path.write_text(json.dumps(base))
+        with self.assertRaisesRegex(ValueError, "incomplete compact"):
+            self.build()
+        for fields in (dict(task_id=None), dict(task_version="0.9.0"), dict(status="deadline"),
+                       dict(complete=False), dict(partial_score=.75, reward=None), dict(reward=None), {}):
+            path.write_text(json.dumps(base | fields))
+            summary.write_text(json.dumps(dict(score=.75, score_file_sha256=hashlib.sha256(path.read_bytes()).hexdigest())))
+            if fields:
+                with self.subTest(fields=fields), self.assertRaises(ValueError):
+                    self.build()
+        files = self.build(preserve_grader=True)
+        self.assertEqual(files["evidence/reference/score.json"], path.read_bytes())
+        self.assertFalse(any(name.startswith("evidence/records/") for name in files))
+        self.out.unlink()
+        path.write_bytes(path.read_bytes() + b" ")
+        with self.assertRaisesRegex(ValueError, "checksum"):
+            self.build()
+
+    def test_compact_penalty_requires_measurement(self):
+        score = self.work / "score.json"
+        summary = self.work / "summary.json"
+        files = {"evidence/reference/" + p.name: (p.name, p) for p in (score, summary)}
+        meta = dict(task_id="sample", task_version="1.0.0")
+        rubric = [dict(id="R01", key="P", weight=-1)]
+        for entry in ({}, {"measured": False}, {"measured": True, "level": 0},
+                      {"measured": True, "level": 1}):
+            score.write_text(json.dumps(dict(meta, reward=1, levels={"P": 1}, deduction_evidence={"P": entry})))
+            summary.write_text(json.dumps(dict(reward=1, score_file_sha256=hashlib.sha256(score.read_bytes()).hexdigest())))
+            if entry.get("level") == 1:
+                lab.check_compact(files, meta, rubric)
+            else:
+                with self.assertRaisesRegex(ValueError, "unverified compact deduction"):
+                    lab.check_compact(files, meta, rubric)
+
+    def test_disagreeing_completion_is_not_final(self):
+        ref = self.unit_reference()
+        path = ref / "score.json"
+        path.write_text(json.dumps(json.loads(path.read_bytes()) | {"complete": False}))
+        with self.assertRaisesRegex(ValueError, "unfinished reference"):
+            self.build(reference=ref)
 
     def test_unbound_reference(self):
         ref = self.unit_reference()
