@@ -194,13 +194,13 @@ def _is_windows():
 
 
 def is_disabled(env=None):
-    """Return True when WINBOX_DISABLE explicitly opts out of candidate isolation."""
+    """Check for an explicit WINBOX_DISABLE opt-out from candidate isolation."""
     src = os.environ if env is None else env
     return (src.get(DISABLE_ENV) or "").strip().lower() in {"1", "true", "yes", "on"}
 
 
 def is_enabled(env=None):
-    """Return True when Windows candidate process isolation should be enforced."""
+    """Enforce isolation on Windows unless explicitly disabled."""
     return _is_windows() and not is_disabled(env)
 
 

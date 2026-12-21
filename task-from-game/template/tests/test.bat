@@ -30,4 +30,8 @@ if exist "%VERIFIER_LOGS%\score.json" del /f /q "%VERIFIER_LOGS%\score.json"
 if exist "%VERIFIER_LOGS%\status.json" del /f /q "%VERIFIER_LOGS%\status.json"
 if exist "%GRADER_ARTIFACTS%\score.json" del /f /q "%GRADER_ARTIFACTS%\score.json"
 if exist "%VERIFIER_LOGS%\judge_requests.json" del /f /q "%VERIFIER_LOGS%\judge_requests.json"
+for %%F in (reward.json reward.txt score.json status.json judge_requests.json) do (
+  if exist "%VERIFIER_LOGS%\%%F" echo Failed to clean "%VERIFIER_LOGS%\%%F" 1>&2
+)
+if exist "%GRADER_ARTIFACTS%\score.json" echo Failed to clean "%GRADER_ARTIFACTS%\score.json" 1>&2
 exit /b %RC%

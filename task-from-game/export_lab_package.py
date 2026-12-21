@@ -1,10 +1,14 @@
 """Export an authored buyer directory as a separate Lab Harbor 1.4 task (Python 3.11+)."""
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import re
+import shutil
+import stat
 import tempfile
 import tomllib
+import unicodedata
 import zipfile
 
 
@@ -65,15 +69,56 @@ def read(path):
     return path.read_text(encoding="utf-8-sig")
 
 
-def reference_files(folder, meta, rubric):
+def score_mark(root):
+    """Mirror grade.score_mark without importing or executing the authored package."""
+    grader = root / "tests/grader"
+    inputs = [grader / "checks.py", grader / "probes.py", root / "tests/rubric.json",
+              grader / "sol_items.json", grader / "visual_judge.py", grader / "sol_client.py",
+              grader / "sol_policy.json"]
+    hashes = [hashlib.sha256(p.read_bytes()).hexdigest() for p in inputs]
+    return hashlib.sha256(json.dumps(hashes).encode()).hexdigest()[:16]
+
+
+def check_path(name):
+    parts = name.split("/")
+    require(len(name) <= 400 and not any(c in '\\:<>"|?*' or unicodedata.category(c) in
+            ("Cc", "Cf", "Cs") for c in name) and all(
+                part not in ("", ".", "..") and not part.endswith((".", " ")) for part in parts),
+            f"unsafe archive path {name!r}")
+
+
+def check_link(path):
+    # Python 3.11 lacks is_junction. Reject all Windows reparse points before descent.
+    info = path.lstat()
+    reparse = getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+    require(not stat.S_ISLNK(info.st_mode) and not reparse, f"symlink or junction {path}")
+
+
+def walk(folder):
+    for path in sorted(folder.iterdir()):
+        check_link(path)
+        if path.is_dir():
+            yield from walk(path)
+        else:
+            yield path
+
+
+def reference_files(folder, meta, rubric, root):
     """Only accept a complete, version-bound kit reference. Never synthesize missing results."""
+    check_link(folder)
     records = {name: folder / name for name in ("machine.txt", "exit.txt", "status.json", "score.json", "reward.json")}
     require(all(p.is_file() and not p.is_symlink() for p in records.values()), "incomplete reference")
     version = meta["task_version"]
     require(re.fullmatch(r"(?:exit(?: code)?[:= ]*)?0", read(records["exit.txt"]).strip(), re.I), "reference exit")
-    require(re.search(r"(?i)(?:task_version|version|版本)[:= ]+v?" + re.escape(version) + r"\b",
-                      read(records["machine.txt"])), "machine version")
+    machine = read(records["machine.txt"])
+    versions = re.findall(r"(?i)(?:task_version|grader_version|version|版本|grader|task)[:= (]+v?(\d+\.\d+\.\d+)", machine)
+    require(set(versions) == {version}, "machine version")
+    machine_ids = re.findall(r"(?im)\btask_id\s*[:=]\s*([^\s]+)", machine)
+    require(all(key == meta["task_id"] for key in machine_ids), "machine task")
     status, score, reward = [json.loads(read(records[k + ".json"])) for k in ("status", "score", "reward")]
+    require(score.get("task_id") == meta["task_id"], "reference task")
+    require(score.get("task_version") == version, "reference version")
+    require(score.get("mark") == score_mark(root), "reference score mark")
     require(status["status"] in ("scored", "finished", "completed") and not status.get("unfinished_stages"),
             "unfinished reference")
     elapsed = status["elapsed_s"]
@@ -94,7 +139,8 @@ def reference_files(folder, meta, rubric):
         penalty = rubric[key]["weight"] < 0
         require(type(row["level"]) in (int, float) and row["level"] == int(not penalty) and row.get("satisfaction", 1) == 1
                 and row.get("occurrence", 0) == 0, f"reference item {key}")
-        require(row.get("weight", rubric[key]["weight"]) == rubric[key]["weight"], "reference weight")
+        require(row.get("weight") == rubric[key]["weight"], "reference weight")
+        require(row.get("description") == rubric[key]["description"], "reference description")
         require(row.get("measured") is not False and row.get("status") not in
                 ("unverified", "skipped", "missing", "pending"), "unmeasured reference")
         if penalty:
@@ -104,7 +150,11 @@ def reference_files(folder, meta, rubric):
     return records
 
 
-def export(root, output, *, research=None, bundle=None, reference=None):
+SOL_MEDIAN_RELEASE = "5395dbc14c1bae86e8f2be9f57e37a2e5d9c0120"
+
+
+def export(root, output, *, research=None, bundle=None, reference=None, sol_median_release=None):
+    check_link(Path(root))
     root, output = Path(root).resolve(), Path(output).resolve()
     require(not output.is_relative_to(root) and not output.exists(), "choose a new ZIP outside buyer package")
     files = {}
@@ -113,8 +163,7 @@ def export(root, output, *, research=None, bundle=None, reference=None):
         require(name.casefold() not in files, f"duplicate destination {name}")
         files[name.casefold()] = (name, value)
 
-    for path in sorted(root.rglob("*")):
-        require(not path.is_symlink(), f"symlink {path}")
+    for path in walk(root):
         rel = path.relative_to(root).as_posix()
         if not path.is_file() or any(p.startswith(".") or p == "__pycache__" for p in path.relative_to(root).parts):
             continue
@@ -139,13 +188,16 @@ def export(root, output, *, research=None, bundle=None, reference=None):
     if bundle:
         prefix = "environment/" + bundle[1].removeprefix("/workspace/").casefold()
         require(not any(k == prefix or k.startswith(prefix + "/") for k in files), "bundle overlaps inline files")
-    # Lab always collects this fixed path. Enable the adapter even on runners that
-    # do not inject HARBOR_JUDGE_REQUESTS_PATH into the separate verifier.
-    launcher = read(root / "tests/test.bat")
-    require("HARBOR_JUDGE_REQUESTS_PATH" in launcher, "update the kit launcher before exporting")
-    require("setlocal" in launcher, "expected kit batch launcher")
-    files["tests/test.bat"] = ("tests/test.bat", launcher.replace(
-        "setlocal", 'setlocal\nset "HARBOR_STAGE_C_BROKER=1"', 1))
+    sol_ids = json.loads(read(root / "tests/grader/sol_items.json"))
+    require(isinstance(sol_ids, list), "invalid sol_items.json")
+    if sol_ids:
+        require(sol_median_release == SOL_MEDIAN_RELEASE,
+                f"Sol requires --sol-median-release {SOL_MEDIAN_RELEASE} with verified signed sol_median support")
+        launcher = read(root / "tests/test.bat")
+        require("HARBOR_JUDGE_REQUESTS_PATH" in launcher and "setlocal" in launcher,
+                "update the kit launcher before exporting")
+        files["tests/test.bat"] = ("tests/test.bat", launcher.replace(
+            "setlocal", 'setlocal\nset "HARBOR_STAGE_C_BROKER=1"', 1))
     for name, path in files.values():
         if name.lower().endswith(".uproject"):
             engine = json.loads(read(path))["EngineAssociation"]
@@ -181,7 +233,7 @@ def export(root, output, *, research=None, bundle=None, reference=None):
     has_records = any(p.name != "PUT-HERE.txt" for p in existing.glob("*"))
     require(not (reference and has_records), "multiple references")
     if reference or has_records:
-        for name, data in reference_files(Path(reference or existing), meta, indexed).items():
+        for name, data in reference_files(Path(reference or existing), meta, indexed, root).items():
             add(prefix + name, data)
     require(len(files) <= 20000, "too many inline files")
     with tempfile.TemporaryDirectory(dir=output.parent) as folder:
@@ -191,10 +243,18 @@ def export(root, output, *, research=None, bundle=None, reference=None):
             for name, data in files.values():
                 total += data.stat().st_size if isinstance(data, Path) else len(data.encode())
                 require(total <= 5 << 30, "inline size exceeds 5 GiB")
+                member = f"{meta['task_id']}/{name}"
+                check_path(member)
+                info = zipfile.ZipInfo(member)
+                info.create_system = 3
+                info.external_attr = (stat.S_IFREG | 0o644) << 16
+                info.compress_type = zipfile.ZIP_DEFLATED
                 if isinstance(data, Path):
-                    archive.write(data, name)
+                    info.file_size = data.stat().st_size
+                    with data.open("rb") as src, archive.open(info, "w") as dst:
+                        shutil.copyfileobj(src, dst)
                 else:
-                    archive.writestr(name, data)
+                    archive.writestr(info, data)
         require(tmp.stat().st_size <= 5 << 30, "ZIP exceeds 5 GiB")
         tmp.replace(output)
 
@@ -206,4 +266,9 @@ if __name__ == "__main__":
     parser.add_argument("--research", nargs=2, metavar=("APPROVED_ID", "REVISION"))
     parser.add_argument("--bundle", nargs=2, metavar=("SHA256", "MOUNT_PATH"))
     parser.add_argument("--reference", type=Path)
-    export(**vars(parser.parse_args()))
+    parser.add_argument("--sol-median-release", choices=[SOL_MEDIAN_RELEASE],
+                        help="Required for Sol tasks. Confirm target Lab runs the tested signed sol_median release.")
+    try:
+        export(**vars(parser.parse_args()))
+    except ValueError as exc:
+        parser.error(str(exc))

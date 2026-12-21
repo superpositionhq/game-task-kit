@@ -700,6 +700,23 @@ class LauncherAndDeadlineContract(unittest.TestCase):
                 self.assertIn(f'del /f /q "%VERIFIER_LOGS%\\{name}"', section)
         self.assertIn('if not "%RC%"=="0" goto failed', after)
         self.assertIn('exit /b %RC%', failure)
+        self.assertIn('for %%F in (reward.json reward.txt score.json status.json judge_requests.json)', failure)
+        self.assertIn('if exist "%VERIFIER_LOGS%\\%%F" echo Failed to clean', failure)
+        self.assertIn('if exist "%GRADER_ARTIFACTS%\\score.json" echo Failed to clean', failure)
+        self.assertTrue(failure.rstrip().endswith("exit /b %RC%"))
+
+    @unittest.skipUnless(os.name == "nt", "Windows file sharing and cmd.exe")
+    def test_locked_reward_keeps_failure_code(self):
+        # Execute the actual cleanup branch while this process holds the file open.
+        bat = (GRADER.parent / "test.bat").read_text(encoding="utf-8")
+        script = self.tmp / "cleanup.bat"
+        script.write_text('@echo off\nset "RC=42"\n' + bat.split(":failed")[1])
+        env = dict(os.environ, VERIFIER_LOGS=str(self.tmp), GRADER_ARTIFACTS=str(self.tmp))
+        with (self.tmp / "reward.json").open("wb"):
+            result = subprocess.run(["cmd.exe", "/d", "/c", str(script)], env=env, capture_output=True)
+        self.assertEqual(result.returncode, 42)
+        self.assertIn(b"Failed to clean", result.stderr)
+        self.assertIn(b"reward.json", result.stderr)
 
     def test_resolve_time_limit_precedence(self):
         grader_dir = self.tmp / "grader"

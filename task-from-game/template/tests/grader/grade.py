@@ -867,9 +867,16 @@ def finish(reward, rows, reason="", quick=False):
     if not (isinstance(reward, (int, float)) and math.isfinite(reward) and 0 <= reward <= 1):
         raise CheckerError(f"the score {reward!r} is not from 0 to 1")
     ARTIFACTS.mkdir(parents=True, exist_ok=True)
-    (ARTIFACTS / ("quick.json" if quick else "score.json")).write_text(json.dumps({"score": reward, "reason": reason,
-                                                                                        "mark": score_mark(), "items": rows}, indent=1,
-                                                     ensure_ascii=False), encoding="utf-8")
+    record = dict(score=reward, reason=reason, mark=score_mark(), items=rows)
+    manifest = TESTS.parent / "task.toml"
+    if manifest.is_file() and not quick:
+        import tomllib
+        meta = tomllib.loads(manifest.read_text(encoding="utf-8-sig")).get("metadata", {})
+        for key in ("task_id", "task_version"):
+            if key in meta:
+                record[key] = meta[key]
+    (ARTIFACTS / ("quick.json" if quick else "score.json")).write_text(
+        json.dumps(record, indent=1, ensure_ascii=False), encoding="utf-8")
     if not quick:
         REWARD.parent.mkdir(parents=True, exist_ok=True)
         REWARD.write_text(json.dumps({"reward": reward}), encoding="utf-8")
