@@ -80,8 +80,11 @@ def evaluate(item, frames, artifacts, invoke=None):
     if not images:
         raise ValueError("Missing visual evidence")
     save(folder / "request.json", dict(item=item["id"], request=request))
+    import sol_client
+    if sol_client.broker_path() is not None:
+        ctx["result"] = sol_client.Pending(item, request, images), "pending Stage C"
+        return ctx["result"]
     if invoke is None:
-        import sol_client
         responses = sol_client.invoke(item, request, images, folder)
     else:
         # A custom adapter provides one authenticated response per call.

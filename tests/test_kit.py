@@ -693,9 +693,13 @@ class LauncherAndDeadlineContract(unittest.TestCase):
         bat = (GRADER.parent / "test.bat").read_text(encoding="utf-8")
         self.assertIn('"%~dp0python\\python.exe" -I -X utf8 "%~dp0grader\\grade.py"', bat)
         # Stale output cleanup before launch AND after non-zero exit with verification.
-        self.assertGreaterEqual(bat.count("for %%F in (reward.json reward.txt score.json status.json)"), 2)
-        self.assertGreaterEqual(bat.count('if exist "%VERIFIER_LOGS%\\%%F" del /f /q "%VERIFIER_LOGS%\\%%F"'), 2)
-        self.assertGreaterEqual(bat.count('if exist "%VERIFIER_LOGS%\\%%F" ('), 2)
+        before, after = bat.split('"%~dp0python\\python.exe" -I')
+        failure = after.split(":failed")[1]
+        for name in ("reward.json", "reward.txt", "score.json", "status.json", "judge_requests.json"):
+            for section in (before, failure):
+                self.assertIn(f'del /f /q "%VERIFIER_LOGS%\\{name}"', section)
+        self.assertIn('if not "%RC%"=="0" goto failed', after)
+        self.assertIn('exit /b %RC%', failure)
 
     def test_resolve_time_limit_precedence(self):
         grader_dir = self.tmp / "grader"

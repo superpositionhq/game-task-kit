@@ -121,3 +121,60 @@ def invoke(item, request, images, folder):
         check(set(decision) == {"sufficient", "level", "reason"}, "Invalid Sol response")
         records.append(dict(model=request["model"], request_id=receipt["request_id"], **decision))
     return records
+
+
+def broker_path():
+    value = os.environ.get("HARBOR_JUDGE_REQUESTS_PATH")
+    if value:
+        path = Path(value)
+        check(path.name == "judge_requests.json", "Expected judge_requests.json")
+        return path
+    if os.environ.get("HARBOR_STAGE_C_BROKER") == "1":
+        return Path(os.environ.get("VERIFIER_LOGS", r"C:\logs\verifier")) / "judge_requests.json"
+    return None
+
+
+SOL_LEVELS = [0.0, 0.25, 0.5, 0.75, 1.0]
+
+
+class Pending:
+    """A deferred criterion, never a numeric level."""
+    def __init__(self, item, request, images):
+        policy = json.loads(POLICY.read_bytes())
+        check(policy["protocol"] == 2 and policy["model"] == "gpt-6.1-sol"
+              and policy["effort"] == "xhigh", "Unsupported Sol policy")
+        self.images = images
+        options = ["0", "0.25", "0.5", "0.75", "1"]
+        self.question = dict(
+            question_id=item["id"], judge_model="gpt-6.1-sol@azure",
+            rendered_input=encode(request).decode(), weight=item["weight"],
+            settings=dict(effort=policy["effort"], aggregation="sol_median", allowed_scores=SOL_LEVELS,
+                          policy_sha256=hashlib.sha256(encode(policy)).hexdigest()),
+            ordered_options=options, option_scores={key: float(key) for key in options},
+            repeats=3, max_malformed_retries=0,
+            media=[dict(path=f"judge_media/{frame['sha256']}{Path(frame['file']).suffix}",
+                        sha256=frame["sha256"],
+                        mime_type="image/png" if frame["file"].endswith(".png") else "image/jpeg")
+                   for frame in request["frames"]])
+
+
+def publish(path, rows, pending, *, check_time):
+    """Commit the manifest last. A partial media copy cannot trigger Stage C."""
+    questions = []
+    for deferred in pending:
+        question = deferred.question
+        for ref, data in zip(question["media"], deferred.images, strict=True):
+            check_time()
+            target = path.parent / ref["path"]
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+            check(hashlib.sha256(target.read_bytes()).hexdigest() == ref["sha256"], "media digest mismatch")
+        questions.append(question)
+    manifest = dict(schema_version="1.0", questions=questions,
+                    deterministic_subscores={r["id"]: float(r["level"]) for r in rows},
+                    reducer=dict(kind="sol_median", allowed_values=SOL_LEVELS, max_spread=.25,
+                                 deterministic_weights={r["id"]: r["weight"] for r in rows}))
+    tmp = path.with_suffix(".tmp")
+    tmp.write_bytes(encode(manifest))
+    check_time()
+    tmp.replace(path)
