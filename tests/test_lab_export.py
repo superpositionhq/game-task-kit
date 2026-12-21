@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import shutil
 import stat
+import subprocess
 import sys
 import tempfile
 import tomllib
@@ -74,6 +75,44 @@ class Export(unittest.TestCase):
         findings = []
         audit_package.check_launcher(self.root, findings)
         self.assertEqual(findings, [])
+
+    def test_legacy_deterministic_without_sol(self):
+        (self.root / "tests/grader/sol_items.json").unlink()
+        files = self.build()
+        self.assertNotIn("tests/grader/sol_items.json", files)
+        self.assertEqual(files["tests/test.bat"], (self.root / "tests/test.bat").read_bytes())
+
+    def test_frozen_cli(self):
+        manifest = self.root / "task.toml"
+        manifest.write_bytes(manifest.read_bytes().replace(b"5.8.2", b"5.8"))
+        self.start.write_text('{"FileVersion":3,"EngineAssociation":"5.8"}')
+        (self.root / "tests/grader/sol_items.json").unlink()
+        (self.root / "tests/grader/grade.py").write_bytes(b"\xef\xbb\xbf# frozen\r\n")
+        (self.root / "instruction.md").write_bytes(b"Keep whitespace.  \r\n")
+        (self.root / "solution/.config").write_bytes(b"\x00fixture")
+        before = {p.relative_to(self.root).as_posix(): p.read_bytes()
+                  for p in self.root.rglob("*") if p.is_file()}
+        with self.assertRaisesRegex(ValueError, "concrete"):
+            self.build(preserve_grader=True)
+        with self.assertRaisesRegex(ValueError, "engine mismatch"):
+            self.build(ue_version="5.9.1", preserve_grader=True)
+        subprocess.run([sys.executable, str(KIT / "export_lab_package.py"), str(self.root), str(self.out),
+                        "--ue-version", "5.8.4", "--preserve-grader"], check=True)
+        with zipfile.ZipFile(self.out) as z:
+            files = {k.removeprefix("sample/"): z.read(k) for k in z.namelist()}
+        def protected(tree):
+            return {k: v for k, v in tree.items() if k == "instruction.md" or
+                    k.startswith(("tests/", "environment/inputs/", "solution/"))}
+        self.assertEqual(protected(files), protected(before))
+        self.assertEqual(manifest.read_bytes(), before["task.toml"])
+        self.assertEqual(json.loads(files["evidence/buyer_metadata.json"])["ue_version"], "5.8")
+        runtime = tomllib.loads(files["task.toml"].decode())["metadata"]["game_runtime"]
+        self.assertEqual(runtime["engine_version"], "5.8.4")
+
+    def test_frozen_sol_launcher(self):
+        (self.root / "tests/grader/sol_items.json").write_text('["R01"]')
+        files = self.build(preserve_grader=True, sol_median_release=lab.SOL_MEDIAN_RELEASE)
+        self.assertEqual(files["tests/test.bat"], (self.root / "tests/test.bat").read_bytes())
 
     def test_approved_duration_and_external_mount(self):
         path = self.root / "task.toml"
