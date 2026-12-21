@@ -98,6 +98,22 @@ class Export(unittest.TestCase):
                     self.assertEqual(files[src.relative_to(self.root).as_posix()], src.read_bytes())
                 self.out.unlink()
 
+    def test_preserve_frozen_solver_tools_only(self):
+        source = tomllib.loads((self.root / "task.toml").read_text())
+        tools = [dict(name=n, transport="stdio", command=rf"C:\ProgramData\AgentRemotes\mcp\{n}\launch.cmd", args=[])
+                 for n in ("unreal", "node-repl")]
+        source["environment"]["mcp_servers"] = tools
+        with self.assertRaises(ValueError):
+            lab.manifest(source)
+        with self.assertWarnsRegex(UserWarning, "cannot execute"):
+            output = tomllib.loads(lab.manifest(source, preserve_grader=True))
+        self.assertEqual(output["environment"]["mcp_servers"], tools)
+        self.assertNotIn("mcp_servers", output["verifier"]["environment"])
+        for change in (dict(command="other"), dict(args=["unexpected"]), dict(env={"X": "1"})):
+            source["environment"]["mcp_servers"] = [tools[0] | change, tools[1]]
+            with self.assertRaisesRegex(ValueError, "MCP"):
+                lab.manifest(source, preserve_grader=True)
+
     def test_invalid_legacy_headers(self):
         source = lab.read(self.root / "task.toml")
         for version in ("1.8", "2.0.0"):
