@@ -11,11 +11,11 @@ import tomllib
 import unicodedata
 import zipfile
 
+from runner_preflight import OPTIONS, buyer_environment, check_environment_file, check_projects
 from template.tests.grader import score_inputs
 
 
 MAX_PACKAGE_BYTES = 10 << 30
-WINDOWS_UE5_MEMORY_MB = 56 * 1024
 
 
 def require(condition, message):
@@ -41,7 +41,7 @@ def buyer_metadata(source):
     meta = source["metadata"]
     for key in ("task_id", "task_version", "ue_version"):
         require(isinstance(meta[key], str), f"invalid metadata.{key}")
-    require(re.fullmatch(r"5\.\d+(?:\.\d+)?", meta["ue_version"]), "invalid metadata.ue_version")
+    require(re.fullmatch(r"5\.\d+(?:\.\d+)?", meta["ue_version"]), f"invalid metadata.ue_version. Options: {OPTIONS}")
     return meta
 
 
@@ -51,20 +51,11 @@ def manifest(source, research=None, bundle=None, ue_version=None):
     key, version = meta["task_id"], meta["task_version"]
     require(key.upper() != "FILL" and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}", key), "task_id")
     require(re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version), "task_version")
-    require(re.fullmatch(r"5\.\d+\.\d+", engine), "concrete UE5 patch required")
+    require(re.fullmatch(r"5\.\d+\.\d+", engine), f"concrete UE5 patch required. Options: {OPTIONS}")
     minutes = meta["expert_time_minutes"]
     require(type(minutes) in (int, float) and 0 < minutes <= 12_000, "expert_time_minutes")
-    require(meta["category"] == "unreal-engine", "expected unreal-engine")
     require(isinstance(meta["tags"], list) and all(isinstance(t, str) for t in meta["tags"]), "tags")
-    env = dict(os="windows", network_mode="no-network", gpus=1)
-    for field, cap in dict(cpus=16, memory_mb=WINDOWS_UE5_MEMORY_MB, storage_mb=300 * 1024).items():
-        value = source["environment"][field]
-        require(type(value) is int and value > 0, field)
-        # Legacy manifests report the g2-standard-16 host RAM. Reserve 8 GiB for Windows.
-        if field == "memory_mb" and value == 64 * 1024:
-            value = WINDOWS_UE5_MEMORY_MB
-        require(value <= cap, field)
-        env[field] = value
+    env = buyer_environment(source, ue_version)
     tables = {
         "": dict(schema_version="1.4", artifacts=source["artifacts"]),
         "metadata": dict(task_id=key, task_version=version, category="Software", tags=meta["tags"],
@@ -212,28 +203,6 @@ def vendored_bytes(path, name):
     return data
 
 
-def check_projects(files, configured, override):
-    engine = override if override is not None else configured
-    versions = (engine, engine.rsplit(".", 1)[0])
-    unbound = None
-    matching_solution = False
-    for name, path in files.values():
-        if not name.lower().endswith(".uproject"):
-            continue
-        project = json.loads(read(path))
-        association = project.get("EngineAssociation") if isinstance(project, dict) else None
-        if association == "" and name.rsplit("/", 1)[0] in (
-                "environment/inputs/assets/starter", "environment/inputs/project"):
-            unbound = name
-            continue
-        require(association in versions, f"engine mismatch {name}")
-        if name.startswith("solution/"):
-            matching_solution = True
-    if unbound:
-        require(override and matching_solution and configured.split(".")[:2] == engine.split(".")[:2],
-                f"unbound starter requires --ue-version and matching solution: {unbound}")
-
-
 SOL_MEDIAN_RELEASE = "7d7de6e6710ae2e53964d19a20449f8de913d26b"
 
 
@@ -261,6 +230,7 @@ def export(root, output, *, research=None, bundle=None, reference=None, sol_medi
             continue
         if rel not in ("instruction.md", "GDD.md") and not rel.startswith(("tests/", "environment/", "solution/", "evidence/")):
             continue
+        check_environment_file(rel, path)
         data = path
         if path.suffix.lower() in (".zip", ".7z", ".rar", ".tar", ".tgz", ".gz"):
             data = vendored_bytes(path, rel)
@@ -291,7 +261,7 @@ def export(root, output, *, research=None, bundle=None, reference=None, sol_medi
                 "update the kit launcher before exporting")
         files["tests/test.bat"] = ("tests/test.bat", launcher.replace(
             "setlocal", 'setlocal\nset "HARBOR_STAGE_C_BROKER=1"', 1))
-    check_projects(files, meta["ue_version"], ue_version)
+    check_projects(files.values(), meta["ue_version"], ue_version)
     add("evidence/buyer_metadata.json", json.dumps(meta, ensure_ascii=False, indent=2))
     version = meta["task_version"]
     for name in ("README.md", "evidence/README.md", "CHANGES.md"):

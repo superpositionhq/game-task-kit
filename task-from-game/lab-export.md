@@ -1,5 +1,28 @@
 # Lab Harbor 1.4 export
 
+## Baked game runners
+
+Lab selects the verified runner. Projects and tasks cannot choose an image. This kit's buyer
+launcher and grader target the first row only. The [runner matrix](runner_matrix.json) also
+lists the other Harbor game runners. A family such as `5.8.x` does not guarantee an arbitrary
+patch. Ask the Lab team to bake and verify a new version before authoring for it.
+
+| Engine | OS | Target | One GPU | CPUs | RAM (MiB) | Storage (MiB) |
+|---|---|---|---|---:|---:|---:|
+| UE 5.8.4 | Windows | PC | L4, T4 | 16 | 57,344 | 307,200 |
+| UE 5.8.x | Linux | PC | L4, T4, A100 | 8 | 32,768 | 204,800 |
+| Unity 6000.3.x | Linux | PC, Android | L4, T4, A100 | 8 | 32,768 | 204,800 |
+| Godot 4.7.x | Linux | PC, Android | L4, T4, A100 | 8 | 32,768 | 204,800 |
+| UE 5.8.4 | Linux | Android **pending, unavailable** | — | — | — | — |
+
+Set `gpus = 1` and optionally `gpu_types = ["l4", "t4"]` in `[environment]`. Place task
+files and small offline dependencies in `environment/inputs/`. Keep the engine, OS and
+toolchain unchanged. Do not request a custom `docker_image`, add setup scripts or depend
+on downloads. The historical scratch placeholder has no effect. The audit checks declarations
+and file layout. Verify actual tool availability on the baked runner before delivery.
+
+## Export
+
 Run the buyer audit on the authored directory as usual. Buyer headers 1.3, 1.8 and 2.0.0 share the required metadata, environment, agent and verifier fields. The export keeps the original task_version. Use a current kit launcher and grader, including the release Python runtime. With Python 3.11 or newer, run this from the kit directory.
 
 ```powershell

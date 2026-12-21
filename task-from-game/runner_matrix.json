@@ -1,0 +1,14 @@
+{
+  "lab_revision": "83afdfc417b40c8ef970c6db491332c4accd1927",
+  "hosts": {
+    "windows": {"gpu_types": ["l4", "t4"], "cpus": 16, "memory_mb": 57344, "storage_mb": 307200},
+    "linux": {"gpu_types": ["l4", "t4", "a100"], "cpus": 8, "memory_mb": 32768, "storage_mb": 204800}
+  },
+  "runners": [
+    {"profile": "ue5", "os": "windows", "version": "5.8.4", "targets": ["pc"], "family": "sandbox-windows-terminal-ue58", "status": "ready"},
+    {"profile": "ue5", "os": "linux", "version": "5.8.x", "targets": ["pc"], "family": "sandbox-linux-ue58", "status": "ready"},
+    {"profile": "unity", "os": "linux", "version": "6000.3.x", "targets": ["pc", "android"], "family": "sandbox-linux-terminal-unity-l4", "status": "ready"},
+    {"profile": "godot", "os": "linux", "version": "4.7.x", "targets": ["pc", "android"], "family": "sandbox-linux-terminal-godot-l4", "status": "ready"},
+    {"profile": "ue5", "os": "linux", "version": "5.8.4", "targets": ["android"], "status": "pending"}
+  ]
+}

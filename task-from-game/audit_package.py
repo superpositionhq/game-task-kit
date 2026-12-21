@@ -34,6 +34,8 @@ import tomllib
 from urllib.parse import unquote
 import zlib
 
+from runner_preflight import buyer_environment, check_environment_file, check_projects
+
 # Bundled third-party / starter trees inside tests/ that are not authored grader code.
 _EXCLUDED_GRADER_PREFIXES = (
     "tests/python/lib/",
@@ -1044,6 +1046,14 @@ def _check_task_toml(root: Path, files: list[tuple[str, Path]], findings: list[F
     if not isinstance(meta, dict):
         findings.append(Finding("packaging", "missing_metadata", "error", "task.toml", "Missing [metadata] table"))
         return data
+
+    try:
+        buyer_environment(data)
+        check_projects(files, meta["ue_version"], None)
+        for rel, path in files:
+            check_environment_file(rel, path)
+    except ValueError as exc:
+        findings.append(Finding("packaging", "unsupported_runner", "error", "task.toml", str(exc)))
 
     for key in _REQUIRED_TOML_META:
         val = meta.get(key)

@@ -16,6 +16,8 @@ Turn a finished Unreal Engine game into a task that tests how well an AI model c
 
 Your agent does the rest and asks when it needs you. You need a Windows 11 PC with an NVIDIA graphics card, Unreal Engine 5.8, and a ChatGPT plan with Codex. For the last test you also need Claude Code; the kit finds it, or helps you install it.
 
+For Harbor, target the [verified game runners and resource limits](task-from-game/lab-export.md#baked-game-runners). This kit targets Windows PC with Unreal Engine 5.8.4.
+
 **This is an early version.** If something breaks, tell us what you were doing and what it said.
 
 ## For the agent
