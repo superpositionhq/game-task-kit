@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import shutil
 import stat
+import subprocess
 import sys
 import tempfile
 import tomllib
@@ -74,6 +75,107 @@ class Export(unittest.TestCase):
         findings = []
         audit_package.check_launcher(self.root, findings)
         self.assertEqual(findings, [])
+
+    def test_legacy_deterministic_without_sol(self):
+        (self.root / "tests/grader/sol_items.json").unlink()
+        files = self.build()
+        self.assertNotIn("tests/grader/sol_items.json", files)
+        self.assertEqual(files["tests/test.bat"], (self.root / "tests/test.bat").read_bytes())
+
+    def test_exported_deterministic_grader(self):
+        grader = self.root / "tests/grader"
+        selection = grader / "sol_items.json"
+        rubric = self.root / "tests/rubric.json"
+        rubric.write_bytes(rubric.read_bytes().replace(b"FILL", b"Example"))
+        ordered = [grader / "checks.py", grader / "probes.py", rubric, selection,
+                   grader / "visual_judge.py", grader / "sol_client.py", grader / "sol_policy.json"]
+
+        def expected_mark():
+            hashes = [hashlib.sha256(p.read_bytes()).hexdigest() for p in ordered if p != selection or p.exists()]
+            return hashlib.sha256(json.dumps(hashes).encode()).hexdigest()[:16]
+
+        present = expected_mark()
+        self.assertEqual(lab.score_mark(self.root), present)
+        selection.unlink()
+        absent = expected_mark()
+        self.assertNotEqual(present, absent)
+        for frozen in (False, True):
+            with self.subTest(frozen=frozen):
+                out = self.work / f"export-{frozen}.zip"
+                lab.export(self.root, out, preserve_grader=frozen)
+                folder = self.work / out.stem
+                with zipfile.ZipFile(out) as archive:
+                    archive.extractall(folder)
+                task = folder / "sample"
+                if frozen:
+                    self.assertEqual((task / "tests/grader/grade.py").read_bytes(), (grader / "grade.py").read_bytes())
+                subprocess.run([sys.executable, "-I", "-B", "-c", """
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path("tests/grader").resolve()))
+import grade
+items = grade.load_rubric()
+assert grade.judge_budget(items) == set()
+grade.ARTIFACTS = Path("artifacts")
+grade.REWARD = Path("logs/reward.json")
+grade.finish(0, [], "offline unit test")
+"""], cwd=task, check=True)
+                self.assertEqual(json.loads((task / "artifacts/score.json").read_bytes())["mark"], absent)
+                self.assertFalse((task / "tests/grader/sol_items.json").exists())
+
+    def test_deterministic_reference(self):
+        (self.root / "tests/grader/sol_items.json").unlink()
+        ref = self.unit_reference()
+        original = (ref / "score.json").read_bytes()
+        files = self.build(reference=ref, preserve_grader=True)
+        self.assertEqual(files["evidence/records/reference/score.json"], original)
+        self.assertEqual((ref / "score.json").read_bytes(), original)
+
+    def test_missing_selection_cannot_reuse_or_guess_a_mark(self):
+        ref = self.unit_reference()
+        original = (ref / "score.json").read_bytes()
+        grader = self.root / "tests/grader"
+        (grader / "sol_items.json").unlink()
+        for frozen in (False, True):
+            with self.assertRaisesRegex(ValueError, "mismatched reference score mark"):
+                self.build(reference=ref, preserve_grader=frozen)
+        (grader / "probes.py").unlink()
+        with self.assertRaisesRegex(ValueError, "cannot verify reference score mark.*probes.py"):
+            self.build(reference=ref)
+        self.assertFalse(self.out.exists())
+        self.assertEqual((ref / "score.json").read_bytes(), original)
+
+    def test_frozen_cli(self):
+        manifest = self.root / "task.toml"
+        manifest.write_bytes(manifest.read_bytes().replace(b"5.8.2", b"5.8"))
+        self.start.write_text('{"FileVersion":3,"EngineAssociation":"5.8"}')
+        (self.root / "tests/grader/sol_items.json").unlink()
+        (self.root / "tests/grader/grade.py").write_bytes(b"\xef\xbb\xbf# frozen\r\n")
+        (self.root / "instruction.md").write_bytes(b"Keep whitespace.  \r\n")
+        (self.root / "solution/.config").write_bytes(b"\x00fixture")
+        before = {p.relative_to(self.root).as_posix(): p.read_bytes()
+                  for p in self.root.rglob("*") if p.is_file()}
+        with self.assertRaisesRegex(ValueError, "concrete"):
+            self.build(preserve_grader=True)
+        with self.assertRaisesRegex(ValueError, "engine mismatch"):
+            self.build(ue_version="5.9.1", preserve_grader=True)
+        subprocess.run([sys.executable, str(KIT / "export_lab_package.py"), str(self.root), str(self.out),
+                        "--ue-version", "5.8.4", "--preserve-grader"], check=True)
+        with zipfile.ZipFile(self.out) as z:
+            files = {k.removeprefix("sample/"): z.read(k) for k in z.namelist()}
+        def protected(tree):
+            return {k: v for k, v in tree.items() if k == "instruction.md" or
+                    k.startswith(("tests/", "environment/inputs/", "solution/"))}
+        self.assertEqual(protected(files), protected(before))
+        self.assertEqual(manifest.read_bytes(), before["task.toml"])
+        self.assertEqual(json.loads(files["evidence/buyer_metadata.json"])["ue_version"], "5.8")
+        runtime = tomllib.loads(files["task.toml"].decode())["metadata"]["game_runtime"]
+        self.assertEqual(runtime["engine_version"], "5.8.4")
+
+    def test_frozen_sol_launcher(self):
+        (self.root / "tests/grader/sol_items.json").write_text('["R01"]')
+        files = self.build(preserve_grader=True, sol_median_release=lab.SOL_MEDIAN_RELEASE)
+        self.assertEqual(files["tests/test.bat"], (self.root / "tests/test.bat").read_bytes())
 
     def test_approved_duration_and_external_mount(self):
         path = self.root / "task.toml"

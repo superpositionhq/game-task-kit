@@ -1,6 +1,5 @@
 """Export an authored buyer directory as a separate Lab Harbor 1.4 task (Python 3.11+)."""
 import argparse
-import hashlib
 import json
 from pathlib import Path
 import re
@@ -10,6 +9,8 @@ import tempfile
 import tomllib
 import unicodedata
 import zipfile
+
+from template.tests.grader import score_inputs
 
 
 def require(condition, message):
@@ -70,13 +71,11 @@ def read(path):
 
 
 def score_mark(root):
-    """Mirror grade.score_mark without importing or executing the authored package."""
-    grader = root / "tests/grader"
-    inputs = [grader / "checks.py", grader / "probes.py", root / "tests/rubric.json",
-              grader / "sol_items.json", grader / "visual_judge.py", grader / "sol_client.py",
-              grader / "sol_policy.json"]
-    hashes = [hashlib.sha256(p.read_bytes()).hexdigest() for p in inputs]
-    return hashlib.sha256(json.dumps(hashes).encode()).hexdigest()[:16]
+    """Read authored inputs as data only, using the kit's trusted implementation."""
+    try:
+        return score_inputs.score_mark(root / "tests")
+    except OSError as exc:
+        raise ValueError(f"cannot verify reference score mark: {exc}") from exc
 
 
 def check_path(name):
@@ -118,7 +117,7 @@ def reference_files(folder, meta, rubric, root):
     status, score, reward = [json.loads(read(records[k + ".json"])) for k in ("status", "score", "reward")]
     require(score.get("task_id") == meta["task_id"], "reference task")
     require(score.get("task_version") == version, "reference version")
-    require(score.get("mark") == score_mark(root), "reference score mark")
+    require(score.get("mark") == score_mark(root), "missing or mismatched reference score mark")
     require(status["status"] in ("scored", "finished", "completed") and not status.get("unfinished_stages"),
             "unfinished reference")
     elapsed = status["elapsed_s"]
@@ -146,14 +145,16 @@ def reference_files(folder, meta, rubric, root):
         if penalty:
             row["occurrence"] = row["level"]
             row["satisfaction"] = 1 - row["level"]
-    records["score.json"] = json.dumps(score, ensure_ascii=False, allow_nan=False)
+    if (root / "tests/grader/sol_items.json").exists():
+        records["score.json"] = json.dumps(score, ensure_ascii=False, allow_nan=False)
     return records
 
 
 SOL_MEDIAN_RELEASE = "7d7de6e6710ae2e53964d19a20449f8de913d26b"
 
 
-def export(root, output, *, research=None, bundle=None, reference=None, sol_median_release=None):
+def export(root, output, *, research=None, bundle=None, reference=None, sol_median_release=None,
+           ue_version=None, preserve_grader=False):
     check_link(Path(root))
     root, output = Path(root).resolve(), Path(output).resolve()
     require(not output.is_relative_to(root) and not output.exists(), "choose a new ZIP outside buyer package")
@@ -165,34 +166,44 @@ def export(root, output, *, research=None, bundle=None, reference=None, sol_medi
 
     for path in walk(root):
         rel = path.relative_to(root).as_posix()
-        if not path.is_file() or any(p.startswith(".") or p == "__pycache__" for p in path.relative_to(root).parts):
+        frozen = preserve_grader and rel.startswith(("tests/", "environment/inputs/", "solution/"))
+        if not path.is_file():
+            continue
+        if not frozen and any(p.startswith(".") or p == "__pycache__" for p in path.relative_to(root).parts):
             continue
         if rel in ("task.toml", "tests/grader/grade.py", "README.md", "evidence/README.md", "CHANGES.md"):
             continue
-        if path.name == "PUT-HERE.txt" or rel.startswith("evidence/records/reference/"):
+        if (not frozen and path.name == "PUT-HERE.txt") or rel.startswith("evidence/records/reference/"):
             continue
         if rel not in ("instruction.md", "GDD.md") and not rel.startswith(("tests/", "environment/", "solution/", "evidence/")):
             continue
         require(path.suffix.lower() not in (".zip", ".7z", ".rar", ".tar", ".tgz", ".gz")
                 or re.fullmatch(r"tests/python/python[0-9]+\.zip", rel), f"remove nested archive {rel}")
-        if bundle and rel.startswith("environment/" + bundle[1].removeprefix("/workspace/") + "/"):
+        if not frozen and bundle and rel.startswith("environment/" + bundle[1].removeprefix("/workspace/") + "/"):
             continue
         require("runs" not in [part.lower() for part in path.relative_to(root).parts], f"private runs in {rel}")
-        if path.suffix.lower() != ".pyc":
-            add("environment/inputs/assets/GDD.md" if rel == "GDD.md" else rel, path)
+        if rel == "GDD.md":
+            rel = "evidence/GDD.md" if preserve_grader else "environment/inputs/assets/GDD.md"
+        if frozen or path.suffix.lower() != ".pyc":
+            add(rel, path)
     for name in ("instruction.md", "tests/test.bat", "tests/rubric.json"):
         require(name in files, f"missing {name}")
     source = tomllib.loads(read(root / "task.toml"))
     meta = source["metadata"]
+    if ue_version is not None:
+        source = dict(source, metadata=dict(meta, ue_version=ue_version))
     add("task.toml", manifest(source, research, bundle))
+    engine_version = source["metadata"]["ue_version"]
     if bundle:
         prefix = "environment/" + bundle[1].removeprefix("/workspace/").casefold()
         require(not any(k == prefix or k.startswith(prefix + "/") for k in files), "bundle overlaps inline files")
-    sol_ids = json.loads(read(root / "tests/grader/sol_items.json"))
+    sol_path = root / "tests/grader/sol_items.json"
+    sol_ids = json.loads(read(sol_path)) if sol_path.exists() else []
     require(isinstance(sol_ids, list), "invalid sol_items.json")
     if sol_ids:
         require(sol_median_release == SOL_MEDIAN_RELEASE,
                 f"Sol requires --sol-median-release {SOL_MEDIAN_RELEASE} with verified signed sol_median support")
+    if sol_ids and not preserve_grader:
         launcher = read(root / "tests/test.bat")
         require("HARBOR_JUDGE_REQUESTS_PATH" in launcher and "setlocal" in launcher,
                 "update the kit launcher before exporting")
@@ -201,7 +212,7 @@ def export(root, output, *, research=None, bundle=None, reference=None, sol_medi
     for name, path in files.values():
         if name.lower().endswith(".uproject"):
             engine = json.loads(read(path))["EngineAssociation"]
-            require(engine in (meta["ue_version"], meta["ue_version"].rsplit(".", 1)[0]), f"engine mismatch {name}")
+            require(engine in (engine_version, engine_version.rsplit(".", 1)[0]), f"engine mismatch {name}")
     add("evidence/buyer_metadata.json", json.dumps(meta, ensure_ascii=False, indent=2))
     version = meta["task_version"]
     for name in ("README.md", "evidence/README.md", "CHANGES.md"):
@@ -220,11 +231,11 @@ def export(root, output, *, research=None, bundle=None, reference=None, sol_medi
     grade = read(root / "tests/grader/grade.py")
     matches = re.findall(r"(?m)^GRADER_VERSION\s*=\s*(.+)$", grade)
     require(all(s.strip("\"' ") == version for s in matches), "conflicting GRADER_VERSION")
-    if not matches:
+    if not preserve_grader and not matches:
         marker = 'if __name__ == "__main__":'
         code, guard, tail = grade.partition(marker)
         grade = code + f'\nGRADER_VERSION = "{version}"\n\n' + guard + tail
-    add("tests/grader/grade.py", grade)
+    add("tests/grader/grade.py", root / "tests/grader/grade.py" if preserve_grader else grade)
     rubric = json.loads(read(root / "tests/rubric.json"))
     indexed = {row["id"]: row for row in rubric}
     require(len(indexed) == len(rubric) and indexed, "rubric ids")
@@ -266,6 +277,9 @@ if __name__ == "__main__":
     parser.add_argument("--research", nargs=2, metavar=("APPROVED_ID", "REVISION"))
     parser.add_argument("--bundle", nargs=2, metavar=("SHA256", "MOUNT_PATH"))
     parser.add_argument("--reference", type=Path)
+    parser.add_argument("--ue-version", metavar="PATCH", help="Concrete UE5 patch for Lab, e.g. 5.8.4")
+    parser.add_argument("--preserve-grader", action="store_true",
+                        help="Copy frozen instructions, tests, inputs and solution without rewriting them.")
     parser.add_argument("--sol-median-release", choices=[SOL_MEDIAN_RELEASE],
                         help="Required for Sol tasks. Confirm target Lab runs the tested signed sol_median release.")
     try:
