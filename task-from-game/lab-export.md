@@ -1,0 +1,23 @@
+# Lab Harbor 1.4 export
+
+Run the buyer audit on the authored 1.3 directory as usual. Use a current kit launcher and grader, including the release Python runtime. With Python 3.11 or newer, run this from the kit directory.
+
+```powershell
+python export_lab_package.py package task-lab.zip
+```
+
+All ZIP entries sit inside one folder named for the validated task ID. Lab strips this folder at intake. Instructions and the rubric are copied unchanged. Buyer metadata is retained in evidence/buyer_metadata.json. Keep private runs and unrelated files outside the task tree. Review the exported contents before submission.
+
+* For limits over eight hours, including the template's twelve hours, append `--research APPROVED_ID REVISION`. The exporter preserves both limits. Lab checks the approval and project caps.
+* For an already prepared and verified starter bundle, append `--bundle SHA256 /workspace/inputs/assets/starter`. The corresponding subtree is omitted from the ZIP. Verify the bundle contents, mount and engine patch independently.
+* Supply a verified kit reference directory with `--reference DIRECTORY` or use evidence/records/reference inside the package. Provide the original score.json with task_id, task_version, score mark, descriptions, weights and measured levels, reward.json, status.json, versioned machine.txt and exit.txt. The grader records the identity when task.toml is present above tests. Leave unbound records out of the export and retain them privately. Never fill in missing receipt fields after a run. The exporter checks the mark against the authored scoring inputs and derives penalty occurrence and satisfaction from the measured levels. Keep the originals privately. Without records the ZIP is useful for diagnostics and will lack required evidence. Export cannot prove provenance.
+
+## Deferred Sol compatibility
+
+For a nonempty tests/grader/sol_items.json, verify the target runs Lab commit `7d7de6e6710ae2e53964d19a20449f8de913d26b` and run the broker integration checks below before export. Append `--sol-median-release 7d7de6e6710ae2e53964d19a20449f8de913d26b` to confirm that target. The offline exporter rejects omitted or unknown releases for Sol tasks. It cannot inspect a deployment. The broker must accept the calibrated ballot with a boolean sufficient field, a numeric or null level, and a reason. Older brokers may request a string option instead. There is no weighted_mean fallback.
+
+For Sol tasks the exported launcher enables `HARBOR_STAGE_C_BROKER=1`. The buyer launcher also accepts this flag or `HARBOR_JUDGE_REQUESTS_PATH` pointing to judge_requests.json in VERIFIER_LOGS. With neither set, normal SOL_RUNNER_CONFIG behavior continues. Pending status and a manifest mean that Stage C must still settle the score. Use a broker supporting sol_median and signed deterministic_weights. Check Lab format, UE5 QC and actual Windows execution separately.
+
+## Offline checks
+
+Run `python -m unittest discover -s tests` at the repository root. With Lab's formats and verifier-qc importable, set LAB_OFFLINE_CHECKS=1 for additional ZIP validation. With the pinned Lab backend on PYTHONPATH, set LAB_BROKER_CHECKS=1 to verify the dispatcher prompt and schema and replay both sufficient and insufficient ballots through settlement. The tests use in-memory storage and a simulated provider.

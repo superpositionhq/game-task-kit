@@ -15,7 +15,7 @@
   grade.py --check-assets       find assets the package uses but doesn't hold, and supplied ones that aren't listed
   grade.py --check-text         check public documents for evaluation disclosures (from the package folder)
 
-Exit 0: a score was written. Exit 2: the PC, Unreal or this checker failed; there is no score.
+Exit 0: a score was written or Stage C settlement is pending. Exit 2: the PC, Unreal or this checker failed; there is no score.
 """
 import argparse
 import functools
@@ -43,11 +43,12 @@ sys.path.insert(0, str(HERE))
 from desktop_guard import INTERRUPTED, NO_UDP, Interrupted
 import job_slots
 import visual_judge
+import sol_client
 import winbox
 
 PROJECT = Path(r"C:\workspace\exports\project")
-REWARD = Path(r"C:\logs\verifier\reward.json")
-ARTIFACTS = Path(r"C:\logs\artifacts")
+REWARD = Path(os.environ.get("VERIFIER_LOGS", r"C:\logs\verifier")) / "reward.json"
+ARTIFACTS = Path(os.environ.get("GRADER_ARTIFACTS", r"C:\logs\artifacts"))
 BUILT = {"Binaries", "Intermediate", "Saved", "DerivedDataCache", ".git", ".vs"}
 
 DEFAULT_LIMIT_S = 300 * 60
@@ -819,7 +820,7 @@ def check_coverage(ids, checks):
         raise CheckerError("CHECKS coverage: " + "; ".join(issues))
 
 
-def score(items, checks, folder, quick=False):
+def score(items, checks, folder, quick=False, *, pending=None):
     """Every item's level from the saved plays. A check that breaks is the checker's fault, never a lost point."""
     names = [p["name"] for p in chosen(checks, quick)]
     saved = {p.parent.name: p.parent for p in (Path(folder) / "plays").glob("*/play.json")}
@@ -841,13 +842,24 @@ def score(items, checks, folder, quick=False):
             level, why = visual_judge.run_check(item, check, plays, judged)
         except Exception:
             raise CheckerError(f"{item['id']}: the check itself broke:\n{traceback.format_exc()}") from None
+        if isinstance(level, sol_client.Pending):
+            if pending is None or item["id"] not in judged:
+                raise CheckerError("Stage C requires a formal declared check")
+            pending.append(level)
+            continue
         allowed = {0, 1} if item["type"] == "binary" else LEVELS
         if level not in allowed:
             raise CheckerError(f"{item['id']}: level {level!r} is not one of {sorted(allowed)}")
         levels[item["id"]] = level
         rows.append({"id": item["id"], "weight": item["weight"], "level": level, "why": why,
                      "description": item["description"]})
+        if item["weight"] < 0:
+            rows[-1].update(occurrence=level, satisfaction=1 - level)
         say(f"{item['id']} weight {item['weight']:>3} level {level}: {why}")
+    if pending:
+        if {p.question["question_id"] for p in pending} != judged:
+            raise CheckerError("Incomplete Stage C questions")
+        return None, rows
     return total(items, levels), rows
 
 
@@ -855,9 +867,16 @@ def finish(reward, rows, reason="", quick=False):
     if not (isinstance(reward, (int, float)) and math.isfinite(reward) and 0 <= reward <= 1):
         raise CheckerError(f"the score {reward!r} is not from 0 to 1")
     ARTIFACTS.mkdir(parents=True, exist_ok=True)
-    (ARTIFACTS / ("quick.json" if quick else "score.json")).write_text(json.dumps({"score": reward, "reason": reason,
-                                                                                        "mark": score_mark(), "items": rows}, indent=1,
-                                                     ensure_ascii=False), encoding="utf-8")
+    record = dict(score=reward, reason=reason, mark=score_mark(), items=rows)
+    manifest = TESTS.parent / "task.toml"
+    if manifest.is_file() and not quick:
+        import tomllib
+        meta = tomllib.loads(manifest.read_text(encoding="utf-8-sig")).get("metadata", {})
+        for key in ("task_id", "task_version"):
+            if key in meta:
+                record[key] = meta[key]
+    (ARTIFACTS / ("quick.json" if quick else "score.json")).write_text(
+        json.dumps(record, indent=1, ensure_ascii=False), encoding="utf-8")
     if not quick:
         REWARD.parent.mkdir(parents=True, exist_ok=True)
         REWARD.write_text(json.dumps({"reward": reward}), encoding="utf-8")
@@ -895,7 +914,12 @@ def grade(items, checks, quick):
         winbox.prepare_packaged_root(exe)
     play_all(exe, checks, chosen(checks, quick), ARTIFACTS / "plays")
     CLOCK["done_stages"].add("plays")
-    reward, rows = score(items, checks, ARTIFACTS, quick)
+    pending = []
+    reward, rows = score(items, checks, ARTIFACTS, quick, pending=None if quick else pending)
+    if pending:
+        write_status("pending", unfinished_stages=["score"])
+        sol_client.publish(sol_client.broker_path(), rows, pending, check_time=time_left)
+        return
     CLOCK["done_stages"].add("score")
     finish(reward, rows, quick=quick)
     say(f"built, played and scored in {(time.monotonic() - started) / 60:.0f} minutes")
@@ -1021,6 +1045,9 @@ def main():
             say(f"{len(checks.CHECKS)} pilot checks registered (execution still required)")
             return 0
         if formal_run:
+            path = sol_client.broker_path()
+            if path is not None:
+                path.unlink(missing_ok=True)
             for stale in (REWARD, REWARD.parent / "reward.txt", REWARD.parent / "status.json"):
                 if stale.exists():
                     stale.unlink()
