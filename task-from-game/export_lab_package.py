@@ -14,6 +14,10 @@ import zipfile
 from template.tests.grader import score_inputs
 
 
+MAX_PACKAGE_BYTES = 10 << 30
+WINDOWS_UE5_MEMORY_MB = 56 * 1024
+
+
 def require(condition, message):
     if not condition:
         raise ValueError(message)
@@ -49,13 +53,17 @@ def manifest(source, research=None, bundle=None, ue_version=None):
     require(re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version), "task_version")
     require(re.fullmatch(r"5\.\d+\.\d+", engine), "concrete UE5 patch required")
     minutes = meta["expert_time_minutes"]
-    require(type(minutes) in (int, float) and 0 < minutes <= 6000, "expert_time_minutes")
+    require(type(minutes) in (int, float) and 0 < minutes <= 12_000, "expert_time_minutes")
     require(meta["category"] == "unreal-engine", "expected unreal-engine")
     require(isinstance(meta["tags"], list) and all(isinstance(t, str) for t in meta["tags"]), "tags")
     env = dict(os="windows", network_mode="no-network", gpus=1)
-    for field, cap in dict(cpus=8, memory_mb=32768, storage_mb=65536).items():
+    for field, cap in dict(cpus=16, memory_mb=WINDOWS_UE5_MEMORY_MB, storage_mb=300 * 1024).items():
         value = source["environment"][field]
-        require(type(value) is int and 0 < value <= cap, field)
+        require(type(value) is int and value > 0, field)
+        # Legacy manifests report the g2-standard-16 host RAM. Reserve 8 GiB for Windows.
+        if field == "memory_mb" and value == 64 * 1024:
+            value = WINDOWS_UE5_MEMORY_MB
+        require(value <= cap, field)
         env[field] = value
     tables = {
         "": dict(schema_version="1.4", artifacts=source["artifacts"]),
@@ -326,7 +334,7 @@ def export(root, output, *, research=None, bundle=None, reference=None, sol_medi
                 if isinstance(data, str):
                     data = data.encode()
                 total += data.stat().st_size if isinstance(data, Path) else len(data)
-                require(total <= 5 << 30, "inline size exceeds 5 GiB")
+                require(total <= MAX_PACKAGE_BYTES, "inline size exceeds 10 GiB")
                 member = f"{meta['task_id']}/{name}"
                 check_path(member)
                 info = zipfile.ZipInfo(member)
@@ -339,7 +347,7 @@ def export(root, output, *, research=None, bundle=None, reference=None, sol_medi
                         shutil.copyfileobj(src, dst)
                 else:
                     archive.writestr(info, data)
-        require(tmp.stat().st_size <= 5 << 30, "ZIP exceeds 5 GiB")
+        require(tmp.stat().st_size <= MAX_PACKAGE_BYTES, "ZIP exceeds 10 GiB")
         tmp.replace(output)
 
 
