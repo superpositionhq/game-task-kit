@@ -82,6 +82,69 @@ class Export(unittest.TestCase):
         self.assertNotIn("tests/grader/sol_items.json", files)
         self.assertEqual(files["tests/test.bat"], (self.root / "tests/test.bat").read_bytes())
 
+    def test_exported_deterministic_grader(self):
+        grader = self.root / "tests/grader"
+        selection = grader / "sol_items.json"
+        rubric = self.root / "tests/rubric.json"
+        rubric.write_bytes(rubric.read_bytes().replace(b"FILL", b"Example"))
+        ordered = [grader / "checks.py", grader / "probes.py", rubric, selection,
+                   grader / "visual_judge.py", grader / "sol_client.py", grader / "sol_policy.json"]
+
+        def expected_mark():
+            hashes = [hashlib.sha256(p.read_bytes()).hexdigest() for p in ordered if p != selection or p.exists()]
+            return hashlib.sha256(json.dumps(hashes).encode()).hexdigest()[:16]
+
+        present = expected_mark()
+        self.assertEqual(lab.score_mark(self.root), present)
+        selection.unlink()
+        absent = expected_mark()
+        self.assertNotEqual(present, absent)
+        for frozen in (False, True):
+            with self.subTest(frozen=frozen):
+                out = self.work / f"export-{frozen}.zip"
+                lab.export(self.root, out, preserve_grader=frozen)
+                folder = self.work / out.stem
+                with zipfile.ZipFile(out) as archive:
+                    archive.extractall(folder)
+                task = folder / "sample"
+                if frozen:
+                    self.assertEqual((task / "tests/grader/grade.py").read_bytes(), (grader / "grade.py").read_bytes())
+                subprocess.run([sys.executable, "-I", "-B", "-c", """
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path("tests/grader").resolve()))
+import grade
+items = grade.load_rubric()
+assert grade.judge_budget(items) == set()
+grade.ARTIFACTS = Path("artifacts")
+grade.REWARD = Path("logs/reward.json")
+grade.finish(0, [], "offline unit test")
+"""], cwd=task, check=True)
+                self.assertEqual(json.loads((task / "artifacts/score.json").read_bytes())["mark"], absent)
+                self.assertFalse((task / "tests/grader/sol_items.json").exists())
+
+    def test_deterministic_reference(self):
+        (self.root / "tests/grader/sol_items.json").unlink()
+        ref = self.unit_reference()
+        original = (ref / "score.json").read_bytes()
+        files = self.build(reference=ref, preserve_grader=True)
+        self.assertEqual(files["evidence/records/reference/score.json"], original)
+        self.assertEqual((ref / "score.json").read_bytes(), original)
+
+    def test_missing_selection_cannot_reuse_or_guess_a_mark(self):
+        ref = self.unit_reference()
+        original = (ref / "score.json").read_bytes()
+        grader = self.root / "tests/grader"
+        (grader / "sol_items.json").unlink()
+        for frozen in (False, True):
+            with self.assertRaisesRegex(ValueError, "mismatched reference score mark"):
+                self.build(reference=ref, preserve_grader=frozen)
+        (grader / "probes.py").unlink()
+        with self.assertRaisesRegex(ValueError, "cannot verify reference score mark.*probes.py"):
+            self.build(reference=ref)
+        self.assertFalse(self.out.exists())
+        self.assertEqual((ref / "score.json").read_bytes(), original)
+
     def test_frozen_cli(self):
         manifest = self.root / "task.toml"
         manifest.write_bytes(manifest.read_bytes().replace(b"5.8.2", b"5.8"))

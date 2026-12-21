@@ -44,6 +44,7 @@ from desktop_guard import INTERRUPTED, NO_UDP, Interrupted
 import job_slots
 import visual_judge
 import sol_client
+import score_inputs
 import winbox
 
 PROJECT = Path(r"C:\workspace\exports\project")
@@ -196,7 +197,16 @@ def rubric_faults(items):
 
 def judge_budget(items):
     try:
-        ids, summary = visual_judge.budget(items, HERE / "sol_items.json")
+        selection = HERE / "sol_items.json"
+        try:
+            ids, summary = visual_judge.budget(items, selection)
+        except FileNotFoundError:
+            if selection.is_symlink() or selection.exists():
+                raise
+            positive = sum(max(0, item["weight"]) for item in items)
+            if positive <= 0:
+                raise ValueError("no positive points")
+            ids, summary = set(), f"LLM judge weight 0/{positive} positive points (no Sol selection)"
     except (ValueError, OSError, KeyError, TypeError) as exc:
         raise CheckerError(f"Sol budget: {exc}") from None
     say(summary)
@@ -495,9 +505,7 @@ def fill(args, folder):
 
 def score_mark():
     """What a score depends on, beside the plays."""
-    return mark([hashlib.sha256(p.read_bytes()).hexdigest()
-                 for p in (HERE / "checks.py", HERE / "probes.py", TESTS / "rubric.json",
-                           HERE / "sol_items.json", HERE / "visual_judge.py", HERE / "sol_client.py", HERE / "sol_policy.json")])
+    return score_inputs.score_mark(TESTS)
 
 
 def package_marks():

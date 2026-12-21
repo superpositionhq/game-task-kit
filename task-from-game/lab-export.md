@@ -18,6 +18,8 @@ Use `python export_lab_package.py package task-lab.zip --ue-version 5.8.4 --pres
 
 Preservation keeps instruction.md, tests/, environment/inputs/ and solution/ byte-identical. A root GDD moves to evidence/ and an overlapping starter bundle is rejected. No grader version or broker activation is injected. Check historical version evidence, runner configuration and project limits separately. The package instruction alone cannot establish what an earlier solver received.
 
+The current grader treats a missing `tests/grader/sol_items.json` as an empty selection. For reference validation, the score mark omits only that file’s digest when absent, following calibration order. An explicit empty list still contributes the hash of its exact bytes. Removing the file invalidates a mark computed with it present. Missing required inputs and unknown historical marks fail validation. The exporter never upgrades a frozen grader, so check that an older grader supports its own file layout.
+
 ## Deferred Sol compatibility
 
 For a nonempty tests/grader/sol_items.json, verify the target runs Lab commit `7d7de6e6710ae2e53964d19a20449f8de913d26b` and run the broker integration checks below before export. Append `--sol-median-release 7d7de6e6710ae2e53964d19a20449f8de913d26b` to confirm that target. The offline exporter rejects omitted or unknown releases for Sol tasks. It cannot inspect a deployment. The broker must accept the calibrated ballot with a boolean sufficient field, a numeric or null level, and a reason. Older brokers may request a string option instead. There is no weighted_mean fallback.

@@ -1,6 +1,5 @@
 """Export an authored buyer directory as a separate Lab Harbor 1.4 task (Python 3.11+)."""
 import argparse
-import hashlib
 import json
 from pathlib import Path
 import re
@@ -10,6 +9,8 @@ import tempfile
 import tomllib
 import unicodedata
 import zipfile
+
+from template.tests.grader import score_inputs
 
 
 def require(condition, message):
@@ -70,13 +71,11 @@ def read(path):
 
 
 def score_mark(root):
-    """Mirror grade.score_mark without importing or executing the authored package."""
-    grader = root / "tests/grader"
-    inputs = [grader / "checks.py", grader / "probes.py", root / "tests/rubric.json",
-              grader / "sol_items.json", grader / "visual_judge.py", grader / "sol_client.py",
-              grader / "sol_policy.json"]
-    hashes = [hashlib.sha256(p.read_bytes()).hexdigest() for p in inputs]
-    return hashlib.sha256(json.dumps(hashes).encode()).hexdigest()[:16]
+    """Read authored inputs as data only, using the kit's trusted implementation."""
+    try:
+        return score_inputs.score_mark(root / "tests")
+    except OSError as exc:
+        raise ValueError(f"cannot verify reference score mark: {exc}") from exc
 
 
 def check_path(name):
@@ -118,7 +117,7 @@ def reference_files(folder, meta, rubric, root):
     status, score, reward = [json.loads(read(records[k + ".json"])) for k in ("status", "score", "reward")]
     require(score.get("task_id") == meta["task_id"], "reference task")
     require(score.get("task_version") == version, "reference version")
-    require(score.get("mark") == score_mark(root), "reference score mark")
+    require(score.get("mark") == score_mark(root), "missing or mismatched reference score mark")
     require(status["status"] in ("scored", "finished", "completed") and not status.get("unfinished_stages"),
             "unfinished reference")
     elapsed = status["elapsed_s"]
@@ -146,7 +145,8 @@ def reference_files(folder, meta, rubric, root):
         if penalty:
             row["occurrence"] = row["level"]
             row["satisfaction"] = 1 - row["level"]
-    records["score.json"] = json.dumps(score, ensure_ascii=False, allow_nan=False)
+    if (root / "tests/grader/sol_items.json").exists():
+        records["score.json"] = json.dumps(score, ensure_ascii=False, allow_nan=False)
     return records
 
 

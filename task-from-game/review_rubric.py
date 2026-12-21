@@ -33,7 +33,7 @@ def review(task, draft=False):
     context = t3_review.inspect(task, draft, issues)
     manifest = source.parent / "grader/sol_items.json"
     judged = set()
-    if manifest.exists() or (source.parent / "grader/visual_judge.py").exists():
+    if manifest.exists() or manifest.is_symlink():
         try:
             judged, summary = budget(rows, manifest)
             if __name__ == "__main__":
