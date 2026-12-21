@@ -45,7 +45,7 @@ def buyer_metadata(source):
     return meta
 
 
-def manifest(source, research=None, bundle=None, ue_version=None):
+def manifest(source, research=None, bundle=None, ue_version=None, *, preserve_grader=False):
     meta = buyer_metadata(source)
     engine = meta["ue_version"] if ue_version is None else ue_version
     key, version = meta["task_id"], meta["task_version"]
@@ -55,7 +55,7 @@ def manifest(source, research=None, bundle=None, ue_version=None):
     minutes = meta["expert_time_minutes"]
     require(type(minutes) in (int, float) and 0 < minutes <= 12_000, "expert_time_minutes")
     require(isinstance(meta["tags"], list) and all(isinstance(t, str) for t in meta["tags"]), "tags")
-    env = buyer_environment(source, ue_version)
+    env = buyer_environment(source, ue_version, preserve_grader=preserve_grader)
     tables = {
         "": dict(schema_version="1.4", artifacts=source["artifacts"]),
         "metadata": dict(task_id=key, task_version=version, category="Software", tags=meta["tags"],
@@ -244,7 +244,7 @@ def export(root, output, *, research=None, bundle=None, reference=None, sol_medi
     for name in ("instruction.md", "tests/test.bat", "tests/rubric.json"):
         require(name in files, f"missing {name}")
     source = tomllib.loads(read(root / "task.toml"))
-    add("task.toml", manifest(source, research, bundle, ue_version))
+    add("task.toml", manifest(source, research, bundle, ue_version, preserve_grader=preserve_grader))
     meta = source["metadata"]
     if bundle:
         prefix = "environment/" + bundle[1].removeprefix("/workspace/").casefold()

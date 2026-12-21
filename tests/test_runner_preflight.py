@@ -82,6 +82,28 @@ class Buyer(unittest.TestCase):
                 self.path.write_text(self.source.replace(original, replacement), encoding="utf8")
                 self.reject()
 
+    def test_host_ram_only_for_frozen_export(self):
+        original = self.source.replace("memory_mb = 32768", "memory_mb = 65536")
+        self.path.write_text(original, encoding="utf8")
+        self.assertIn("57344", str(self.findings()))
+        with self.assertRaisesRegex(ValueError, "memory_mb.*57344"):
+            export_lab_package.export(self.root, self.out)
+        export_lab_package.export(self.root, self.out, preserve_grader=True)
+        with zipfile.ZipFile(self.out) as archive:
+            task = tomllib.loads(archive.read("demo/task.toml").decode())
+            for role in (task, task["verifier"]):
+                self.assertEqual(role["environment"]["memory_mb"], 57344)
+        self.assertEqual(self.path.read_text(encoding="utf8"), original)
+
+    def test_nested_image_overrides(self):
+        for entry in ('docker_image = "custom"', 'jobs = [[{docker_image = "custom"}]]'):
+            with self.subTest(entry=entry):
+                self.path.write_text(self.source + '\n[[metadata.steps]]\n' + entry, encoding="utf8")
+                self.assertIn("docker_image", str(self.findings()))
+                for frozen in (False, True):
+                    with self.assertRaisesRegex(ValueError, "docker_image"):
+                        export_lab_package.export(self.root, self.out, preserve_grader=frozen)
+
     def test_conflicting_project(self):
         (self.root / "environment/inputs/Game.uproject").write_text('{"EngineAssociation": "5.9"}')
         self.reject()

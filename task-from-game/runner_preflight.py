@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 
+# Kit policy covers baked image capabilities, independent of Lab project overrides and live deployment.
 MATRIX = json.loads(Path(__file__).with_name("runner_matrix.json").read_text(encoding="utf-8"))
 OPTIONS = ", ".join(
     f"{r['profile']} {r['version']} {r['os']} {'/'.join(r['targets'])} ({r['status']})"
@@ -26,8 +27,6 @@ def runner_environment(profile, version, target, env):
         result["gpu_types"] = types
     for key in ("cpus", "memory_mb", "storage_mb"):
         value = env.get(key)
-        if os == "windows" and key == "memory_mb" and type(value) is int and value == 65536:
-            value = host[key]  # Legacy buyer manifests specify host RAM including the OS reserve.
         if type(value) is not int or not 1 <= value <= host[key]:
             raise ValueError(f"{os} {key} must be an integer from 1 to {host[key]}")
         result[key] = value
@@ -68,7 +67,7 @@ def check_projects(files, configured, override):
         raise ValueError(f"unbound starter requires --ue-version and matching solution: {unbound}")
 
 
-def buyer_environment(source, override=None):
+def buyer_environment(source, override=None, *, preserve_grader=False):
     """The buyer launcher and grader in this kit require Windows UE5."""
     meta = source["metadata"]
     env = source.get("environment")
@@ -89,6 +88,12 @@ def buyer_environment(source, override=None):
 
     # No image or setup control may be hidden in a nested table, including metadata.lab.
     def check_controls(table):
+        if isinstance(table, list):
+            for item in table:
+                check_controls(item)
+            return
+        if not isinstance(table, dict):
+            return
         for key, value in table.items():
             if key == "docker_image" and (table is env or table is other) and value == "scratch":
                 continue
@@ -96,8 +101,7 @@ def buyer_environment(source, override=None):
                         "required_tools", "toolchain", "packages", "setup_script", "dependencies"}
                     or key.endswith(("_image", "_image_family", "_image_override"))):
                 raise ValueError(f"{key} unavailable on baked runners. Options: {OPTIONS}")
-            if isinstance(value, dict):
-                check_controls(value)
+            check_controls(value)
 
     check_controls(source)
     for table in (source, meta, runtime, source.get("agent", {}), verifier, env, other):
@@ -118,7 +122,15 @@ def buyer_environment(source, override=None):
             raise ValueError(f"Unsupported environment keys {sorted(extra)}. Use gpus and gpu_types for GPU requests")
         if table.get("workdir", "/workspace") != "/workspace" or table.get("network_mode", "no-network") != "no-network":
             raise ValueError("Baked runners require /workspace and no-network")
-    result = runner_environment("ue5", version, "pc", {"os": "windows", **env})
-    if other and runner_environment("ue5", version, "pc", {"os": "windows", **env, **other}) != result:
+
+    def resolve(settings):
+        # Frozen buyers sometimes recorded nominal host RAM including the Windows reserve.
+        memory = settings.get("memory_mb")
+        if preserve_grader and type(memory) is int and memory == 65536:
+            settings["memory_mb"] = MATRIX["hosts"]["windows"]["memory_mb"]
+        return runner_environment("ue5", version, "pc", settings)
+
+    result = resolve({"os": "windows", **env})
+    if other and resolve({"os": "windows", **env, **other}) != result:
         raise ValueError("verifier.environment must match the shared buyer environment")
     return result

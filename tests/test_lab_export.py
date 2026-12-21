@@ -280,7 +280,7 @@ grade.finish(0, [], "offline unit test")
         source["metadata"]["expert_time_minutes"] = 7200
         env = source["environment"]
         env.update(cpus=16, memory_mb=65536, storage_mb=204800)
-        exported = tomllib.loads(lab.manifest(source))
+        exported = tomllib.loads(lab.manifest(source, preserve_grader=True))
         self.assertEqual(exported["metadata"]["expert_time_estimate_hours"], 120)
         for role in (exported["environment"], exported["verifier"]["environment"]):
             self.assertEqual((role["cpus"], role["memory_mb"], role["storage_mb"]), (16, 57344, 204800))
