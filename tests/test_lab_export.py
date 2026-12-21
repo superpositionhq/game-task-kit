@@ -372,6 +372,37 @@ grade.finish(0, [], "offline unit test")
             grade.finish(1, rows)
         return ref
 
+    def test_compact_reference_is_verified_without_rewriting(self):
+        folder = self.root / "evidence/reference"
+        folder.mkdir(parents=True, exist_ok=True)
+        path = folder / "score.json"
+        summary = folder / "summary.json"
+        base = dict(task_id="sample", task_version="1.0.0", reward=0.75)
+        path.write_text(json.dumps(base))
+        with self.assertRaisesRegex(ValueError, "incomplete compact"):
+            self.build()
+        for fields in (dict(task_id=None), dict(task_version="0.9.0"), dict(status="deadline"),
+                       dict(complete=False), dict(partial_score=.75, reward=None), dict(reward=None), {}):
+            path.write_text(json.dumps(base | fields))
+            summary.write_text(json.dumps(dict(score=.75, score_file_sha256=hashlib.sha256(path.read_bytes()).hexdigest())))
+            if fields:
+                with self.subTest(fields=fields), self.assertRaises(ValueError):
+                    self.build()
+        files = self.build(preserve_grader=True)
+        self.assertEqual(files["evidence/reference/score.json"], path.read_bytes())
+        self.assertFalse(any(name.startswith("evidence/records/") for name in files))
+        self.out.unlink()
+        path.write_bytes(path.read_bytes() + b" ")
+        with self.assertRaisesRegex(ValueError, "checksum"):
+            self.build()
+
+    def test_disagreeing_completion_is_not_final(self):
+        ref = self.unit_reference()
+        path = ref / "score.json"
+        path.write_text(json.dumps(json.loads(path.read_bytes()) | {"complete": False}))
+        with self.assertRaisesRegex(ValueError, "unfinished reference"):
+            self.build(reference=ref)
+
     def test_unbound_reference(self):
         ref = self.unit_reference()
         path = ref / "score.json"

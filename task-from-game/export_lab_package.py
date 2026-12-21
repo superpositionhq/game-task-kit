@@ -124,6 +124,42 @@ def walk(folder):
             yield path
 
 
+def require_finished(record):
+    require(isinstance(record, dict), "invalid reference record")
+    state = record.get("status", "scored")
+    if isinstance(state, dict):
+        require_finished(state)
+        state = state.get("status")
+    require(state in ("scored", "finished", "completed")
+            and not record.get("unfinished_stages") and not record.get("grader_errors")
+            and all(record.get(k, True) is True for k in ("finished", "complete", "final"))
+            and record.get("partial_score") is None, "unfinished reference")
+
+
+def check_compact(files, meta):
+    """Reject stale or partial evidence. Never fill in absent measured identities."""
+    pair = [files.get("evidence/reference/" + k + ".json") for k in ("score", "summary")]
+    if not any(pair):
+        return
+    require(all(pair), "incomplete compact reference")
+    raw = pair[0][1].read_bytes()
+    score, summary = json.loads(raw), json.loads(read(pair[1][1]))
+    for record in (score, summary):
+        require_finished(record)
+        for field in ("task_id", "task_version", "grader_version"):
+            expected = meta["task_version" if field == "grader_version" else field]
+            require(record.get(field, expected) == expected, "compact reference identity conflict")
+    require(all(score.get(k) == meta[k] for k in ("task_id", "task_version")), "unbound compact reference")
+    require(summary.get("score_file_sha256") == hashlib.sha256(raw).hexdigest(), "compact reference checksum")
+    total = score.get("reward", score.get("score"))
+    require(type(total) in (int, float) and 0 <= total <= 1, "invalid compact total")
+    for record in (score, summary):
+        require(any(k in record for k in ("score", "reward")), "missing compact total")
+        for k in ("score", "reward"):
+            require(type(record.get(k, total)) in (int, float) and record.get(k, total) == total,
+                    "conflicting compact total")
+
+
 def reference_files(folder, meta, rubric, root):
     """Only accept a complete, version-bound kit reference. Never synthesize missing results."""
     check_link(folder)
@@ -145,6 +181,7 @@ def reference_files(folder, meta, rubric, root):
     elapsed = status["elapsed_s"]
     require(type(elapsed) in (int, float) and 0 <= elapsed < float("inf"), "reference elapsed")
     for obj in (score, reward, status):
+        require_finished(obj)
         require(obj.get("task_id", meta["task_id"]) == meta["task_id"], "reference task")
         for field in ("task_version", "grader_version"):
             require(obj.get(field, version) == version, "reference version")
@@ -246,6 +283,7 @@ def export(root, output, *, research=None, bundle=None, reference=None, sol_medi
     source = tomllib.loads(read(root / "task.toml"))
     add("task.toml", manifest(source, research, bundle, ue_version, preserve_grader=preserve_grader))
     meta = source["metadata"]
+    check_compact(files, meta)
     if bundle:
         prefix = "environment/" + bundle[1].removeprefix("/workspace/").casefold()
         require(not any(k == prefix or k.startswith(prefix + "/") for k in files), "bundle overlaps inline files")
