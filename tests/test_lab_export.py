@@ -41,7 +41,7 @@ class Export(unittest.TestCase):
         (self.root / "runs.zip").write_bytes(b"private")
         self.start = self.root / "environment/inputs/assets/starter/UEGame.uproject"
         self.start.parent.mkdir(parents=True, exist_ok=True)
-        self.start.write_text('{"FileVersion":3,"EngineAssociation":"5.8.2"}')
+        self.start.write_text('{"FileVersion":3,"EngineAssociation":"5.8.4"}')
 
     def build(self, **kwargs):
         lab.export(self.root, self.out, **kwargs)
@@ -60,7 +60,7 @@ class Export(unittest.TestCase):
         self.assertNotIn("version", t)
         self.assertEqual(t["metadata"]["expert_time_estimate_hours"], 1.5)
         self.assertEqual(t["metadata"]["category"], "Software")
-        self.assertEqual(t["metadata"]["game_runtime"], dict(engine_version="5.8.2", target_platform="pc"))
+        self.assertEqual(t["metadata"]["game_runtime"], dict(engine_version="5.8.4", target_platform="pc"))
         self.assertEqual(t["verifier"]["environment_mode"], "separate")
         for env in (t["environment"], t["verifier"]["environment"]):
             self.assertEqual((env["os"], env["gpus"], env["network_mode"]), ("windows", 1, "no-network"))
@@ -89,7 +89,7 @@ class Export(unittest.TestCase):
                 if starter != self.start:
                     self.start.rename(starter)
                 path.write_bytes(original.replace(
-                    b'version = "1.3"', f'version = "{version}"'.encode()).replace(b"5.8.2", b"5.8"))
+                    b'version = "1.3"', f'version = "{version}"'.encode()).replace(b"5.8.4", b"5.8"))
                 files = self.build(ue_version="5.8.4", preserve_grader=True)
                 meta = tomllib.loads(files["task.toml"].decode())["metadata"]
                 self.assertEqual(meta["task_version"], "1.0.0")
@@ -125,7 +125,7 @@ class Export(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "engine mismatch"):
                 self.build(ue_version="5.8.4")
         solution.write_text('{"EngineAssociation":"5.9"}')
-        with self.assertRaisesRegex(ValueError, "unbound"):
+        with self.assertRaisesRegex(ValueError, "engine mismatch"):
             self.build(ue_version="5.9.1")
         solution.write_text('{"EngineAssociation":"5.8"}')
         with self.assertRaisesRegex(ValueError, "unbound"):
@@ -232,7 +232,7 @@ grade.finish(0, [], "offline unit test")
 
     def test_frozen_cli(self):
         manifest = self.root / "task.toml"
-        manifest.write_bytes(manifest.read_bytes().replace(b"5.8.2", b"5.8"))
+        manifest.write_bytes(manifest.read_bytes().replace(b"5.8.4", b"5.8"))
         self.start.write_text('{"FileVersion":3,"EngineAssociation":"5.8"}')
         (self.root / "tests/grader/sol_items.json").unlink()
         (self.root / "tests/grader/grade.py").write_bytes(b"\xef\xbb\xbf# frozen\r\n")
@@ -280,7 +280,7 @@ grade.finish(0, [], "offline unit test")
         source["metadata"]["expert_time_minutes"] = 7200
         env = source["environment"]
         env.update(cpus=16, memory_mb=65536, storage_mb=204800)
-        exported = tomllib.loads(lab.manifest(source))
+        exported = tomllib.loads(lab.manifest(source, preserve_grader=True))
         self.assertEqual(exported["metadata"]["expert_time_estimate_hours"], 120)
         for role in (exported["environment"], exported["verifier"]["environment"]):
             self.assertEqual((role["cpus"], role["memory_mb"], role["storage_mb"]), (16, 57344, 204800))
@@ -421,7 +421,7 @@ grade.finish(0, [], "offline unit test")
         from formats.harbor_task.package_view import ZipPackageView
         files = self.build(reference=self.unit_reference())
         options = checks.Options(allowed_schema_versions=("1.4",), allowed_os=("windows",),
-                                 verifier_profile="ue5", expected_engine_version="5.8.2", expected_target_platform="pc",
+                                 verifier_profile="ue5", expected_engine_version="5.8.4", expected_target_platform="pc",
                                  require_gpu=True, allow_evidence_dir=True, max_verifier_timeout_sec=18000,
                                  max_cpus=8, max_memory_mb=32768, max_storage_mb=65536)
         report = checks.Report()

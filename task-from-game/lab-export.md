@@ -1,5 +1,28 @@
 # Lab Harbor 1.4 export
 
+## Baked game runners
+
+Lab selects the verified runner. Projects and tasks cannot choose an image. This kit's buyer
+launcher and grader target the first row only. The [runner matrix](runner_matrix.json) also
+lists the other Harbor game runners. A family such as `5.8.x` does not guarantee an arbitrary
+patch. Ask the Lab team to bake and verify a new version before authoring for it.
+
+| Engine | OS | Target | One GPU | CPUs | RAM (MiB) | Storage (MiB) |
+|---|---|---|---|---:|---:|---:|
+| UE 5.8.4 | Windows | PC | L4, T4 | 16 | 57,344 | 307,200 |
+| UE 5.8.x | Linux | PC | L4, T4, A100 | 8 | 32,768 | 204,800 |
+| Unity 6000.3.x | Linux | PC, Android | L4, T4, A100 | 8 | 32,768 | 204,800 |
+| Godot 4.7.x | Linux | PC, Android | L4, T4, A100 | 8 | 32,768 | 204,800 |
+| UE 5.8.4 | Linux | Android **pending, unavailable** | — | — | — | — |
+
+Set `gpus = 1` and optionally `gpu_types = ["l4", "t4"]` in `[environment]`. Place task
+files and small offline dependencies in `environment/inputs/`. Keep the engine, OS and
+toolchain unchanged. Do not request a custom `docker_image`, add setup scripts or depend
+on downloads. The historical scratch placeholder has no effect. The audit checks declarations
+and file layout. Verify actual tool availability on the baked runner before delivery.
+
+## Export
+
 Run the buyer audit on the authored directory as usual. Buyer headers 1.3, 1.8 and 2.0.0 share the required metadata, environment, agent and verifier fields. The export keeps the original task_version. Use a current kit launcher and grader, including the release Python runtime. With Python 3.11 or newer, run this from the kit directory.
 
 ```powershell
@@ -9,7 +32,7 @@ python export_lab_package.py package task-lab.zip
 All ZIP entries sit inside one folder named for the validated task ID. Lab strips this folder at intake. Instructions and the rubric are copied unchanged. Buyer metadata is retained in evidence/buyer_metadata.json. Keep private runs and unrelated files outside the task tree. Review the exported contents before submission.
 
 * The ZIP and its expanded files must each fit within 10 GiB. The expert estimate may be up to 12,000 minutes (200 hours).
-* Windows UE5 allows 16 CPUs, 307,200 MiB storage and 57,344 MiB task memory. A legacy value of exactly 65,536 MiB denotes host RAM. The exporter reserves 8 GiB for Windows and writes 57,344 MiB for both agent and verifier. Other values above 57,344 MiB fail validation.
+* Windows UE5 allows 16 CPUs, 307,200 MiB storage and 57,344 MiB task memory. Audit and ordinary export reject all higher requests. Only frozen exports with `--preserve-grader` interpret exactly 65,536 MiB as legacy host RAM. The exporter reserves 8 GiB for Windows and writes 57,344 MiB for both agent and verifier. Other values above 57,344 MiB fail validation.
 * For limits over eight hours, including the template's twelve hours, append `--research APPROVED_ID REVISION`. The exporter preserves both limits. Lab checks the approval and project caps.
 * For an already prepared and verified starter bundle, append `--bundle SHA256 /workspace/inputs/assets/starter`. The corresponding subtree is omitted from the ZIP. Verify the bundle contents, mount and engine patch independently.
 * Supply a verified kit reference directory with `--reference DIRECTORY` or use evidence/records/reference inside the package. Provide the original score.json with task_id, task_version, score mark, descriptions, weights and measured levels, reward.json, status.json, versioned machine.txt and exit.txt. The grader records the identity when task.toml is present above tests. Leave unbound records out of the export and retain them privately. Never fill in missing receipt fields after a run. The exporter checks the mark against the authored scoring inputs and derives penalty occurrence and satisfaction from the measured levels. Keep the originals privately. Without records the ZIP is useful for diagnostics and will lack required evidence. Export cannot prove provenance.

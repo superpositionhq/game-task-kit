@@ -66,14 +66,15 @@ def _write_clean_package(root: Path) -> None:
         'task_id = "DEMO-001"\n'
         'task_version = "1.0.0"\n'
         'category = "unreal-engine"\n'
-        'ue_version = "5.8.2"\n'
+        'ue_version = "5.8.4"\n'
         'development_type = "T3"\n'
         "expert_time_minutes = 120\n"
         'starter_project = "environment/inputs/assets/starter/Demo.uproject"\n\n'
         "[agent]\n"
         "timeout_sec = 43200.0\n\n"
         "[verifier]\n"
-        "timeout_sec = 18000.0\n",
+        "timeout_sec = 18000.0\n"
+        "[environment]\nos = \"windows\"\ncpus = 8\nmemory_mb = 32768\nstorage_mb = 65536\ngpus = 1\n",
         encoding="utf-8",
     )
     (root / "tests/test.bat").write_text(
