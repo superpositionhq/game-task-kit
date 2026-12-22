@@ -155,6 +155,29 @@ locking. If the platform blocks the switch, report an infrastructure gap and con
    Never loop on the same obstruction. If it persists and nothing else can advance, explain the precise action
    needed to resume. Do not save unrelated window contents in the evidence.
 
+### Recover a local run
+
+After a timeout, interruption or scoring error, keep the original artifacts and work on a private copy.
+Run `grade.py --status <task folder>` from the package. Check the project digest, play marks, completion
+records and actual files for the required observations. A missing score file says nothing about how many
+plays finished. Never match recordings by filename alone or stamp stale evidence as current.
+
+| What changed or failed | Least work needed |
+|---|---|
+| Only the reader, scoring logic or approved rubric changed | Test affected checks against saved positive and negative examples. Run `grade.py --rescore <folder>` on each compatible set. Add `--quick` for a quick estimate. |
+| A play changed, was interrupted or lacks the necessary view or trace | Identify the missing observation. Use `grade.py --update <folder>` for changed or missing plays with the exact original project. If a mark still matches but the media is unusable, isolate that play outside the working copy's `plays` folder first. |
+| The game changed or evidence cannot be tied to the build | Collect fresh evidence for the affected build. Keep other builds' valid recordings. For changes to model inputs follow the main skill's dependency table. |
+
+If scoring stops at one item, exercise the other checks independently on completed plays to find all
+failures before another capture. Keep diagnostic results separate from rewards. For deferred visual judging,
+test packet preparation offline. The local rescore command cannot publish Stage C requests. Use the
+[visual judging procedure](visual-judging.md) for that step. A new prompt or evidence selection needs
+new authenticated judgments even if the original frames suffice.
+
+Record plays reused, plays repeated and why, remaining gaps, and time spent collecting versus scoring.
+A rescore tests the scorer. It cannot demonstrate a fresh build, new runtime, repeatability across plays or
+clean end-to-end execution. Preserve required clean runs, fresh judgments and release checks.
+
 ### Design the outcome before the check
 
 During Stage 3, use the comparison in calibration.md to trace the brief in both directions. For
