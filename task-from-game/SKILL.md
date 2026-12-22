@@ -83,9 +83,14 @@ Some things cost far more to change than others. Most expensive first:
 Don't work out from memory what a change affects. `grade.py --status <task folder>` compares every saved result and model
 run with how things are now, and names the least that has to be redone.
 
-- **Batch fixes.** Review awards, losses and deductions together. Correct supported findings once, then redo affected work.
-- **Cheapest first.** Rescore, then the quick check, then the full check, then the model runs. Go on only when the one
-  before is right. Before a model run, a fresh agent reads the new text without having to guess.
+- **Reuse recordings first for local repairs.** Before launching the game again, identify what changed and which
+  observations are missing. A failed score can leave a complete set of usable plays. Follow
+  [Recover a local run](checker.md#recover-a-local-run) even when `--status` says there is no score.
+- **Batch fixes.** Test each affected check on the saved evidence, then rescore the complete set on every
+  affected build. Collect only missing or changed plays. If the evidence still fits, keep the game closed.
+- **Before a full run**, record which question the existing evidence cannot answer or which clean validation
+  the release requires. Run required quick controls first. Keep local iteration separate from fresh validation.
+  Before a model run, a fresh agent reads the new text without having to guess.
 - **Skip what can't change anything.** If a fix can't move a score across a limit or change whether the task is fair, do
   it with the next redo, or before packing.
 - **Preserve scope.** Never drop a disputed item to close an audit or change a result. Resolve material ambiguity
