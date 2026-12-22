@@ -163,6 +163,13 @@ Inventory what ordinary play can already show. Match important actions to input 
 contact or movement observations and expected consequences. Try the existing probes first. Record gaps in
 `checks.md`. A status flag by itself cannot establish quality. Keep private instruments out of the hand-back.
 
+**When the task depends on how a body moves**, try a short action in the finished game. Can you identify
+the moving parts, follow them on screen and measure the outcome across different rigs? Reuse existing
+observations if they suffice. Otherwise add [pose recording](author/PoseTrace/PoseTrace.md) to a working
+copy of the reference before locking the two ends. Map only the roles, attachments and events the feature
+needs. Check that recording leaves play unchanged. In a maintenance starter expose only what already
+exists. Keep a whole-game starter empty. Never give away the missing character, motion or repair.
+
 Then add what the checker needs. Both the start and the finished version get it (for a whole game, only the finished version):
 
 - **Start options:** go straight into a match or level, set the random seed, choose the starting situation, play for a
@@ -211,6 +218,15 @@ formats make it long, put them in `environment/inputs/assets/GDD.md` and point t
 Make the visual requirement explicit in the public brief. Whole games must be free of defects visible
 during normal play. Changes must fix requested visual faults and introduce no new ones. Keep valid art
 styles open. Describe player expectations without revealing private test cases.
+
+**If the task needs pose recording**, include the interface in `instruction.md` **before the first attempt**.
+For example, “Support pose recording during replay. Map the listed roles to the parts you actually draw.
+Record their final transforms, attachments and action changes on the gameplay clock.” Name the relevant
+roles and events and explain how to request the recording. Supply the format, a small neutral example
+and an optional [C++ writer](author/PoseTrace/PoseTrace.h) beside the starter. List them in `supplied.md`.
+Leave bone names, rig design and animation technique open. Keep reference traces and
+[the measurement rules](checker.md#measure-animation-across-rigs) private. If this requirement would
+change an earlier attempt, repeat that attempt under the revised brief.
 
 Keep solver wall time in `task.toml` and the launch settings. Check they agree before launching. Leave it out of
 the game brief unless the evaluation specification expressly requires disclosure. Do not assume the solver sees a clock. Keep

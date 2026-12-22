@@ -212,6 +212,29 @@ Use checks.md for the working map. Keep examples unweighted until the probes wor
    Never infer a missing feature from a failed detector. Check the revised map against actual code
    for extra branches, hidden prerequisites and conflicting evidence before validating weights.
 
+### Measure animation across rigs
+
+When animation matters, test a short action before scheduling a full run. Use the same code on the
+reference, the attempt and any applicable starter behavior. If the public interface is missing, go back
+to Stage 2 before relying on extra data. Never penalize an older attempt for omitting a later requirement.
+
+1. **Identify the parts.** Read the roles the developer supplied for the actual skeleton, meshes or drawn
+   parts. Check actor and spawn identities, hierarchy, timestamps, finite transforms, attachment changes
+   and event order. Keep the rules independent of local asset names. No model call is needed to map a rig.
+2. **Check the binding independently.** Match the final pose to independently captured engine transforms
+   where available. Project the relevant landmarks into captured frames and verify that the visible parts
+   move with them. Check the camera alignment too. Use another angle when depth or occlusion matters.
+   Two fields written by the game cannot confirm each other. A moving root cannot establish foot contact.
+3. **Measure the outcome in code.** For sliding, track a loaded sole against the ground until it lifts.
+   For a detached boot, compare the visible boot with the ankle through the step. For a weapon, follow
+   the grip through a swing and allow real handoffs. A strike marker locates an opportunity. Confirm
+   contact and recoil separately, including after a lethal hit. Compare with an omitted strike where useful.
+4. **Challenge the check.** A different valid rig should still work. A moving hidden skeleton inside a
+   stationary shell must fail the binding check. A real slip should change the motion result. Distinguish
+   a missing recording, a hidden foot and a missed action from a measured defect. Reuse compatible plays
+   and capture only the missing evidence during repairs. Keep separate visual judgments for qualities
+   that these measurements do not establish.
+
 ### Plan the plays
 
 Use the private [calibration record](calibration.md) from the first playtest. For each material contrast
