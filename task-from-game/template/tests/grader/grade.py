@@ -4,6 +4,8 @@
   grade.py --quick              only the plays marked "quick" in checks.py: an estimate in quick.json, never a reward
   grade.py --rescore <folder>   score the plays saved in <folder> again, without building or playing
                                 (with --quick: from its quick plays only, to compare with another quick check)
+  grade.py --rescore <folder> --only ID [ID ...]
+                                re-run only the named rubric items on saved plays (diagnostic; no full score)
   grade.py --update <folder>    make only the plays that are new or changed since <folder> was saved, then score it
   grade.py --stamp <folder>     note which game and inputs a saved result or model run is made from (run it from the
                                 package folder, before the model run or when the result is saved)
@@ -828,8 +830,18 @@ def check_coverage(ids, checks):
         raise CheckerError("CHECKS coverage: " + "; ".join(issues))
 
 
-def score(items, checks, folder, quick=False, *, pending=None):
+def score(items, checks, folder, quick=False, *, pending=None, only=None):
     """Every item's level from the saved plays. A check that breaks is the checker's fault, never a lost point."""
+    selected = items
+    if only is not None:
+        known = {item["id"] for item in items}
+        unknown = sorted(set(only) - known)
+        if unknown:
+            raise CheckerError("unknown rubric id(s): " + ", ".join(unknown))
+        only_set = set(only)
+        selected = [item for item in items if item["id"] in only_set]
+        if not selected:
+            raise CheckerError("--only requires at least one rubric id")
     names = [p["name"] for p in chosen(checks, quick)]
     saved = {p.parent.name: p.parent for p in (Path(folder) / "plays").glob("*/play.json")}
     plays = {name: Play(saved[name]) for name in names if name in saved}
@@ -842,7 +854,7 @@ def score(items, checks, folder, quick=False, *, pending=None):
                 plays[plan["name"]].focus_interval(row[2])
     rows, levels = [], {}
     judged = judge_budget(items)
-    for item in items:
+    for item in selected:
         check = checks.CHECKS.get(item["id"])
         if check is None:
             raise CheckerError(f"{item['id']} has no check in checks.py")
@@ -868,6 +880,8 @@ def score(items, checks, folder, quick=False, *, pending=None):
         if {p.question["question_id"] for p in pending} != judged:
             raise CheckerError("Incomplete Stage C questions")
         return None, rows
+    if only is not None:
+        return None, rows
     return total(items, levels), rows
 
 
@@ -875,7 +889,18 @@ def finish(reward, rows, reason="", quick=False):
     if not (isinstance(reward, (int, float)) and math.isfinite(reward) and 0 <= reward <= 1):
         raise CheckerError(f"the score {reward!r} is not from 0 to 1")
     ARTIFACTS.mkdir(parents=True, exist_ok=True)
+    status_payload = None
+    if not quick:
+        REWARD.parent.mkdir(parents=True, exist_ok=True)
+        REWARD.write_text(json.dumps({"reward": reward}), encoding="utf-8")
+        (REWARD.parent / "reward.txt").write_text(f"{reward}\n", encoding="utf-8")
+        status_payload = write_status("scored", unfinished_stages=[])
     record = dict(score=reward, reason=reason, mark=score_mark(), items=rows)
+    if not quick:
+        record["status"] = "scored"
+        record["exit_code"] = 0
+        if status_payload is not None:
+            record["elapsed_s"] = status_payload["elapsed_s"]
     manifest = TESTS.parent / "task.toml"
     if manifest.is_file() and not quick:
         import tomllib
@@ -885,11 +910,6 @@ def finish(reward, rows, reason="", quick=False):
                 record[key] = meta[key]
     (ARTIFACTS / ("quick.json" if quick else "score.json")).write_text(
         json.dumps(record, indent=1, ensure_ascii=False), encoding="utf-8")
-    if not quick:
-        REWARD.parent.mkdir(parents=True, exist_ok=True)
-        REWARD.write_text(json.dumps({"reward": reward}), encoding="utf-8")
-        (REWARD.parent / "reward.txt").write_text(f"{reward}\n", encoding="utf-8")
-        write_status("scored", unfinished_stages=[])
     say(f"{'estimate' if quick else 'score'} {reward} {reason}")
 
 
@@ -959,8 +979,15 @@ def out_of_date(folder, checks, quick):
     return old
 
 
-def write_rescore(items, checks, folder, quick):
-    reward, rows = score(items, checks, folder, quick)
+def write_rescore(items, checks, folder, quick, only=None):
+    reward, rows = score(items, checks, folder, quick, only=only)
+    if only is not None:
+        only_ids = [r["id"] for r in rows]
+        out = folder / f"partial-rescore-{time.strftime('%Y%m%d-%H%M%S')}.json"
+        out.write_text(json.dumps({"partial": True, "only": only_ids, "mark": score_mark(), "items": rows},
+                                  indent=1, ensure_ascii=False), encoding="utf-8")
+        say(f"partial rescore ({', '.join(only_ids)}), written to {out}")
+        return
     out = folder / f"rescore-{time.strftime('%Y%m%d-%H%M%S')}.json"
     out.write_text(json.dumps({"score": reward, "mark": score_mark(), "items": rows}, indent=1, ensure_ascii=False),
                    encoding="utf-8")
@@ -1017,6 +1044,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--quick", action="store_true")
     parser.add_argument("--rescore", type=Path)
+    parser.add_argument("--only", nargs="+", metavar="ID")
     parser.add_argument("--update", type=Path)
     parser.add_argument("--stamp", type=Path)
     parser.add_argument("--status", type=Path)
@@ -1036,6 +1064,8 @@ def main():
     CLOCK["started"] = time.monotonic()
     CLOCK["done_stages"] = set()
     try:
+        if args.only and not args.rescore:
+            raise CheckerError("--only can only be used with --rescore")
         if args.check_text:
             return check_text(TESTS.parent)
         if args.same_as:
@@ -1072,7 +1102,7 @@ def main():
         if args.baseline:
             return baseline(items, checks, args.baseline, args.quick)
         if args.rescore:
-            write_rescore(items, checks, args.rescore, args.quick)
+            write_rescore(items, checks, args.rescore, args.quick, only=args.only)
             return 0
         if args.update:
             update(items, checks, args.update, args.quick)
