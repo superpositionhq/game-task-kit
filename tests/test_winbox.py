@@ -72,7 +72,7 @@ class StructLayoutAndBindings(unittest.TestCase):
         k_names = [
             "CreateJobObjectW", "SetInformationJobObject", "QueryInformationJobObject",
             "TerminateJobObject", "AssignProcessToJobObject", "CloseHandle", "LocalFree",
-            "WaitForSingleObject", "GetExitCodeProcess", "GetStdHandle",
+            "WaitForSingleObject", "GetExitCodeProcess", "GetStdHandle", "GetCurrentThreadId",
             "GetHandleInformation", "SetHandleInformation",
             "InitializeProcThreadAttributeList", "UpdateProcThreadAttribute",
             "DeleteProcThreadAttributeList",
@@ -81,13 +81,17 @@ class StructLayoutAndBindings(unittest.TestCase):
             "OpenProcessToken", "GetTokenInformation", "SetTokenInformation",
             "CreateRestrictedToken", "IsTokenRestricted", "ConvertStringSidToSidW",
             "GetLengthSid", "ConvertStringSecurityDescriptorToSecurityDescriptorW",
-            "GetSecurityDescriptorDacl", "SetNamedSecurityInfoW", "CreateProcessAsUserW",
+            "ConvertSecurityDescriptorToStringSecurityDescriptorW",
+            "GetSecurityDescriptorDacl", "GetSecurityInfo", "SetSecurityInfo",
+            "SetNamedSecurityInfoW", "CreateProcessAsUserW",
         ]
         s_names = ["IsUserAnAdmin"]
+        u_names = ["GetProcessWindowStation", "GetThreadDesktop"]
         dlls = {
             "kernel32": _FakeDLL(k_names),
             "advapi32": _FakeDLL(a_names),
             "shell32": _FakeDLL(s_names),
+            "user32": _FakeDLL(u_names),
         }
 
         def fake_windll(name, use_last_error=False):
@@ -97,6 +101,7 @@ class StructLayoutAndBindings(unittest.TestCase):
             k = winbox._bind_kernel32()
             a = winbox._bind_advapi32()
             s = winbox._bind_shell32()
+            u = winbox._bind_user32()
 
         for name in k_names:
             fn = getattr(k, name)
@@ -115,6 +120,10 @@ class StructLayoutAndBindings(unittest.TestCase):
         self.assertEqual(len(a.CreateRestrictedToken.argtypes), 9)
         self.assertEqual(s.IsUserAnAdmin.argtypes, [])
         self.assertIs(s.IsUserAnAdmin.restype, c.c_int)
+        for name in u_names:
+            fn = getattr(u, name)
+            self.assertIsNotNone(fn.argtypes, f"user32.{name} missing argtypes")
+            self.assertIsNotNone(fn.restype, f"user32.{name} missing restype")
 
     def test_bind_rejects_non_windows(self):
         with patch.object(winbox, "_is_windows", return_value=False):
@@ -426,6 +435,154 @@ class MockedWin32TokenJobAndLaunch(unittest.TestCase):
              patch.dict(os.environ, {"SystemRoot": r"C:\Windows"}):
             with self.assertRaisesRegex(RuntimeError, "WINBOX_DISABLE=1"):
                 winbox.private_acl(self.tmp)
+
+        # NT AUTHORITY\SYSTEM (S-1-5-18) is accepted as an elevated verifier host.
+        with patch.object(winbox, "_bind_kernel32", return_value=k), \
+             patch.object(winbox, "_bind_advapi32", return_value=a), \
+             patch.object(winbox, "_bind_shell32", return_value=s), \
+             patch.object(winbox, "account", return_value="S-1-5-18"), \
+             patch.dict(os.environ, {"SystemRoot": r"C:\Windows"}):
+            winbox.private_acl(self.tmp)
+
+    def test_restricted_token_under_system_omits_system_sid_handles_missing_logon_and_grants_window(self):
+        sid_map = {}
+        next_ptr = [0x2000]
+        captured = {}
+
+        def fake_open_token(proc, access, out_ref):
+            c.cast(out_ref, c.POINTER(c.c_void_p)).contents.value = 0x9101
+            return 1
+
+        def fake_conv_sid(text, out_ref):
+            ptr_val = next_ptr[0]
+            next_ptr[0] += 0x10
+            sid_map[ptr_val] = text.value if hasattr(text, "value") else text
+            c.cast(out_ref, c.POINTER(c.c_void_p)).contents.value = ptr_val
+            return 1
+
+        def fake_get_token_info(tok, info_class, buf, buf_len, ret_len):
+            return 0  # ERROR_NOT_FOUND (1168) for SYSTEM without LogonSID
+
+        def fake_create_restricted(src, flags, deny_count, deny_ptr, del_count, del_ptr, res_count, res_ptr, out_ref):
+            deny_arr = c.cast(deny_ptr, c.POINTER(winbox.SidAndAttributes))
+            captured["deny_sids"] = [sid_map.get(deny_arr[i].Sid) for i in range(deny_count.value)]
+            res_arr = c.cast(res_ptr, c.POINTER(winbox.SidAndAttributes))
+            captured["restrict_sids"] = [sid_map.get(res_arr[i].Sid, res_arr[i].Sid) for i in range(res_count.value)]
+            c.cast(out_ref, c.POINTER(c.c_void_p)).contents.value = 0x9102
+            return 1
+
+        def fake_conv_sddl(sddl, rev, out_desc, out_len):
+            captured["default_dacl_sddl"] = sddl.value if hasattr(sddl, "value") else sddl
+            c.cast(out_desc, c.POINTER(c.c_void_p)).contents.value = 0x8101
+            return 1
+
+        def fake_get_dacl(desc, present, dacl, default):
+            c.cast(present, c.POINTER(c.c_uint32)).contents.value = 1
+            c.cast(dacl, c.POINTER(c.c_void_p)).contents.value = 0x8102
+            return 1
+
+        k = _FakeDLL(["CloseHandle", "LocalFree"])
+        a = _FakeDLL(
+            [
+                "OpenProcessToken", "ConvertStringSidToSidW", "GetTokenInformation",
+                "CreateRestrictedToken", "ConvertStringSecurityDescriptorToSecurityDescriptorW",
+                "GetSecurityDescriptorDacl", "SetTokenInformation", "GetLengthSid",
+                "IsTokenRestricted",
+            ],
+            {
+                "OpenProcessToken": fake_open_token,
+                "ConvertStringSidToSidW": fake_conv_sid,
+                "GetTokenInformation": fake_get_token_info,
+                "CreateRestrictedToken": fake_create_restricted,
+                "ConvertStringSecurityDescriptorToSecurityDescriptorW": fake_conv_sddl,
+                "GetSecurityDescriptorDacl": fake_get_dacl,
+                "GetLengthSid": 16,
+                "IsTokenRestricted": 1,
+            },
+        )
+        scope = "S-1-5-21-10-20-30-1001"
+        window_grants = []
+        with patch.object(winbox, "_bind_kernel32", return_value=k), \
+             patch.object(winbox, "_bind_advapi32", return_value=a), \
+             patch.object(winbox, "account", return_value="S-1-5-18"), \
+             patch.object(winbox.c, "get_last_error", return_value=1168, create=True), \
+             patch.object(winbox, "_grant_window_access", side_effect=window_grants.append):
+            tok = winbox.restricted_token(scope)
+
+        self.assertEqual(tok.value, 0x9102)
+        self.assertEqual(captured["deny_sids"], ["S-1-5-32-544"])
+        self.assertNotIn("S-1-5-18", captured["restrict_sids"])
+        self.assertIn(scope, captured["restrict_sids"])
+        self.assertIn("S-1-5-12", captured["restrict_sids"])
+        self.assertEqual(captured["default_dacl_sddl"], f"D:(A;;GA;;;SY)(A;;GA;;;{scope})")
+        self.assertEqual(window_grants, [scope])
+
+        # Non-SYSTEM account still fails closed on ERROR_NOT_FOUND (1168).
+        with patch.object(winbox, "_bind_kernel32", return_value=k), \
+             patch.object(winbox, "_bind_advapi32", return_value=a), \
+             patch.object(winbox, "account", return_value="S-1-5-21-99-88-77-1000"), \
+             patch.object(winbox.c, "get_last_error", return_value=1168, create=True):
+            with self.assertRaises(OSError):
+                winbox.restricted_token(scope)
+
+    def test_grant_window_access_preserves_sddl_is_idempotent_and_validates_sid(self):
+        with self.assertRaises(ValueError):
+            winbox._grant_window_access("not-a-sid")
+
+        scope = "S-1-5-21-10-20-30-1001"
+        existing = {0x3001: "D:(A;;GA;;;SY)", 0x3002: f"D:(A;;GA;;;SY)(A;;0x000201FF;;;{scope})"}
+        sddl_bufs = {}
+        applied = []
+
+        def fake_get_sec_info(h, obj_type, sec_info, o, g, dacl_ref, sacl, sd_ref):
+            c.cast(sd_ref, c.POINTER(c.c_void_p)).contents.value = h.value
+            return 0
+
+        def fake_sd_to_sddl(sd, rev, sec_info, out_ptr, out_len):
+            buf = c.create_unicode_buffer(existing[sd.value])
+            sddl_bufs[c.addressof(buf)] = buf
+            c.cast(out_ptr, c.POINTER(c.c_void_p)).contents.value = c.addressof(buf)
+            return 1
+
+        def fake_sddl_to_sd(sddl, rev, out_sd, out_len):
+            applied.append(sddl.value if hasattr(sddl, "value") else sddl)
+            c.cast(out_sd, c.POINTER(c.c_void_p)).contents.value = 0x4001
+            return 1
+
+        def fake_get_dacl(desc, present, dacl, default):
+            c.cast(present, c.POINTER(c.c_uint32)).contents.value = 1
+            c.cast(dacl, c.POINTER(c.c_void_p)).contents.value = 0x4002
+            return 1
+
+        k = _FakeDLL(["GetCurrentThreadId", "LocalFree"], {"GetCurrentThreadId": 42})
+        a = _FakeDLL(
+            [
+                "GetSecurityInfo", "SetSecurityInfo",
+                "ConvertSecurityDescriptorToStringSecurityDescriptorW",
+                "ConvertStringSecurityDescriptorToSecurityDescriptorW",
+                "GetSecurityDescriptorDacl",
+            ],
+            {
+                "GetSecurityInfo": fake_get_sec_info,
+                "SetSecurityInfo": 0,
+                "ConvertSecurityDescriptorToStringSecurityDescriptorW": fake_sd_to_sddl,
+                "ConvertStringSecurityDescriptorToSecurityDescriptorW": fake_sddl_to_sd,
+                "GetSecurityDescriptorDacl": fake_get_dacl,
+            },
+        )
+        u = _FakeDLL(
+            ["GetProcessWindowStation", "GetThreadDesktop"],
+            {"GetProcessWindowStation": 0x3001, "GetThreadDesktop": 0x3002},
+        )
+        with patch.object(winbox, "_bind_kernel32", return_value=k), \
+             patch.object(winbox, "_bind_advapi32", return_value=a), \
+             patch.object(winbox, "_bind_user32", return_value=u):
+            winbox._grant_window_access(scope)
+
+        # WindowStation updated, Desktop skipped because scope already present.
+        self.assertEqual(applied, [f"D:(A;;GA;;;SY)(A;;0x0002037F;;;{scope})"])
+        self.assertEqual(len(a.SetSecurityInfo.calls), 1)
+        self.assertGreaterEqual(len(k.LocalFree.calls), 5)
 
     def test_run_isolated_sets_job_list_std_handles_and_timeout(self):
         attrs = []
