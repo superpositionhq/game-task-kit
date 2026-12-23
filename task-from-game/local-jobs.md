@@ -101,7 +101,13 @@ seconds. Use a complete formal play for longer sequences.
   top-level generated folders. Put all required source files in the source tree and use self-contained
   projects. Directory links are rejected. A cache hit verifies the whole archive before copying it into a
   new job. Scratch projects and installed plugins never change the approved source. A damaged entry moves
-  aside. Keep space for the source, build, archive and private working copy. No automatic eviction.
+  aside. Keep space for the source, build, archive and private working copy. No automatic eviction: check
+  free disk space before launching jobs (hold heavy builds/captures below 30 GiB free; hold all new work
+  below 15 GiB free) and remove superseded scratch runs, raw PNG dumps and old cache entries once newer
+  verified evidence replaces them.
+- Start timing, route or camera adjustments with a short isolated probe (15–30 seconds) before queueing a
+  full-length play or matched multi-arm capture, and never run timed desktop captures alongside heavy CPU
+  or disk replays on the same machine.
 - `instrument:true` installs KitFrames only in the disposable project copy. Use a Development C++ project
   with a game target capable of building a project plugin. Keep the normal build separate. Validate the
   capture plugin on one short pilot before relying on it. If it cannot build or capture the intended HUD,

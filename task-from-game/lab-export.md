@@ -35,7 +35,20 @@ All ZIP entries sit inside one folder named for the validated task ID. Lab strip
 * Windows UE5 allows 16 CPUs, 307,200 MiB storage and 57,344 MiB task memory. Audit and ordinary export reject all higher requests. Only frozen exports with `--preserve-grader` interpret exactly 65,536 MiB as legacy host RAM. The exporter reserves 8 GiB for Windows and writes 57,344 MiB for both agent and verifier. Other values above 57,344 MiB fail validation.
 * For limits over eight hours, including the template's twelve hours, append `--research APPROVED_ID REVISION`. The exporter preserves both limits. Lab checks the approval and project caps.
 * For an already prepared and verified starter bundle, append `--bundle SHA256 /workspace/inputs/assets/starter`. The corresponding subtree is omitted from the ZIP. Verify the bundle contents, mount and engine patch independently.
-* Supply a verified kit reference directory with `--reference DIRECTORY` or use evidence/records/reference inside the package. Provide the original score.json with task_id, task_version, score mark, descriptions, weights and measured levels, reward.json, status.json, versioned machine.txt and exit.txt. The grader records the identity when task.toml is present above tests. Leave unbound records out of the export and retain them privately. Never fill in missing receipt fields after a run. The exporter checks the mark against the authored scoring inputs and derives penalty occurrence and satisfaction from the measured levels. Keep the originals privately. Without records the ZIP is useful for diagnostics and will lack required evidence. Export cannot prove provenance.
+* Supply a verified kit reference directory with `--reference DIRECTORY` or use evidence/records/reference inside the package. Provide the original score.json with task_id, task_version, status, exit_code, elapsed_s, score mark, descriptions, weights and measured levels, reward.json, status.json, versioned machine.txt and exit.txt. The grader records the identity and explicit completion fields (`status: "scored"`, `exit_code: 0`, `elapsed_s`) when task.toml is present above tests. Leave unbound records out of the export and retain them privately. Never fill in missing receipt fields after a run. The exporter checks the mark against the authored scoring inputs and derives penalty occurrence and satisfaction from the measured levels. Keep the originals privately. Without records the ZIP is useful for diagnostics and will lack required evidence. Export cannot prove provenance.
+
+## Up-front local checks vs. Lab checks
+
+Run local format, privacy, asset, rubric, buyer audit and export checks before uploading. On first upload, include clean
+local starter (`--baseline`) and reference receipts. After upload, SP Lab runs static and automated AI verifier review
+(distinguishing blocking P0 contract/integrity defects from P1 review findings and P2 warnings) and then executes cold
+builds, starter/reference gates and model runs on the baked Windows UE 5.8.4 cloud runner.
+
+When addressing Lab review feedback on a same-major revision where the game itself did not change, iterate locally using
+saved plays (`grade.py --rescore <folder> --only <IDs>`, then full `--rescore`, or `--update` for a single changed play
+after a 15–30 s short probe) instead of re-recording the full suite from scratch. Where a project supports pinning an
+immutable reference receipt from a prior verified upload, preserve the original bytes untouched—never edit or relabel
+historical receipts.
 
 The exporter accepts only nine pinned nested archives from the NumPy, pkg_resources and trimesh runtime resources. Both their relative paths and compressed bytes must match. This includes no general Python ZIP exemption.
 

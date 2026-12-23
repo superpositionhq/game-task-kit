@@ -274,8 +274,30 @@ class Kit(unittest.TestCase):
     def test_finished_game_and_rescore(self):
         self.ready()
         self.assertEqual(self.run_(), (0, 1.0))
+        score_doc = json.loads((self.g.ARTIFACTS / "score.json").read_text(encoding="utf-8"))
+        status_doc = json.loads((self.g.REWARD.parent / "status.json").read_text(encoding="utf-8"))
+        self.assertEqual(score_doc["status"], "scored")
+        self.assertEqual(score_doc["exit_code"], 0)
+        self.assertEqual(score_doc["elapsed_s"], status_doc["elapsed_s"])
         self.assertEqual(self.run_("--rescore", self.g.ARTIFACTS)[0], 0)
         self.assertEqual(self.run_(), (2, None))  # an earlier grade's plays are never reused
+
+    def test_targeted_rescore_only(self):
+        self.ready()
+        self.assertEqual(self.run_(), (0, 1.0))
+        called = []
+        orig = dict(self.c.CHECKS)
+        self.c.CHECKS = {k: (lambda plays, _k=k, _fn=fn: (called.append(_k), _fn(plays))[1]) for k, fn in orig.items()}
+        self.assertEqual(self.run_("--rescore", self.g.ARTIFACTS, "--only", "R02")[0], 0)
+        self.assertEqual(called, ["R02"])
+        partial_path = next(self.g.ARTIFACTS.glob("partial-rescore-*.json"))
+        partial = json.loads(partial_path.read_text(encoding="utf-8"))
+        self.assertTrue(partial["partial"])
+        self.assertEqual(partial["only"], ["R02"])
+        self.assertNotIn("score", partial)
+        self.assertEqual([r["id"] for r in partial["items"]], ["R02"])
+        self.assertEqual(self.run_("--rescore", self.g.ARTIFACTS, "--only", "R99")[0], 2)
+        self.assertEqual(self.run_("--only", "R01")[0], 2)
 
     def test_crash_and_freeze_are_scored(self):
         self.ready()
@@ -321,10 +343,12 @@ class Kit(unittest.TestCase):
         for folder in (result, run):
             self.assertEqual(self.run_("--stamp", folder)[0], 0)
         self.assertEqual(set(self.lines().values()), {"up to date"})
-        # a pass mark or points: scores only, and a rescore settles it
+        # a pass mark or points: scores only, and a partial rescore does not clear --status
         checks = self.dir / "tests/grader/checks.py"
         checks.write_text(checks.read_text() + "\n# a new pass mark\n")
         self.assertTrue(all(v.startswith("RESCORE") for v in self.lines().values()))
+        self.assertEqual(self.run_("--rescore", result, "--only", "R01")[0], 0)
+        self.assertTrue(self.lines()["results/finished"].startswith("RESCORE"))
         self.run_("--rescore", result)
         self.assertEqual(self.lines()["results/finished"], "up to date")
         # a new play: that play only, for every build

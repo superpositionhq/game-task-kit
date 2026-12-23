@@ -164,8 +164,8 @@ plays finished. Never match recordings by filename alone or stamp stale evidence
 
 | What changed or failed | Least work needed |
 |---|---|
-| Only the reader, scoring logic or approved rubric changed | Test affected checks against saved positive and negative examples. Run `grade.py --rescore <folder>` on each compatible set. Add `--quick` for a quick estimate. |
-| A play changed, was interrupted or lacks the necessary view or trace | Identify the missing observation. Use `grade.py --update <folder>` for changed or missing plays with the exact original project. If a mark still matches but the media is unusable, isolate that play outside the working copy's `plays` folder first. |
+| Only the reader, scoring logic or approved rubric changed | Iterate on the affected item(s) with `grade.py --rescore <folder> --only R04 R12` against saved positive and negative examples (diagnostic only; no full score). Once verified, run one full `grade.py --rescore <folder>` on each compatible set. Add `--quick` for a quick estimate. |
+| A play changed, was interrupted or lacks the necessary view or trace | Identify the missing observation and verify any new timing, spacing or camera tweak with a 15–30 s isolated probe first. Then use `grade.py --update <folder>` for changed or missing plays with the exact original project. If a mark still matches but the media is unusable, isolate that play outside the working copy's `plays` folder first. |
 | The game changed or evidence cannot be tied to the build | Collect fresh evidence for the affected build. Keep other builds' valid recordings. For changes to model inputs follow the main skill's dependency table. |
 
 If scoring stops at one item, exercise the other checks independently on completed plays to find all
@@ -289,9 +289,16 @@ Continue unrelated work. Missing evidence cannot earn a pass or a zero. A materi
 - The shared scheduler permits up to two CPU replays across kit sessions when resources allow. Check that
   parallel results match serial ones. Window plays and builds run alone. Run one formal grade at a time on
   the fixed submission paths. The worker's separate output folders are for development.
-- The evaluation machine is smaller than most: 8 cores, 32 GB of memory and 64 GB of disk. The whole check must end within
-  5 hours there. `grade.py` stops after 4 hours 50 with an error that names the last step, never a score. Aim for under
-  2 hours here, and drop repeats before kinds of play. Write in the report how long it took and how much disk it used.
+- **Probe short before committing a full play.** Before adding or editing a multi-minute play or a matched pair/trio to
+  fix an opening sequence, combat reach, trigger timing or camera angle, run an isolated 15–30 second probe first (off-screen
+  where possible) to confirm the exact cue fires. Never spend a full capture slot debugging an unverified opening.
+- The evaluation machine has a fixed budget and smaller disk than most workstations: 8 cores, 32 GB of memory and 64 GB of
+  disk (with the baked Lab runner enforcing its configured verifier timeout). `grade.py` stops 10 minutes before the budget
+  with an error naming the last step, never a score. Keep total local play time tight—combine independent checks onto shared
+  plays, trim dead time and target well under 90 minutes locally (2 hours ceiling), dropping redundant repeats before kinds
+  of play. Check free disk space before builds or captures: hold heavy builds/captures below 30 GiB free and hold all new
+  work below 15 GiB free. Delete superseded diagnostic clips, raw PNG dumps and obsolete scratch caches once newer verified
+  evidence replaces them. Write in the report how long it took and how much disk it used.
 
 **Lock it when:** every play has been made once on the finished version, all of them ended properly, and every line of
 `checks.md` can be answered from what was saved. Confirm the evidence exposes each material distinction.
@@ -349,6 +356,7 @@ If a shared piece has a fault, fix it and say so in the report, so that everyone
 | `grade.py --check-text` | Refuses tolerances and pass marks in what the model gets, and lists lines that might be one. Run it from the package folder |
 | `grade.py --quick` | The build and one play of each kind. An estimate, in `quick.json` |
 | `grade.py --rescore <folder> --quick` | The same estimate from a full check's saved plays, to compare with |
+| `grade.py --rescore <folder> --only ID [ID ...]` | Diagnostic re-check of only the named rubric items on saved plays; writes `partial-rescore-*.json` with no full reward |
 | `grade.py --rescore <folder>` | Scores saved plays again without playing |
 | `grade.py --update <folder>` | Makes only the plays that are new or changed, then scores. That build has to be in `C:\workspace\exports\project` |
 | `grade.py --stamp <folder>` | Notes what a result or model run was made from |

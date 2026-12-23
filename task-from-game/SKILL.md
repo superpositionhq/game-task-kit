@@ -86,8 +86,14 @@ run with how things are now, and names the least that has to be redone.
 - **Reuse recordings first for local repairs.** Before launching the game again, identify what changed and which
   observations are missing. A failed score can leave a complete set of usable plays. Follow
   [Recover a local run](checker.md#recover-a-local-run) even when `--status` says there is no score.
-- **Batch fixes.** Test each affected check on the saved evidence, then rescore the complete set on every
-  affected build. Collect only missing or changed plays. If the evidence still fits, keep the game closed.
+- **Test a single check before rescoring everything.** While iterating on one rubric item or reader fix, run
+  `grade.py --rescore <folder> --only R04` (or several IDs) on the saved plays. It writes a diagnostic
+  `partial-rescore-*.json` without touching the full score. Once the affected checks pass, run one full
+  `grade.py --rescore <folder>` on every affected build. Collect only missing or changed plays. If the evidence
+  still fits, keep the game closed.
+- **Short probe before a full capture.** Before spending a multi-minute capture or desktop slot to test a new
+  timing, route, combat spacing or camera angle, run a short isolated probe (15–30 seconds, off-screen where
+  possible) to verify that the action, contact or prompt actually triggers.
 - **Before a full run**, record which question the existing evidence cannot answer or which clean validation
   the release requires. Run required quick controls first. Keep local iteration separate from fresh validation.
   Before a model run, a fresh agent reads the new text without having to guess.
@@ -510,12 +516,23 @@ you fixed in our tools, and the versions of Unreal, Codex, Claude Code and Windo
 Show the maker the report and the size of the zips. **They send them; you don't upload anything.** After the last task
 is approved, delete `C:\codex-clean` and `C:\claude-clean`: they hold their sign-ins.
 
+## What gets tested up front vs. after upload
+
+Separate what must be proved locally before the first upload from what SP Lab checks on intake and during
+feedback rounds:
+
+| Stage | What gets tested | Local work required |
+|---|---|---|
+| **Up front (first upload)** | Evaluation privacy (`--check-text`, `review_numbers.py`), self-contained assets (`--check-assets`), rubric rules (`--check-rubric`), package audit (`audit_package.py`), clean starter baseline (`--baseline`, must be 0), passing reference run (`>= 0.95` / `1.0` with bound `score.json`, `status.json`, `reward.json`, `machine.txt`, `exit.txt`), and quick broken/shortcut controls | Build once, run required local controls and one clean reference grade, then export with `export_lab_package.py`. |
+| **In SP Lab (after upload)** | Archive format and static QC, automated AI verifier review (blocking P0 contract/integrity issues vs. P1 review findings and P2 warnings), cold build and starter/reference gates on Lab's baked Windows UE 5.8.4 cloud runner, and downstream model evaluations | None while Lab runs. Do not duplicate Lab's full cold-runner execution locally unless a specific local reproduction is needed. |
+| **On Lab feedback (same-major repair)** | Fixing reported grader, reader, rubric or play issues without breaking passing items | Read the full feedback list first and ask `grade.py --status` what changed. Iterate on check/reader fixes with `grade.py --rescore <folder> --only <IDs>`, then one full `--rescore <folder>`. Test any timing or route tweak with a 15–30 s short probe before running `grade.py --update <folder>` on only the changed play(s). Reserve a full local reference rerun for when the game itself changes, the packaged runtime changes materially, or a fresh receipt is required; never edit or fabricate a prior receipt after a run. |
+
 ## When we send feedback
 
 We run more models, and a person reviews every task. The maker may get a list of things to change, and is paid once the
 task is approved. Put our list in `feedback.md`, go through all of it before changing anything, and ask `--status` what
-each change means. Then change it all at once, redo only what is needed, raise `task_version` in `task.toml`, say in the
-report what changed for each point, and pack it again.
+each change means. Then change it all at once, reuse saved plays (`--rescore --only`, `--rescore`, or `--update`) so you
+redo only what is needed, raise `task_version` in `task.toml`, say in the report what changed for each point, and pack it again.
 
 ## Working with the maker
 
