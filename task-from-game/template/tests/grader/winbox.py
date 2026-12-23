@@ -19,6 +19,7 @@ import argparse
 import ctypes as c
 import json
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -259,6 +260,8 @@ def _bind_kernel32():
     k.GetExitCodeProcess.restype = c.c_int
     k.GetStdHandle.argtypes = [D]
     k.GetStdHandle.restype = P
+    k.GetCurrentThreadId.argtypes = []
+    k.GetCurrentThreadId.restype = D
     k.GetHandleInformation.argtypes = [P, P]
     k.GetHandleInformation.restype = c.c_int
     k.SetHandleInformation.argtypes = [P, D, D]
@@ -292,13 +295,30 @@ def _bind_advapi32():
     a.GetLengthSid.restype = D
     a.ConvertStringSecurityDescriptorToSecurityDescriptorW.argtypes = [W, D, P, P]
     a.ConvertStringSecurityDescriptorToSecurityDescriptorW.restype = c.c_int
+    a.ConvertSecurityDescriptorToStringSecurityDescriptorW.argtypes = [P, D, D, P, P]
+    a.ConvertSecurityDescriptorToStringSecurityDescriptorW.restype = c.c_int
     a.GetSecurityDescriptorDacl.argtypes = [P, P, P, P]
     a.GetSecurityDescriptorDacl.restype = c.c_int
+    a.GetSecurityInfo.argtypes = [P, D, D, P, P, P, P, P]
+    a.GetSecurityInfo.restype = D
+    a.SetSecurityInfo.argtypes = [P, D, D, P, P, P, P]
+    a.SetSecurityInfo.restype = D
     a.SetNamedSecurityInfoW.argtypes = [W, D, D, P, P, P, P]
     a.SetNamedSecurityInfoW.restype = D
     a.CreateProcessAsUserW.argtypes = [P, W, P, P, P, c.c_int, D, P, W, P, P]
     a.CreateProcessAsUserW.restype = c.c_int
     return a
+
+
+def _bind_user32():
+    if not _is_windows() or c.sizeof(P) != 8:
+        raise RuntimeError("Windows x64 isolation required")
+    u = c.WinDLL("user32", use_last_error=True)
+    u.GetProcessWindowStation.argtypes = []
+    u.GetProcessWindowStation.restype = P
+    u.GetThreadDesktop.argtypes = [D]
+    u.GetThreadDesktop.restype = P
+    return u
 
 
 def _bind_shell32():
@@ -339,7 +359,7 @@ def private_acl(path, rights=(), low=False):
     p = Path(path)
     if not owner.startswith("S-1-") or len(p.parts) < 2:
         raise RuntimeError("Private root cannot be established")
-    if not shell32.IsUserAnAdmin() or owner == "S-1-5-18":
+    if not shell32.IsUserAnAdmin() and owner != "S-1-5-18":
         raise RuntimeError("Dedicated elevated verifier required (set WINBOX_DISABLE=1 for non-elevated local dev)")
     is_dir = p.is_dir()
     sddl = build_sddl(rights=rights, is_dir=is_dir)
@@ -426,6 +446,49 @@ def _sid(a, text):
     return value
 
 
+_SCOPE_SID_RE = re.compile(r"^S-1-5-21-(?:[0-9]+-){3}1001$")
+
+
+def _grant_window_access(scope):
+    """Grant the per-run scope SID non-ACL WindowStation and Desktop access when hosted under SYSTEM."""
+    if not _SCOPE_SID_RE.fullmatch(scope):
+        raise ValueError(f"invalid scope SID: {scope!r}")
+    k = _bind_kernel32()
+    a = _bind_advapi32()
+    u = _bind_user32()
+    hwinsta = u.GetProcessWindowStation()
+    hdesk = u.GetThreadDesktop(k.GetCurrentThreadId())
+    targets = [(hwinsta, "0x0002037F"), (hdesk, "0x000201FF")]
+    for handle, mask in targets:
+        if not handle:
+            continue
+        old_dacl, sd, sddl_ptr, new_sd, new_dacl = P(), P(), P(), P(), P()
+        present, default = D(), D()
+        try:
+            rc = a.GetSecurityInfo(P(handle), D(7), D(4), None, None, ref(old_dacl), None, ref(sd))
+            if rc:
+                raise _win_error(rc)
+            check(a.ConvertSecurityDescriptorToStringSecurityDescriptorW(sd, D(1), D(4), ref(sddl_ptr), None))
+            sddl = c.wstring_at(sddl_ptr)
+            if f";;;{scope})" in sddl:
+                continue
+            updated = (sddl if sddl else "D:") + f"(A;;{mask};;;{scope})"
+            check(a.ConvertStringSecurityDescriptorToSecurityDescriptorW(W(updated), D(1), ref(new_sd), None))
+            check(a.GetSecurityDescriptorDacl(new_sd, ref(present), ref(new_dacl), ref(default)))
+            if not present.value or not new_dacl:
+                raise RuntimeError("No window station/desktop DACL")
+            rc = a.SetSecurityInfo(P(handle), D(7), D(4), None, None, new_dacl, None)
+            if rc:
+                raise _win_error(rc)
+        finally:
+            if new_sd:
+                k.LocalFree(new_sd)
+            if sddl_ptr:
+                k.LocalFree(sddl_ptr)
+            if sd:
+                k.LocalFree(sd)
+
+
 def restricted_token(scope):
     """Create a low-integrity restricted primary token with Administrators deny-only."""
     k = _bind_kernel32()
@@ -434,23 +497,36 @@ def restricted_token(scope):
     source, result = P(), P()
     check(a.OpenProcessToken(P(-1), D(0x008B), ref(source)))
     owner = account()
-    names = [owner, "S-1-1-0", "S-1-5-11", "S-1-5-32-545", "S-1-5-4", "S-1-5-12", *scope_list]
+    is_system = owner == "S-1-5-18"
+    base_names = ["S-1-1-0", "S-1-5-11", "S-1-5-32-545", "S-1-5-4", "S-1-5-12", *scope_list]
+    # Under SYSTEM (S-1-5-18), omit S-1-5-18 from SidsToRestrict so the restricted child
+    # cannot inherit SYSTEM Full Control on private or read-only verifier paths.
+    names = base_names if is_system else [owner, *base_names]
     ids = [_sid(a, x) for x in names + ["S-1-5-32-544", "S-1-16-4096"]]
     try:
         deny = SidAndAttributes(ids[-2], 0)
         logon = c.create_string_buffer(512)
         n = D()
-        check(a.GetTokenInformation(source, 28, logon, D(512), ref(n)))
-        logon_sid = SidAndAttributes.from_buffer(logon, c.sizeof(P)).Sid
-        restrict = (SidAndAttributes * (len(names) + 1))(
-            *(SidAndAttributes(i, 0) for i in ids[:-2]),
-            SidAndAttributes(logon_sid, 0),
-        )
+        logon_sid = None
+        if a.GetTokenInformation(source, 28, logon, D(512), ref(n)):
+            logon_sid = SidAndAttributes.from_buffer(logon, c.sizeof(P)).Sid
+        else:
+            err = c.get_last_error() if hasattr(c, "get_last_error") else 0
+            if not (is_system and err == 1168):
+                raise _win_error(err)
+        restrict_entries = [SidAndAttributes(i, 0) for i in ids[:-2]]
+        if logon_sid:
+            restrict_entries.append(SidAndAttributes(logon_sid, 0))
+        restrict = (SidAndAttributes * len(restrict_entries))(*restrict_entries)
         check(a.CreateRestrictedToken(
             source, D(1), D(1), ref(deny), D(0), None, D(len(restrict)), restrict, ref(result),
         ))
         desc, dacl, present, default = P(), P(), D(), D()
-        sddl = f"D:(A;;GA;;;SY)(A;;GA;;;{owner})(A;;GA;;;{scope_list[0]})"
+        sddl = (
+            f"D:(A;;GA;;;SY)(A;;GA;;;{scope_list[0]})"
+            if is_system
+            else f"D:(A;;GA;;;SY)(A;;GA;;;{owner})(A;;GA;;;{scope_list[0]})"
+        )
         check(a.ConvertStringSecurityDescriptorToSecurityDescriptorW(W(sddl), D(1), ref(desc), None))
         try:
             check(a.GetSecurityDescriptorDacl(desc, ref(present), ref(dacl), ref(default)))
@@ -462,6 +538,8 @@ def restricted_token(scope):
         check(a.SetTokenInformation(result, 25, ref(low), D(c.sizeof(low) + sid_len)))
         if not a.IsTokenRestricted(result):
             raise RuntimeError("Unrestricted token refused")
+        if is_system:
+            _grant_window_access(scope_list[0])
         return result
     finally:
         k.CloseHandle(source)
