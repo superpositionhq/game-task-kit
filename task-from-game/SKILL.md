@@ -1,6 +1,6 @@
 ---
 name: task-from-game
-description: Turns a working Unreal game into hard tasks that test an AI coding agent, on the maker's own Windows PC. Use when a game is finished and its maker wants to make a task from it. Makes maintenance tasks by default (add a feature to the game or fix a bug in it without breaking the rest), and whole-game tasks when told to. Works in stages that are locked in order, most expensive to change first, tests the task on GPT-6.2 Astra and Claude Opus 5.5 and packs it in the Harbor format for Windows.
+description: Turns a working Unreal game into hard tasks that test an AI coding agent, on the maker's own Windows PC. Use when a game is finished and its maker wants to make a task from it. Makes maintenance tasks by default (add a feature to the game or fix a bug in it without breaking the rest), and whole-game tasks when told to. Works in stages that are locked in order, most expensive to change first, tests the task locally on GPT-6.2 Astra (with local Claude Opus optional) and packs it in the Harbor format for SP Lab.
 ---
 
 # Make a task from a game
@@ -112,14 +112,14 @@ run with how things are now, and names the least that has to be redone.
 `setup.md` and `AGENTS.md`, the git history and the Codex chats. The defaults are maintenance tasks, all the stages, and up
 to 12 hours for a model run, which is the evaluation limit. Ask only if you can't find the game, or find two that fit.
 
-One thing needs a clear yes, once: **a model run uses their Codex allowance, and later their Claude allowance, keeps the PC
-busy for hours and has full access to it,** because it has to build the game. Explain this before asking.
-The models are `gpt-6.2-astra` in Codex and `claude-opus-5-5` in Claude Code, and both have to score under 0.70.
+One thing needs a clear yes, once: **a local model run uses their Codex allowance, keeps the PC busy for hours and has
+full access to it,** because it has to build the game. Explain this before asking.
+The required local model is `gpt-6.2-astra` in Codex, and it must score under 0.70. Running `claude-opus-5-5` locally
+in Claude Code is optional (never a blocker—SP Lab runs the broader multi-model suite on the cloud after upload).
 
 Then check the PC: Unreal Engine 5.8, space for at least six copies of the project and its builds, no other editor or
-build running, and `gpt-6.2-astra` in the Codex model list. If it is missing, ask us; don't swap it. Claude Code is only
-needed for the Opus run: if the maker doesn't have it, ask them to let you install it (`run_model.py` says how) and to
-sign in. If they have no Claude plan that can run it, do everything else and write in the report that we have to run Opus. `C:\workspace`,
+build running, and `gpt-6.2-astra` in the Codex model list. If it is missing, ask us; don't swap it. Only install or
+configure Claude Code if the maker already has a Claude plan and wants an optional local Opus run. `C:\workspace`,
 `C:\tests` and `C:\logs` must not exist yet, because the task uses exactly those folders. If one does, ask before you
 touch it. Everything runs on this PC: no virtual machines, no rented ones.
 
@@ -461,18 +461,20 @@ and revalidation guidance in [checker.md](checker.md#prove-it). Never tune the r
    `C:\logs\artifacts` to `runs\<run>\artifacts`. Copy the video of its longest window play to `runs\<run>\gameplay.webm`:
    the evaluation specification requires at least 60 seconds of the model's own game being tested.
 
-Score Astra's run from the first look; run it again only if `--status` says so. **Run Opus only once Astra has scored
-under 0.70 and the task is fair.** Then do the same for Opus. If it stops because their Claude plan ran out, that run
-doesn't count: run it again once the allowance is back, or leave it to us and say so.
+Score Astra's run from the first look; run it again only if `--status` says so. **A local Opus run is optional and
+never a blocker.** Only run Opus locally if Astra scored under 0.70, the task is fair, and the maker explicitly wants
+an extra local check using their Claude plan; otherwise note in `report.md` that cloud models will run in SP Lab and
+proceed to Stage 6.
 
 | Score | Do this |
 |---|---|
 | 0 | Something is wrong with the task, the checker or the run. Find out what before anything else |
 | Above 0 and under 0.70 | Apply the same evidence review as for every other score |
-| 0.70 or more, from either model | Only after reconciliation confirms the result, deepen the task or choose another and repeat the affected runs |
+| 0.70 or more, from any tested model | Only after reconciliation confirms the result, deepen the task or choose another and repeat the affected runs |
 
-The task is ready when both models score under 0.70 and at least one scores above 0. Above about 0.60 is close to the
-limit: say so in the report. Additional evaluation models are run during downstream review.
+The task is ready to pack when Astra scores under 0.70 (and any optional local Opus run also scores under 0.70), with
+at least one score above 0. Above about 0.60 is close to the limit: say so in the report. SP Lab runs additional
+evaluation models automatically after review.
 
 **Reconcile every run before deciding eligibility, whatever the score.** Use [calibration.md](calibration.md)
 to compare every awarded, missed, partial and deducted item to independent play evidence and the maker's
@@ -514,22 +516,21 @@ environment/inputs/assets/starter. This kit supplies the completed editable expe
 solution/project. Link it once. Keep solver action traces separate from gameplay video and expert proof.
 
 The results in `evidence/` must come from the files you send. Put the maker's recording from the first review there too, as
-`playthrough.mp4`. If the finished version has changed since, ask them to record it
-again.
+`playthrough.mp4`, along with `evidence/model-gameplay.webm` (at least 60 seconds of a tested model's game being played;
+a video of the finished version doesn't count). If the finished version has changed since, ask them to record
+`playthrough.mp4` again.
 
-Two zips for each task:
+Export the Harbor 1.4 task ZIP for SP Lab using [lab-export.md](lab-export.md) (`python export_lab_package.py package <task-name>-lab.zip --reference <verified reference folder>`).
+Keep private model runs, scratch folders and calibration notes outside the uploaded ZIP (retain them locally in the task
+folder in case review asks for them).
 
-- `<task-name>.zip`: what is in `package/`, inside one folder called `<task-name>`. **No model runs in it,** apart
-  from one video: `evidence/model-gameplay.webm`, at least 60 seconds of the game a tested model made, being played. A video of
-  the finished version doesn't count.
-- `<task-name>-runs.zip`: everything else in the task's folder.
-
-`report.md` is one page: what the task is, what makes it hard, every build's score, every model run in a table, whether
+`report.md` is one page: what the task is, what makes it hard, every build's score, every local model run in a table, whether
 the task is fair and why, what the maker said after playing, what isn't checked or rests on the game's own word, faults
-you fixed in our tools, and the versions of Unreal, Codex, Claude Code and Windows.
+you fixed in our tools, and the versions of Unreal, Codex (and Claude Code if used) and Windows.
 
-Show the maker the report and the size of the zips. **They send them; you don't upload anything.** After the last task
-is approved, delete `C:\codex-clean` and `C:\claude-clean`: they hold their sign-ins.
+Show the maker the report and the size of the exported ZIP so **they can upload it directly in the SP Lab UI** (you don't
+upload anything yourself unless expressly authorized). After the last task is approved, delete `C:\codex-clean` (and
+`C:\claude-clean` if created): they hold their sign-ins.
 
 ## What gets tested up front vs. after upload
 

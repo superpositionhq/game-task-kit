@@ -292,13 +292,21 @@ Continue unrelated work. Missing evidence cannot earn a pass or a zero. A materi
 - **Probe short before committing a full play.** Before adding or editing a multi-minute play or a matched pair/trio to
   fix an opening sequence, combat reach, trigger timing or camera angle, run an isolated 15–30 second probe first (off-screen
   where possible) to confirm the exact cue fires. Never spend a full capture slot debugging an unverified opening.
-- The evaluation machine has a fixed budget and smaller disk than most workstations: 8 cores, 32 GB of memory and 64 GB of
-  disk (with the baked Lab runner enforcing its configured verifier timeout). `grade.py` stops 10 minutes before the budget
-  with an error naming the last step, never a score. Keep total local play time tight—combine independent checks onto shared
-  plays, trim dead time and target well under 90 minutes locally (2 hours ceiling), dropping redundant repeats before kinds
-  of play. Check free disk space before builds or captures: hold heavy builds/captures below 30 GiB free and hold all new
-  work below 15 GiB free. Delete superseded diagnostic clips, raw PNG dumps and obsolete scratch caches once newer verified
-  evidence replaces them. Write in the report how long it took and how much disk it used.
+- **Fit comfortably inside SP Lab's 2-hour cloud verifier budget.** SP Lab's baked Windows UE 5.8.4 runner provides
+  16 CPUs, 56 GiB RAM and 300 GiB storage with a **2-hour (7,200 s) verifier timeout** (~110 minutes usable after the
+  10-minute teardown reserve). `grade.py` stops 10 minutes before the budget with an error naming the last step, never a
+  score. Reserve **20–30 minutes** for a cold Unreal build, packaging and final grading, and target **under 60–75 minutes
+  of total play time**:
+  - **Keep separate windowed launches lean (aim for 6–12, not 25+).** Each separate game launch adds ~45–65 s of fixed
+    boot, warmup and teardown overhead before gameplay starts. Combine independent checks onto shared plays and run
+    pixel-free checks as parallel `-nullrhi` headless plays.
+  - **Start right where the check happens.** Use start options or checkpoints so targeted plays run 15–45 s and end as
+    soon as the outcome settles; keep only one full 60–90 s round from the menu.
+  - **Drop redundant seed repeats before dropping kinds of play.** Repeat a seed only when behavior is genuinely
+    stochastic.
+  Check free disk space before builds or captures: hold heavy builds/captures below 30 GiB free and hold all new work
+  below 15 GiB free. Delete superseded diagnostic clips, raw PNG dumps and obsolete scratch caches once newer verified
+  evidence replaces them. Write in the report how long the check took and how much disk it used.
 
 **Lock it when:** every play has been made once on the finished version, all of them ended properly, and every line of
 `checks.md` can be answered from what was saved. Confirm the evidence exposes each material distinction.
