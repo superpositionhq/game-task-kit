@@ -78,8 +78,11 @@ You may edit the game for the sake of the task. Either end can move:
 - **A bug has to be real:** one this game had, or one it would get from ordinary development. Never plant a fault just to
   trip up a model, and never hide it. Say in `task.toml` how it came about, honestly.
 - **Nothing in the start gives the answer away:** no leftover code, settings, names, comments or history.
-- **The finished version is one the maker is proud of.** Build or improve it with them: they play, say what is wrong, you
-  fix.
+- **Push the finished version well beyond "barely works".** Build and polish it with the maker—using extra model passes
+  and hands-on review—until its feel, animation, visual clarity, audio, collision and edge-case handling are unmistakably
+  strong, strictly within what `instruction.md` requests. A wide, honest quality lead over a one-shot model gives the
+  verifier more fair, observable ways to penalize sloppy attempts without weakening checks for a rough reference or
+  overfitting to unpublished details.
 - Both ends differ only in the task. Take every other fix to both.
 
 **Too easy?** Stop and reassess. If further development is requested, consider deepening it. Add something the change has to live with: more units at once, a

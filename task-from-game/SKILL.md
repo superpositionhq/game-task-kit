@@ -193,6 +193,15 @@ Then add what the checker needs. Both the start and the finished version get it 
 
 The mode's file says how to find the task and make the two ends.
 
+**Push the finished version well ahead before locking.** Don't settle for a reference that merely checks the boxes and rely
+on a thin gap against a one-shot model. A rough or barely-working reference forces the verifier to either weaken quality
+checks so the reference passes or hunt for fragile, reference-specific differences. Before locking Stage 1, push the
+finished version's craft far ahead—using additional model passes and hands-on human review as needed to tighten movement
+feel, animation, visual clarity, audio feedback, collision, and edge-case reliability **strictly within what the public
+brief asks for**. A clearly superior reference gives the verifier more fair, player-visible ways to separate real quality
+from a weak imitation while keeping the reference effortlessly at 1.0. Express every player-visible quality expectation in
+plain player terms in `instruction.md`; never grade against unpublished flair, private constants or exact stylistic mimicry.
+
 **Lock it when:**
 
 - **You can say what makes it hard in one sentence, and it is an interaction between systems.** "There is a lot of it" and
@@ -341,10 +350,16 @@ The checker is the slowest part to make, so find out first whether the task is w
    anyway, keep the run.
 3. **The maker plays what it made** and answers one question: is it as good as the finished version?
    - **Yes:** the task is too easy. Deepen it or choose another, and start again at stage 1.
-   - **No:** reuse the maker's comments on what worked and what fell short. Ask only about material gaps.
-     Before writing checks, follow [playtest calibration](calibration.md) and record the expected distinctions
-     privately, including positive examples and withdrawals. Keep the run for stage 5. Never derive a pass mark
-     or a target score from the model's result.
+   - **No, and the gap is already clear:** reuse the maker's comments on what worked and what fell short. Ask only about
+     material gaps. Before writing checks, follow [playtest calibration](calibration.md) and record the expected
+     distinctions privately, including positive examples and withdrawals. Keep the run for stage 5. Never derive a pass
+     mark or a target score from the model's result.
+   - **No, but Astra's flaws feel hard to capture fairly because the reference itself is still rough or too close:** push
+     the finished version further before writing the checker—raising its polish, responsiveness, visual finish and
+     edge-case handling strictly within `instruction.md` (using extra model iterations and human review)—so a strict, fair
+     verifier has clear player-visible separation without overfitting to private reference details. Keep every requirement
+     stated in `instruction.md` (if a player-visible quality bar was unsaid, state it in plain player terms and reopen
+     Lock 2). Re-record the maker's playthrough if the finished version changed.
 
    That is all they decide. Whether it went wrong for a good reason is decided during review.
 4. **They record themselves playing the finished version:** one round, from the menu to the end, with no cuts and the
