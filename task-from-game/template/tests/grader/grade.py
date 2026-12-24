@@ -42,7 +42,7 @@ SHARED = HERE / "shared"
 for piece in ("win_engine", "win_game_exit", "win_tesseract"):
     sys.path.insert(0, str(SHARED / piece))
 sys.path.insert(0, str(HERE))
-from desktop_guard import INTERRUPTED, NO_UDP, Interrupted
+from desktop_guard import INTERRUPTED, NO_PRECACHE, NO_UDP, Interrupted
 import job_slots
 import visual_judge
 import sol_client
@@ -682,7 +682,7 @@ def headless(exe, play, folder, ended):
     folder.mkdir(parents=True)
     status, started = folder / "status.jsonl", time.monotonic()
     flags = list(getattr(game_exit, "FLAGS", ()))
-    cmd = [str(exe), NO_UDP, "-notraceserver", *flags, *fill(play["args"], folder),
+    cmd = [str(exe), NO_UDP, NO_PRECACHE, "-notraceserver", *flags, *fill(play["args"], folder),
            "-nullrhi", "-nosound", "-nosplash", "-unattended",
            f"-abslog={folder / 'game.log'}"]
     if winbox.is_enabled():
