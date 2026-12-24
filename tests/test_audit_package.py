@@ -253,7 +253,7 @@ class TestGraderASTChecks(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             _write_clean_package(root)
-            path = root / "evidence/records/reference/score.json"
+            path = (root / "evidence/records/reference/score.json").resolve()
             read = Path.read_bytes
 
             def guarded(file):
