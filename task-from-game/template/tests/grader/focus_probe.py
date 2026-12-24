@@ -39,7 +39,8 @@ def helper(user):
     user.DispatchMessageW.argtypes = [ctypes.POINTER(w.MSG)]
     user.DispatchMessageW.restype = ctypes.c_ssize_t
     left = user.GetSystemMetrics(76) - 16  # SM_XVIRTUALSCREEN
-    hwnd = create(0x80, "STATIC", "Verifier focus probe", 0x80000000, left, 0, 1, 1,
+    SS_NOTIFY = 0x100
+    hwnd = create(0x80, "STATIC", "Verifier focus probe", 0x80000000 | SS_NOTIFY, left, 0, 1, 1,
                   None, None, None, None)
     if not hwnd:
         raise Interrupted("could not create focus helper")

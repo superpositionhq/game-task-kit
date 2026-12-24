@@ -197,6 +197,84 @@ class TestAuditPackageClean(unittest.TestCase):
 
 
 class TestGraderASTChecks(unittest.TestCase):
+    def scan(self, source):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / "tests/grade.py"
+            path.parent.mkdir()
+            path.write_text(source, encoding="utf-8")
+            findings = []
+            ap.check_grader_ast(root, [("tests/grade.py", path)], findings)
+            return {f.code: f.severity for f in findings}
+
+    def test_restricted_owner(self):
+        args = 'args = ["zen", "--owner-pid", str(os.getpid())]\n'
+        self.assertEqual(self.scan(args + "winbox.wrap_windows_cmd(args)"), {"restricted_owner_pid": "error"})
+        self.assertFalse(self.scan(args + "subprocess.Popen(args)"))
+        self.assertFalse(self.scan('winbox.wrap_windows_cmd(["zen"])'))
+
+    def test_release_zen_ownership(self):
+        import runpy
+
+        package_source = runpy.run_path(str(TOOLS_DIR.parent / "tools/build_kit.py"))["package_source"]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "package.py"
+            legacy = 'args = ["zen",\n            "--owner-pid", str(os.getpid())]\n'
+            path.write_text(legacy)
+            with self.assertRaises(SystemExit):
+                package_source(path)
+            path.write_text(legacy + "child.terminate()\nchild.wait()\n")
+            self.assertEqual(package_source(path), 'args = ["zen"]\nchild.terminate()\nchild.wait()\n')
+
+    def test_static_hit_test(self):
+        source = ('def probe():\n    hwnd = u.CreateWindowExW(0, "STATIC", "check", 0x80000000, x, y)\n'
+                  '    if u.WindowFromPoint(pt) == hwnd: return True')
+        self.assertEqual(self.scan(source), {"static_hit_test": "error"})
+        self.assertFalse(self.scan(source.replace("0x80000000", "0x80000100")))
+        self.assertFalse(self.scan(source.replace("== hwnd", "== game")))
+
+    def test_live_status(self):
+        read = '(out / "status.jsonl").read_text()'
+        loop = 'while game.poll() is None:\n    '
+        self.assertEqual(self.scan(loop + read), {"live_status_read": "error"})
+        self.assertFalse(self.scan(loop + 'try: ' + read + '\n    except PermissionError: time.sleep(.01)'))
+        self.assertFalse(self.scan(read))
+
+    def test_capture(self):
+        for call in ("u.GetDC(hwnd)", "u.PrintWindow(hwnd, dc, 0)"):
+            self.assertEqual(self.scan(call), {"window_capture": "warning"})
+            self.assertFalse(self.scan(call + "\nu.GetDC(None)"))
+
+    def test_compile_without_execution(self):
+        self.assertEqual(self.scan("return 1"), {"syntax_error": "error"})
+        self.assertFalse(self.scan("raise RuntimeError()"))
+
+    def test_unreadable_evidence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write_clean_package(root)
+            path = root / "evidence/records/reference/score.json"
+            read = Path.read_bytes
+
+            def guarded(file):
+                if file == path:
+                    raise PermissionError(13, "denied", str(path))
+                return read(file)
+
+            with mock.patch.object(Path, "read_bytes", guarded):
+                result = ap.audit_package(root)
+            self.assertEqual([f["code"] for f in result["findings"]], ["unreadable_file"])
+
+    def test_read_error_is_one_finding(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write_clean_package(root)
+            path = root / "tests/grader/bad.py"
+            path.write_bytes(b"\xff")
+            result = ap.audit_package(root)
+            self.assertEqual([f["code"] for f in result["findings"]], ["unreadable_file"])
+
+
     def test_stage_floor_and_double_floor(self):
         with tempfile.TemporaryDirectory() as tmp:
             pkg = Path(tmp) / "pkg"

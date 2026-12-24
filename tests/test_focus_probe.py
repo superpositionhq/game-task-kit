@@ -33,6 +33,7 @@ class Focus(unittest.TestCase):
 
     def test_success_and_video_evidence(self):
         data = self.run_probe()
+        self.assertTrue(self.u.CreateWindowExW.call_args.args[3] & 0x100)
         self.assertEqual(self.u.SetForegroundWindow.call_args_list, [call(77), call(51)])
         self.u.DestroyWindow.assert_called_once_with(77)
         self.d.xdo.send.assert_not_called()

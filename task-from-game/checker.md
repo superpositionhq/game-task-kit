@@ -321,6 +321,18 @@ Use the Stage 3 probe guidance for any gap uncovered here. Reopen only affected 
 evidence on each applicable build with `--update`. A change to measurement logic alone uses `--rescore`
 when a grader already exists. Never discard a requirement because another one is easier to measure.
 
+### Faults that stopped our graders
+
+| What happened and why | Wrong | Fix |
+|---|---|---|
+| Zen exited and packaging produced no score. The restricted child could not open the elevated grader. | `["--owner-pid", str(os.getpid())]` | Omit the flag. Keep the child handle and call `child.terminate()` and `child.wait()` in cleanup. Give it only accessible paths and pipes. |
+| The probe always looked occluded because `WindowFromPoint` skipped our STATIC window. | `CreateWindowExW(0, "STATIC", title, style, ...)` | Use `style \| SS_NOTIFY` (0x100). Retry brief coverage for a few seconds before reporting interruption. |
+| Flip-model capture froze on frame one. | `GetDC(hwnd)` or `PrintWindow(hwnd, ...)` | Capture the composed screen with `GetDC(None)`, crop the visible client and verify a known scene change changes the frames. |
+| A healthy game missed an attack, restart or meter and lost the whole score. | `if not hit: raise CheckerError()` | `if not hit: return 0, "no hit"`. Continue other items. Only harness faults withhold reward. |
+| The game held its file open (Windows error 32) or was halfway through a row. | `json.loads(path.read_text().splitlines()[-1])` | Poll `rows_of(path, 65536)` with a short deadline. Retry sharing failures and incomplete lines. |
+| A changed function failed on its first call with a string path or undefined name. | `root / "Engine"` with a string | Use `Path(root) / "Engine"`. Compile the modules and exercise changed functions with small fixtures to catch name and type errors. |
+| UE died when the work folder pushed the cache path over 119 characters. | `out = deep_test_tree / task / version` | Use a short dedicated root such as `Path(r"C:\g") / run_id`. Check the full cache path stays within 119 characters. |
+
 ### Build checks as you go
 
 As soon as a measurement distinguishes the intended cases, give the outcome a stable ID in

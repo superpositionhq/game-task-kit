@@ -54,6 +54,18 @@ def check_hygiene(repo=REPO):
     print(f"public hygiene check passed ({len(tracked)} tracked files)")
 
 
+def package_source(path):
+    """Drop the legacy parent PID dependency. The helper already owns cleanup in finally."""
+    source = path.read_text(encoding="utf-8")
+    legacy = ',\n            "--owner-pid", str(os.getpid())]'
+    if legacy in source and "child.terminate()" in source and "child.wait()" in source:
+        source = source.replace(legacy, "]")
+    if "--owner-pid" in source:
+        sys.exit(f"Review changed Zen ownership in {path} before release")
+    compile(source, str(path), "exec")
+    return source
+
+
 def main():
     if sys.argv[1:] == ["--check-hygiene"]:
         check_hygiene()
@@ -79,7 +91,10 @@ def main():
         sys.exit("these name our own tasks or machines:\n  " + "\n  ".join(private))
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         for path, rel in entries:
-            z.write(path, "task-from-game/" + rel)
+            if rel == GRADER + "win_package/package.py":
+                z.writestr("task-from-game/" + rel, package_source(path))
+            else:
+                z.write(path, "task-from-game/" + rel)
     print(f"{out}: {len(entries)} files, {out.stat().st_size / 1e6:.0f} MB")
 
 

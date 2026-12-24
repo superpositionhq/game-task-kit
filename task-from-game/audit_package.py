@@ -276,9 +276,90 @@ def _safe_unix_fallback_nodes(tree: ast.AST) -> set[ast.AST]:
     return safe
 
 
-def _check_python_ast(rel: str, text: str, findings: list[Finding]) -> None:
+def _check_windows_calls(tree, rel, emit, captures):
+    """Only follow direct calls and simple local assignments. Never import a grader."""
+    parents = {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
+
+    def enclosing(node):
+        while node in parents:
+            node = parents[node]
+            yield node
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                break
+
+    def name(call):
+        if isinstance(call, ast.Call):
+            if isinstance(call.func, ast.Attribute):
+                return call.func.attr
+            if isinstance(call.func, ast.Name):
+                return call.func.id
+        return ""
+
+    def assigned(expr):
+        if not isinstance(expr, ast.Name):
+            return expr
+        stmt = next((p for p in enclosing(expr) if isinstance(p, ast.stmt)), None)
+        block = getattr(parents.get(stmt), "body", None)
+        if isinstance(block, list) and stmt in block:
+            for prev in reversed(block[:block.index(stmt)]):
+                if not isinstance(prev, ast.Assign) or len(prev.targets) != 1:
+                    break
+                if isinstance(prev.targets[0], ast.Name) and prev.targets[0].id == expr.id:
+                    return prev.value
+        return expr
+
+    class_arg = {"CreateWindowExW": 1, "CreateWindowExA": 1, "CreateWindowW": 0, "CreateWindowA": 0}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Compare) and len(node.ops) == 1 and isinstance(node.ops[0], (ast.Eq, ast.NotEq)):
+            pair = [assigned(node.left), assigned(node.comparators[0])]
+            for window, hit in (pair, pair[::-1]):
+                offset = class_arg.get(name(window))
+                if name(hit) != "WindowFromPoint" or offset is None or len(window.args) < offset + 3:
+                    continue
+                cls, style = window.args[offset], window.args[offset + 2]
+                if (isinstance(cls, ast.Constant) and cls.value in ("STATIC", "Static", "static")
+                        and isinstance(style, ast.Constant) and type(style.value) is int and not style.value & 0x100):
+                    emit("static_hit_test", window.lineno, "WindowFromPoint skips STATIC without SS_NOTIFY")
+        if not isinstance(node, ast.Call):
+            continue
+        fn = name(node)
+        if fn in ("wrap_windows_cmd", "run_restricted", "spawn_restricted") and node.args:
+            cmd = assigned(node.args[0])
+            if isinstance(cmd, (ast.List, ast.Tuple)):
+                for flag, value in zip(cmd.elts, cmd.elts[1:]):
+                    if (isinstance(flag, ast.Constant) and flag.value == "--owner-pid"
+                            and ast.unparse(value) in ("str(os.getpid())", "os.getpid()")):
+                        emit("restricted_owner_pid", node.lineno, "Restricted helper may not open the grader PID")
+        if fn in ("GetDC", "PrintWindow") and node.args:
+            screen = fn == "GetDC" and ast.unparse(node.args[0]) in ("None", "0")
+            captures.setdefault("screen" if screen else "window", (rel, node.lineno))
+        if fn == "grab" and ast.unparse(node.func) in ("ImageGrab.grab", "PIL.ImageGrab.grab"):
+            captures.setdefault("screen", (rel, node.lineno))
+        if fn in ("read_text", "read_bytes", "open"):
+            path = node.func.value if isinstance(node.func, ast.Attribute) else next(iter(node.args), None)
+            if not path or not any(isinstance(n, ast.Constant) and n.value == "status.jsonl" for n in ast.walk(path)):
+                continue
+            if fn == "open":
+                args = node.args if isinstance(node.func, ast.Attribute) else node.args[1:]
+                if any(k.arg == "mode" for k in node.keywords) or (args and ast.unparse(args[0]) not in ("'r'", "'rb'")):
+                    continue
+            scope = list(enclosing(node))
+            if any(isinstance(n, (ast.Try, ast.TryStar)) for n in scope):
+                continue
+            for loop in scope:
+                if isinstance(loop, ast.While) and any(
+                    isinstance(c, ast.Compare) and name(c.left) == "poll" and len(c.ops) == 1
+                    and isinstance(c.ops[0], ast.Is) and ast.unparse(c.comparators[0]) == "None"
+                    for c in ast.walk(loop.test)
+                ):
+                    emit("live_status_read", node.lineno, "Retry sharing violations and incomplete rows during play")
+                    break
+
+
+def _check_python_ast(rel: str, text: str, findings: list[Finding], captures: dict) -> None:
     try:
-        tree = ast.parse(text)
+        tree = ast.parse(text, filename=rel)
+        compile(tree, rel, "exec", dont_inherit=True)
     except SyntaxError as exc:
         findings.append(
             Finding(
@@ -295,6 +376,7 @@ def _check_python_ast(rel: str, text: str, findings: list[Finding]) -> None:
     def emit(code: str, line: int | None, message: str, **evidence: object) -> None:
         findings.append(Finding("grader_ast", code, "error", rel, message, line=line, evidence=dict(evidence)))
 
+    _check_windows_calls(tree, rel, emit, captures)
     _FloorFlow(emit).visit(tree)
     safe_nodes = _safe_unix_fallback_nodes(tree)
 
@@ -383,12 +465,19 @@ def _check_python_ast(rel: str, text: str, findings: list[Finding]) -> None:
 
 
 def check_grader_ast(root: Path, files: list[tuple[str, Path]], findings: list[Finding]) -> None:
+    captures = {}
     for rel, path in files:
         if not _is_grader_source(rel):
             continue
-        text = _read_text(path)
-        if rel.lower().endswith(".py"):
-            _check_python_ast(rel, text, findings)
+        try:
+            if rel.lower().endswith(".py"):
+                text = path.read_text(encoding="utf-8-sig")
+                _check_python_ast(rel, text, findings, captures)
+            else:
+                text = _read_text(path)
+        except (OSError, ValueError, RecursionError, OverflowError) as exc:
+            findings.append(Finding("grader_ast", "unreadable_file", "error", rel, str(exc)))
+            continue
 
         # Line-level checks for hardcoded GPU model names and personal home paths
         for lineno, line in enumerate(text.splitlines(), 1):
@@ -418,6 +507,12 @@ def check_grader_ast(root: Path, files: list[tuple[str, Path]], findings: list[F
                         evidence={"match": m.group(0)},
                     )
                 )
+
+
+    if "window" in captures and "screen" not in captures:
+        rel, line = captures["window"]
+        findings.append(Finding("grader_ast", "window_capture", "warning", rel,
+                                "Window-only capture can freeze. Verify changing composed frames.", line=line))
 
 
 # ---------------------------------------------------------------------------
@@ -1568,20 +1663,36 @@ def audit_package(package_dir: str | Path, *, check_video: bool = True) -> dict[
     if not root.is_dir():
         raise FileNotFoundError(f"Package directory not found: {package_dir}")
 
-    files = list(_iter_package_files(root))
     findings: list[Finding] = []
     checks_run = ["grader_ast", "launcher", "rubric", "public_leak", "packaging"]
 
-    check_grader_ast(root, files, findings)
-    check_launcher(root, findings)
-    binary_ids = check_rubric_tiers(root, findings)
-    check_public_leaks(root, files, findings)
-    toml_data = _check_task_toml(root, files, findings)
-    _check_sha256sums(root, findings)
-    _check_evidence_agreement(root, files, toml_data, findings, binary_ids)
-    _check_answer_versions(root, files, findings)
+    def inspect(check, *args, default=None):
+        try:
+            return check(root, *args)
+        except (OSError, ValueError, TypeError, LookupError, AttributeError, RecursionError, ArithmeticError) as exc:
+            path = getattr(exc, "filename", None)
+            rel = _rel_posix(Path(path), root) if path and Path(path).is_relative_to(root) else check.__name__
+            if not any(f.path == rel and f.code == "unreadable_file" for f in findings):
+                findings.append(Finding("packaging", "unreadable_file", "error", rel,
+                                        f"Incomplete {check.__name__}: {exc}"))
+            return default
+
+    files = []
+    try:
+        files.extend(_iter_package_files(root))
+    except OSError as exc:
+        findings.append(Finding("packaging", "unreadable_file", "error", ".", f"Incomplete inventory: {exc}"))
+
+    inspect(check_grader_ast, files, findings)
+    inspect(check_launcher, findings)
+    binary_ids = inspect(check_rubric_tiers, findings, default=set())
+    inspect(check_public_leaks, files, findings)
+    toml_data = inspect(_check_task_toml, files, findings, default={})
+    inspect(_check_sha256sums, findings)
+    inspect(_check_evidence_agreement, files, toml_data, findings, binary_ids)
+    inspect(_check_answer_versions, files, findings)
     if check_video:
-        _check_videos(root, files, findings)
+        inspect(_check_videos, files, findings)
 
     errors = sum(1 for f in findings if f.severity == "error")
     warnings = sum(1 for f in findings if f.severity == "warning")
