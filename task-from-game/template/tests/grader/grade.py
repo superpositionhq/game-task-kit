@@ -477,11 +477,31 @@ def play_mark(checks, play):
                  [hashlib.sha256(p.read_bytes()).hexdigest() for p in files]])
 
 
+def open_shared(path, limit_s=1.0):
+    """Open a file the game may be writing. Unreal holds it alone for each row, and Windows refuses a read just then."""
+    until = time.monotonic() + limit_s
+    while True:
+        try:
+            return open(path, "rb")
+        except PermissionError:
+            if time.monotonic() >= until:
+                raise
+            time.sleep(0.002)
+
+
 def rows_of(path, tail=None):
-    """The JSON rows of a file, however each is spaced. A row cut short by a crash is left out."""
+    """The JSON rows of a file, however each is spaced. A row cut short by a crash is left out.
+
+    With a tail it is read while the game runs: a file the game never lets go of has no rows yet."""
     if not Path(path).is_file():
         return []
-    with open(path, "rb") as f:
+    try:
+        file = open_shared(path)
+    except PermissionError:
+        if tail:
+            return []
+        raise
+    with file as f:
         if tail:
             f.seek(0, 2)
             f.seek(max(0, f.tell() - tail))
