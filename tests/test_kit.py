@@ -443,6 +443,24 @@ class Kit(unittest.TestCase):
                           ("play: nvidia-smi did not list an NVIDIA GPU", None)):
             self.assertEqual(self.g.window_ending(why), want)
 
+    def test_a_status_file_the_game_is_writing_is_read_a_moment_later(self):
+        from unittest.mock import patch
+        path = self.dir / "status.jsonl"
+        path.write_text('{"end": true}\n')
+        real, held = open, [2]
+
+        def busy(name, *args, **kwargs):
+            if str(name) == str(path) and held[0]:
+                held[0] -= 1
+                raise PermissionError(13, "used by another process")
+            return real(name, *args, **kwargs)
+
+        with patch("builtins.open", busy):
+            self.assertTrue(self.g.has_ended(path, {"end": True}))
+            held[0] = 10 ** 9  # held for good: no rows while the game runs, an error once the play is read
+            self.assertEqual(self.g.rows_of(path, 65536), [])
+            self.assertRaises(PermissionError, self.g.rows_of, path)
+
     def test_a_changed_input_file_makes_its_play_old(self):
         play = {"name": "a", "args": [r"-input={grader}\inputs\win.jsonl"]}
         (self.dir / "tests/grader/inputs/win.jsonl").write_text("1")
