@@ -65,7 +65,7 @@ python3 task-from-game/audit_package.py path/to/package --skip-video
    - Verifies every active tier in 5-tier gradient items (`0`, `0.25`, `0.5`, `0.75`, `1`) is reachable by `floor(4 * m / N) / 4` for `N`-subcheck items unless explicitly marked unused/unreachable.
    - Flags tier collisions (`m/n` claims that disagree with quantization) and conflicting subcheck counts across `rubric.json` and check maps.
 4. **Public-Contract Text & Binary Leak Scanner (`public_leak`)**:
-   - Scans `instruction.md`, `GDD.md`, `docs/`, and text inputs for rubric IDs (`R01`–`R99`), point/weight leaks, grading tier/cap rules, and personal paths.
+   - Scans `instruction.md`, `GDD.md`, `docs/`, and text inputs for rubric IDs (`R01`–`R99`), point/weight leaks, private grader filenames, and personal paths.
    - Inspects PNG `tEXt`/`iTXt`/`zTXt` metadata chunks and ASCII/binary FBX files under `environment/inputs/` for build-path or personal-path leaks.
 5. **Single-Version Evidence & Packaging Reconciliation (`packaging`)**:
    - Validates `task.toml` metadata, semver `task_version`, timeouts, and `starter_project` path.

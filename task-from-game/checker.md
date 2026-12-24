@@ -361,7 +361,7 @@ If a shared piece has a fault, fix it and say so in the report, so that everyone
 | `grade.py --check-rubric` | Checks the rubric rules and exact callable coverage before building |
 | `grade.py --check-assets` | Finds assets that the start or the finished version uses but the package doesn't hold, and supplied ones missing from `supplied.md`. Run it from the package folder |
 | `grade.py --same-as <folder>` | Compares this package with another copy, and names every file that differs. `evidence\` is left out |
-| `grade.py --check-text` | Refuses tolerances and pass marks in what the model gets, and lists lines that might be one. Run it from the package folder |
+| `grade.py --check-text` | Checks public files for private evaluation details. Run it from the package folder |
 | `grade.py --quick` | The build and one play of each kind. An estimate, in `quick.json` |
 | `grade.py --rescore <folder> --quick` | The same estimate from a full check's saved plays, to compare with |
 | `grade.py --rescore <folder> --only ID [ID ...]` | Diagnostic re-check of only the named rubric items on saved plays; writes `partial-rescore-*.json` with no full reward |
@@ -395,8 +395,12 @@ corrections. Never fit weights or cutoffs to the score gap, nor require a gap wh
 - **Use one criterion per independent outcome.** Give each an `id` (R01, R02, ...), one primary
   dimension and a weight of **10, 7, 3, -3, -7 or -10**.
   Nothing else is allowed. 10 is for the core of the game, 7 for what clearly matters, 3 for finish.
-- At least two items weigh 10 and at least one is a deduction. Deductions add up to less than half of the points.
-- An item is all or nothing (`binary`), or has exactly five described levels: 1, 0.75, 0.5, 0.25 and 0 (`gradient`).
+- **P0 (BLOCK)** if fewer than two items weigh +10. Include at least one deduction. Deductions total less than half the points.
+- **P0 (BLOCK)** if the rubric or grader breaks the scale. A `gradient` item describes exactly 0, 0.25, 0.5, 0.75 and 1
+  in `levels` and awards only those steps. Mark unreachable steps unused. A `binary` item omits `levels` and awards only 0 or 1.
+- Publish every limit that decides points in `instruction.md` or `environment/inputs/`, including pass marks,
+  tolerances, counts, times and each step boundary. Disclosing item weights, rubric IDs, grader code, file names
+  or paths, answer keys or measurement methods is a **P0 leak**.
 - Multiply each signed weight by its awarded level, sum and divide by the fixed sum of positive weights.
   Floor the result at zero. Preserve credit for unrelated successes.
 - A deduction is for a fault that was seen. Never reward and deduct for the same thing, and never add a deduction only to
@@ -465,9 +469,7 @@ corrections. Never fit weights or cutoffs to the score gap, nor require a gap wh
 - **Don't take points for using or replacing supplied assets,** unless `supplied.md` says that one may not be replaced.
 - **If a check is stricter than the text, change the check.** Leave room in every pass mark: don't take it straight from
   the finished version.
-- **If a check needs an exact size the model was never given, loosen the check or drop it.** Never add a tolerance, a pass
-  mark or a centimetre to the text to make a check fair. Only a rule of the game keeps its number: see `SKILL.md`,
-  stage 2.
+- **If a check needs an exact size the model was never given, loosen the check or drop it.** Publish required limits before locking the brief.
 - **Keep capture and scoring rules deterministic.** Freeze measurements, anchors, seeds, tie handling
   and weights before validation. Use deterministic probes by default. Only the verified visual evaluation
   route above may supply a runtime visual judgment. No live human decisions or other services.
@@ -511,9 +513,7 @@ corrections. Never fit weights or cutoffs to the score gap, nor require a gap wh
 Some pass marks have no right answer: how far the ball runs ahead at a sprint, how much a foot may slide, how close the
 light must be to the pictures. Don't guess these. Show the maker and let them draw the line.
 
-Separate private tolerances from public requirements. A maker-calibrated threshold can measure a
-published experience even when the player instructions contain no numbers. A change in implementation
-does not by itself invalidate the threshold. Compare like units and contexts. Put the derived numbers directly in the checker as private tolerances.
+Compare like units and contexts. Publish the maker-approved tolerance and use it in the checker.
 A feature-presence test
 cannot replace a calibrated test of its quality. Follow [maker decision controls](calibration.md#maker-decision-controls)
 on every revision. Check that changing only the calibrated property changes actual item credit.
@@ -547,7 +547,7 @@ the middle setting and work outwards.
 On each side separately, extend an accepted extreme or add a smaller step when the first change already fails.
 Reuse existing clips. Ask once more at most, then use the best answer you have and say so in the report.
 
-Put all the rows on the same page, so they are asked once. The instructions say what should happen, never the pass mark.
+Put all the rows on the same page, so they are asked once. Include the agreed pass mark in the instructions.
 
 ### Have another agent audit it
 

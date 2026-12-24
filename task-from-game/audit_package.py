@@ -10,7 +10,7 @@ it. Checks five areas:
      reward write).
   3. Rubric gradient tier reachability for N-subcheck items.
   4. Public-contract text and binary leak scan (rubric IDs, weight/point and
-     tier/cap rules in public docs; personal/build paths in PNG tEXt/iTXt/zTXt
+     grader files in public docs; personal/build paths in PNG tEXt/iTXt/zTXt
      chunks and ASCII/binary FBX files under environment/inputs/).
   5. Single-version evidence and packaging reconciliation (task.toml metadata,
      SHA256SUMS integrity, reward/score/summary agreement, duplicate/mixed
@@ -76,14 +76,7 @@ _WEIGHT_LEAK_RE = re.compile(
     r"(?:weight|权重|扣分|worth)\s*[:= ]*[+-]?\d+|(?:[+-]|\b)(?:10|7|3)\s*(?:pts\b|points\b|分(?!钟))",
     re.I,
 )
-_TIER_RULE_LEAK_RE = re.compile(
-    r"(?:five|six|[56五六])[- ]*(?:tier|band|档|级评分)"
-    r"|0\.25.{0,50}0\.5.{0,50}0\.75|0\.75.{0,50}0\.5.{0,50}0\.25|分档线"
-    r"|(?:crash|deduct|penalt|崩溃|扣分).{0,80}(?:cap\b|order|tie\b|first|once|封顶|上限|顺序|优先|同分|只扣)"
-    r"|(?:priorit|优先级).{0,80}(?:rubric|评分|权重|分值)|rubric.{0,50}priorit"
-    r"|(?:private threshold|私有阈值).{0,30}(?:\d|阈值|threshold)",
-    re.I,
-)
+_GRADER_FILE_RE = re.compile(r"\b(?:grade\.py|score\.py|checks\.py|rubric\.json|test\.(?:bat|ps1|sh)|tests[/\\]grader)\b", re.I)
 _SCORING_CONTEXT_RE = re.compile(
     r"(?<![A-Za-z0-9])R(?:0[1-9]|[1-9]\d)(?!\d)|rubric|reward|\bscor(?:e|ing)|tier|penalt|deduct|threshold"
     r"|[五六56][- ]?(?:档|band)|points?\b|pts\b|评分|得分|扣分|分值|分档|阈值|档位|\d+\s*分\b",
@@ -693,25 +686,37 @@ def _walk_json_nodes(obj):
             yield from _walk_json_nodes(v)
 
 
-def check_rubric_tiers(root: Path, findings: list[Finding]) -> None:
+def check_rubric_tiers(root: Path, findings: list[Finding]) -> set[str]:
     rubric_path = root / "tests/rubric.json"
     if not rubric_path.is_file():
         alt = root / "tests/grader/rubric.json"
         if alt.is_file():
             rubric_path = alt
         else:
-            return
+            return set()
     rel = _rel_posix(rubric_path, root)
     try:
         raw = json.loads(_read_text(rubric_path))
     except ValueError as exc:
         findings.append(Finding("rubric", "invalid_rubric_json", "error", rel, f"Invalid JSON: {exc}"))
-        return
+        return set()
 
     items = raw.get("items", raw.get("criteria")) if isinstance(raw, dict) else raw
     if not isinstance(items, list):
         findings.append(Finding("rubric", "invalid_rubric_shape", "error", rel, "Expected a list of rubric items"))
-        return
+        return set()
+
+    rows = [row for row in items if isinstance(row, dict)]
+    if sum(row.get("weight") == 10 for row in rows) < 2:
+        findings.append(Finding("rubric", "insufficient_core_items", "error", rel,
+                                "P0: at least two positive items must weigh 10"))
+    binary_ids = set()
+    for row in rows:
+        if row.get("type") == "binary":
+            binary_ids.update(k for k in (row.get("id"), row.get("key")) if isinstance(k, str))
+            if "levels" in row:
+                findings.append(Finding("rubric", "invalid_binary_levels", "error", rel,
+                                        f"{row.get('id')}: binary items must omit levels"))
 
     # Collect sibling config nodes (rubric_map.json, config.json, lines.json) for subcheck counts
     config_nodes: list[dict] = []
@@ -849,6 +854,7 @@ def check_rubric_tiers(root: Path, findings: list[Finding]) -> None:
                             )
                         )
                     claimed_counts[m_val] = level_key
+    return binary_ids
 
 
 # ---------------------------------------------------------------------------
@@ -995,14 +1001,14 @@ def check_public_leaks(root: Path, files: list[tuple[str, Path]], findings: list
                             evidence={"match": m.group(0)},
                         )
                     )
-            if m := _TIER_RULE_LEAK_RE.search(line):
+            if m := _GRADER_FILE_RE.search(line):
                 findings.append(
                     Finding(
                         "public_leak",
-                        "tier_rule_leak",
+                        "grader_file_leak",
                         "error",
                         rel,
-                        f"Public document leaks grading tier, cap, or deduction rule ('{m.group(0)}')",
+                        f"Public document leaks private grader file ('{m.group(0)}')",
                         line=lineno,
                         evidence={"match": m.group(0)},
                     )
@@ -1206,7 +1212,32 @@ def _scores_agree(a: float, b: float) -> bool:
     return abs(a - b) <= 1e-9 or a == round(b, 4) or b == round(a, 4)
 
 
-def _check_evidence_agreement(root: Path, files: list[tuple[str, Path]], toml_data: dict, findings: list[Finding]) -> None:
+def _check_item_levels(score: dict, rel: str, binary_ids: set[str], findings: list[Finding]) -> None:
+    def check(key, value):
+        allowed = (0, 1) if key in binary_ids else (0, 0.25, 0.5, 0.75, 1)
+        if type(value) not in (int, float) or value not in allowed:
+            findings.append(Finding("rubric", "invalid_item_level", "error", rel,
+                                    f"P0: {key} awarded {value!r}, expected one of {allowed}"))
+
+    items = score.get("items")
+    if isinstance(items, list):
+        for row in items:
+            if isinstance(row, dict) and isinstance(row.get("id"), str) and "level" in row:
+                check(row["id"], row["level"])
+    levels = score.get("levels")
+    if isinstance(levels, dict):
+        for key, value in levels.items():
+            check(key, value)
+        deductions = score.get("deduction_evidence")
+        if isinstance(deductions, dict):
+            for key, entry in deductions.items():
+                if isinstance(entry, dict) and "level" in entry:
+                    check(key, entry["level"])
+
+
+def _check_evidence_agreement(
+    root: Path, files: list[tuple[str, Path]], toml_data: dict, findings: list[Finding], binary_ids: set[str]
+) -> None:
     meta = toml_data.get("metadata") if isinstance(toml_data.get("metadata"), dict) else {}
     expected_task_id = meta.get("task_id")
     expected_version = meta.get("task_version")
@@ -1219,7 +1250,9 @@ def _check_evidence_agreement(root: Path, files: list[tuple[str, Path]], toml_da
             continue
         folder, _, name = rel.rpartition("/")
         low_name = name.lower()
-        if low_name in evidence_names:
+        if low_name in evidence_names or low_name == "quick.json" or (
+            low_name.startswith(("rescore-", "partial-rescore-")) and low_name.endswith(".json")
+        ):
             by_dir.setdefault(folder, {})[low_name] = path
 
     for folder, group in sorted(by_dir.items()):
@@ -1244,7 +1277,10 @@ def _check_evidence_agreement(root: Path, files: list[tuple[str, Path]], toml_da
                 obj = json.loads(raw.decode("utf-8-sig"))
                 if not isinstance(obj, dict):
                     raise ValueError("expected JSON object")
-                parsed[name] = obj
+                if name == "score.json" or name not in evidence_names:
+                    _check_item_levels(obj, rel, binary_ids, findings)
+                if name in evidence_names:
+                    parsed[name] = obj
             except ValueError as exc:
                 findings.append(
                     Finding("packaging", "evidence_invalid_json", "error", rel, f"Invalid JSON in {name}: {exc}")
@@ -1538,11 +1574,11 @@ def audit_package(package_dir: str | Path, *, check_video: bool = True) -> dict[
 
     check_grader_ast(root, files, findings)
     check_launcher(root, findings)
-    check_rubric_tiers(root, findings)
+    binary_ids = check_rubric_tiers(root, findings)
     check_public_leaks(root, files, findings)
     toml_data = _check_task_toml(root, files, findings)
     _check_sha256sums(root, findings)
-    _check_evidence_agreement(root, files, toml_data, findings)
+    _check_evidence_agreement(root, files, toml_data, findings, binary_ids)
     _check_answer_versions(root, files, findings)
     if check_video:
         _check_videos(root, files, findings)

@@ -23,6 +23,9 @@ and file layout. Verify actual tool availability on the baked runner before deli
 
 ## Export
 
+**P0 (BLOCK)** if fewer than two items weigh +10 or the rubric or grader breaks the scale.
+Gradients describe all five `levels` and award only 0, 0.25, 0.5, 0.75 or 1. Binary items omit `levels` and award only 0 or 1.
+
 Run the buyer audit on the authored directory as usual. Use a current kit launcher and grader, including the release Python runtime. With Python 3.11 or newer, run this from the kit directory.
 
 ```powershell

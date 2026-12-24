@@ -9,9 +9,9 @@
   "weight": 10,
   "levels": {
    "1": "Every match is won.",
-   "0.75": "At least three quarters are won.",
+   "0.75": "Unused with two matches. Three quarters won would qualify.",
    "0.5": "At least half are won.",
-   "0.25": "At least a quarter are won.",
+   "0.25": "Unused with two matches. One quarter won would qualify.",
    "0": "Fewer than a quarter are won."
   }
  },

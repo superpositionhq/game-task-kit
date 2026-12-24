@@ -128,7 +128,9 @@ def _write_clean_package(root: Path) -> None:
             "type": "binary",
             "weight": -3,
             "description": "No runtime crash during replay.",
+            "key": "crash",
         },
+        {"id": "R03", "type": "binary", "weight": 10, "description": "A match starts."},
     ]
     (root / "tests/rubric.json").write_text(json.dumps(rubric, indent=2), encoding="utf-8")
 
@@ -356,14 +358,65 @@ class TestRubricTierReachability(unittest.TestCase):
             self.assertIn("conflicting_subcheck_count", codes)
 
 
+class TestScoringRules(unittest.TestCase):
+    def test_template_quantizes_shares(self):
+        import runpy
+
+        share = runpy.run_path(str(TOOLS_DIR / "template/tests/grader/checks.py"))["share"]
+        self.assertEqual([share(n, 5) for n in range(6)], [0, 0, 0.25, 0.5, 0.75, 1])
+
+    def test_two_positive_core_items(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pkg = Path(tmp)
+            _write_clean_package(pkg)
+            path = pkg / "tests/rubric.json"
+            rows = json.loads(path.read_text())
+            self.assertTrue(ap.audit_package(pkg)["ok"])
+            rows[-1]["levels"] = {}
+            path.write_text(json.dumps(rows))
+            self.assertIn("invalid_binary_levels", _codes(ap.audit_package(pkg)))
+            del rows[-1]["levels"]
+            rows[-1]["weight"] = -10
+            path.write_text(json.dumps(rows))
+            self.assertIn("insufficient_core_items", _codes(ap.audit_package(pkg)))
+
+    def test_saved_awards(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pkg = Path(tmp)
+            _write_clean_package(pkg)
+            path = pkg / "evidence/score.json"
+            for record, valid in [
+                ({"items": [{"id": "R01", "level": n / 4} for n in range(5)]}, True),
+                ({"items": [{"id": "R01", "level": 0.6}]}, False),
+                ({"items": [{"id": "R03", "level": 0.5}]}, False),
+                ({"levels": {"R01": 0.75, "crash": 1}}, True),
+                ({"levels": {"crash": 0.25}}, False),
+                ({"levels": {"R01": 0.3}}, False),
+            ]:
+                with self.subTest(record=record):
+                    path.write_text(json.dumps(record))
+                    report = ap.audit_package(pkg)
+                    self.assertEqual(report["ok"], valid, report["findings"])
+                    self.assertEqual("invalid_item_level" in _codes(report), not valid)
+
+
 class TestPublicLeakScanner(unittest.TestCase):
+    def test_public_limits(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pkg = Path(tmp)
+            _write_clean_package(pkg)
+            (pkg / "environment/inputs/GDD.md").write_text(
+                "Five-tier boundaries: 0, 0.25, 0.5, 0.75, 1 for 0 to 4 hits in 10 seconds. Tolerance 5 cm."
+            )
+            self.assertTrue(ap.audit_package(pkg)["ok"])
+
     def test_instruction_text_leaks(self):
         with tempfile.TemporaryDirectory() as tmp:
             pkg = Path(tmp) / "pkg"
             _write_clean_package(pkg)
             (pkg / "instruction.md").write_text(
                 "Item R01 is worth +10 points.\n"
-                "Scored on a five-tier band (0.25 / 0.5 / 0.75) with a crash penalty cap.\n"
+                "See tests/grader/grade.py.\n"
                 f"Reference file was at {_MAC_HOME}/project/ref.txt\n",
                 encoding="utf-8",
             )
@@ -374,7 +427,7 @@ class TestPublicLeakScanner(unittest.TestCase):
             codes = _codes(report)
             self.assertIn("rubric_id_leak", codes)
             self.assertIn("weight_leak", codes)
-            self.assertIn("tier_rule_leak", codes)
+            self.assertIn("grader_file_leak", codes)
             self.assertIn("personal_path_leak", codes)
 
     def test_png_text_itxt_and_fbx_binary_leaks(self):

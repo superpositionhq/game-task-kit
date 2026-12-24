@@ -10,8 +10,8 @@ description: Turns a working Unreal game into hard tasks that test an AI coding 
 Write every developer-facing file as a normal game development assignment. This applies to
 T1, T2 and T3, including existing drafts and revisions. Never paste this authoring guide into
 the assignment. The developer needs to know what to build, preserve and deliver. Keep the
-fact that this is an RL task or benchmark, model identities, scoring, penalties, pass marks,
-rubrics, judges, hidden cases, probes, test routes and measurement tolerances private.
+fact that this is an RL task or benchmark, model identities, item weights, penalties,
+rubrics, judges, hidden cases, probes, test routes and measurement methods private.
 Do not hint at them through warnings, filenames, comments, sample data or examples.
 
 State every required outcome and constraint fairly. Include real gameplay numbers, required
@@ -313,12 +313,12 @@ before a model run.
 - Before locking a task whose route depends on timing, layouts or player choices, plan alternative routes.
   If this kit includes the experimental reactive adapter, read `reactive.md` before considering it.
   Decide how to observe and reach the relevant conditions across valid implementations. Publish any new
-  observation and input interface before the first attempt. Keep the actual decision rules private.
+  observation and input interface before the first attempt. Keep the measurement method private.
 - Demonstrate a full success and a reachable failure with ordinary controls or equivalent replay on the packaged
   reference, including recovery where offered. Developer shortcuts may help debugging but cannot establish this.
 - `checks.md` maps each numbered requirement to an observable player outcome, the evidence to save and
   a plausible false positive. Cover quality as well as functionality. Express important differences in
-  the public brief in player terms, keeping private measurements and tolerances out. Resolve gaps before lock.
+  the public brief in player terms, including required tolerances. Resolve gaps before lock.
 - The start holds no part of the answer: nothing in its code, settings, names or history gives it away, and no copy or
   early version of the asset the model has to make.
 - `grade.py --check-assets` passes: both ends hold every asset they use, and `supplied.md` lists what the model is given.
@@ -419,8 +419,9 @@ Keep the verifier deadline and report timeouts and incomplete responses separate
 Freeze the prompts, effort and evidence transformation with the grader. See [Sol setup](visual-judging.md#package-and-run).
 **Hard kit limit** — at most 20% of all available positive rubric points may depend on an LLM.
 Declare every such ID in tests/grader/sol_items.json. All deductions stay deterministic. Then use
-one criterion per independent outcome. Choose binary for clear-cut results and
-consider five anchored gradient levels for measurable degrees of quality. Follow the rubric review
+one criterion per independent outcome. **P0 (BLOCK)** if fewer than two items weigh +10 or the rubric or grader
+breaks the scale. Describe all five gradient steps in `levels` and award only 0, 0.25, 0.5, 0.75 or 1.
+Binary items omit `levels` and award only 0 or 1. Follow the rubric review
 in [checker.md](checker.md#stage-4-checks-pass-marks-points) before finalizing and locking checks.
 
 For variable routes, freeze the task-specific rules in Stage 3. In Stage 4 test a second valid route or
