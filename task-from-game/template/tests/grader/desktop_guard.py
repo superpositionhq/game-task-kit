@@ -5,6 +5,8 @@ import time
 
 INTERRUPTED = "DESKTOP_INTERRUPTED:"
 NO_UDP = "-UDPMESSAGING_TRANSPORT_ENABLE=false"
+# Unreal otherwise compiles every shader pipeline ahead in each play: 600 CPU seconds, and 31 s more before it exits.
+NO_PRECACHE = "-dpcvars=r.PSOPrecaching=0"
 
 
 class Interrupted(RuntimeError):
@@ -31,6 +33,9 @@ class Desktop:
         u.GetUserObjectInformationW.argtypes = [w.HANDLE, w.INT, w.LPVOID, w.DWORD, ctypes.POINTER(w.DWORD)]
         self.dwm = ctypes.WinDLL("dwmapi").DwmGetWindowAttribute
         self.dwm.argtypes = [w.HWND, w.DWORD, w.LPVOID, w.DWORD]
+        # Windows lets no program take the focus for 200 s after any input, so each play after the first never got it.
+        u.SystemParametersInfoW.argtypes = [w.UINT, w.UINT, w.LPVOID, w.UINT]
+        u.SystemParametersInfoW(0x2001, 0, None, 0)  # SPI_SETFOREGROUNDLOCKTIMEOUT
         self.hwnd = self.pid = None
         self.recording = False
 

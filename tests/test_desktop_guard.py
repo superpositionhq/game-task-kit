@@ -42,6 +42,13 @@ class Guard(unittest.TestCase):
     def key(self):
         self.d.xdo.send(SimpleNamespace(type=1))
 
+    def test_each_play_may_take_the_focus_after_the_one_before(self):
+        user, dwm = Mock(), Mock()
+        with patch.object(dg.ctypes, "WinDLL", side_effect=lambda name, **_: user if name == "user32" else dwm,
+                          create=True):
+            dg.Desktop(Mock())
+        user.SystemParametersInfoW.assert_called_once_with(0x2001, 0, None, 0)
+
     def test_focus_loss_is_not_reclaimed_with_input(self):
         self.key()
         self.d.user.GetForegroundWindow.return_value = 999

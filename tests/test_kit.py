@@ -1190,7 +1190,7 @@ class Dx12Portability(unittest.TestCase):
         with patch.object(wp.winbox, "is_enabled", return_value=False):
             wp.wrap_game_for_winbox(args_disabled)
         self.assertEqual(args_disabled.game, game_exe)
-        self.assertEqual(args_disabled.game_args, [wp.NO_UDP, "-seed=1"])
+        self.assertEqual(args_disabled.game_args, [wp.NO_UDP, wp.NO_PRECACHE, "-seed=1"])
 
         # 5) _consume_winbox_flags strips custom flags before play.main().
         with patch.dict(os.environ, {}, clear=False):

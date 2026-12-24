@@ -23,7 +23,7 @@ os.environ.setdefault("REAL_INPUT_GPU", "")  # optional GPU filter; DXGI DX12 ch
 
 import play  # noqa: E402
 from grade import CANDIDATE_CRASH_EXIT, rows_of  # noqa: E402
-from desktop_guard import Desktop, Interrupted, NO_UDP  # noqa: E402
+from desktop_guard import Desktop, Interrupted, NO_PRECACHE, NO_UDP  # noqa: E402
 import focus_probe  # noqa: E402
 import job_slots  # noqa: E402
 import winbox  # noqa: E402
@@ -168,7 +168,7 @@ def session_hop(argv, timeout):
 
 def wrap_game_for_winbox(args):
     """Wrap the candidate game invocation inside winbox when Windows isolation is active."""
-    args.game_args = [NO_UDP, *args.game_args]
+    args.game_args = [NO_UDP, NO_PRECACHE, *args.game_args]
     if not winbox.is_enabled():
         return
     winbox_script = os.path.abspath(winbox.__file__)
