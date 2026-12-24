@@ -597,7 +597,9 @@ def package():
     engine = find_engine(log=say)
     if engine is None:
         raise CheckerError(MISSING)
-    out = ARTIFACTS / "package"
+    # Longer than 8 characters: Windows looks up a name that could be a short (8.3) one in its parent folder. A
+    # restricted build account may not list that folder, and Unreal then gets a cut-off temporary folder.
+    out = ARTIFACTS / "packaged-build"
     timeout_s = int(min(3600, time_left())) or 1
     pkg_script = SHARED / "win_package" / "package.py"
     if winbox.is_enabled():
