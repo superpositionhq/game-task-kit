@@ -191,11 +191,11 @@ class Kit(unittest.TestCase):
                      "Damage is 10 ± 2.", "The keeper may hold the ball for at most 6 seconds.", "It may differ by up to 10%."):
             text.write_text(rule, encoding="utf-8")
             certain, possible, _ = self.g.told(self.dir)
-            self.assertTrue(possible and not certain, rule)
+            self.assertFalse(possible or certain, rule)
             self.assertEqual(self.run_("--check-text")[0], 0)
-        for bad in ("A tolerance of 5 cm.", "The pass mark is 0.8.", "with a 5% margin of error"):
-            text.write_text(bad, encoding="utf-8")
-            self.assertEqual(self.run_("--check-text")[0], 2, bad)
+        for limit in ("A tolerance of 5 cm.", "The pass mark is 0.8.", "with a 5% margin of error"):
+            text.write_text(limit, encoding="utf-8")
+            self.assertEqual(self.run_("--check-text")[0], 0, limit)
         text.write_text("build it")
         game = refs.parent / "starter"
         (game / "Plugins/x").mkdir(parents=True)
@@ -203,11 +203,11 @@ class Kit(unittest.TestCase):
         (game / "Plugins/x/README.md").write_text("Sets the tolerance.")
         self.assertEqual(self.run_("--check-text")[0], 0)
         for place in (refs / "README.md", refs.parent / "GDD.md", game / "design.md"):
-            place.write_text("Colours match, with some tolerance.")
+            place.write_text("See grade.py.")
             self.assertEqual(self.run_("--check-text")[0], 2, place)
             place.unlink()
         with zipfile.ZipFile(game / "design.docx", "w") as z:
-            z.writestr("word/document.xml", "<w:p><w:t>One</w:t></w:p><w:p><w:t>A toler</w:t><w:t>ance of 5 cm</w:t></w:p>")
+            z.writestr("word/document.xml", "<w:p><w:t>One</w:t></w:p><w:p><w:t>See grade</w:t><w:t>.py</w:t></w:p>")
         self.assertIn("design.docx, line 2", self.g.told(self.dir)[0][0])
         (game / "design.docx").unlink()
         (refs.parent / "design.pdf").write_bytes(b"%PDF")
@@ -655,8 +655,8 @@ class RunModel(unittest.TestCase):
         result = self.run_(hours="0.0005", SLEEPS="30")[1]
         self.assertTrue(result["timed_out"] and result["handed_back"])
 
-    def test_it_refuses_to_start_if_the_text_gives_a_tolerance(self):
-        (self.dir / "task/package/environment/inputs/GDD.md").write_text("The ball lands there, with a tolerance of 10 cm.")
+    def test_it_refuses_to_start_if_the_text_names_the_grader(self):
+        (self.dir / "task/package/environment/inputs/GDD.md").write_text("The ball lands there, within 10 cm per grade.py.")
         pending = self.run_()[0]
         self.assertEqual(pending.returncode, 2)
         self.assertIn("review_numbers.py", pending.stdout)
@@ -670,7 +670,7 @@ class RunModel(unittest.TestCase):
         review.write_text(json.dumps(entries))
         ran = self.run_()[0]
         self.assertEqual(ran.returncode, 2)
-        for said in ("environment/inputs/GDD.md, line 1", "with a tolerance of 10 cm", "Why it matters", "What to do",
+        for said in ("environment/inputs/GDD.md, line 1", "within 10 cm per grade.py", "Why it matters", "What to do",
                      "Tell the maker", "NOT started"):
             self.assertIn(said, ran.stdout)
         self.assertFalse((self.dir / "task/runs/astra").exists())

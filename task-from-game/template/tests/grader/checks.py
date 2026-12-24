@@ -32,8 +32,8 @@ PLAYS = [
 
 
 def share(good, all_of):
-    """A level from a share: 1, 0.75, 0.5, 0.25 or 0, rounded down."""
-    return int(4 * good / all_of) / 4 if all_of else 0
+    """P0: award a gradient step (0, 0.25, 0.5, 0.75 or 1), rounding the share down."""
+    return (4 * good // all_of) / 4 if all_of else 0
 
 
 def matches(plays):

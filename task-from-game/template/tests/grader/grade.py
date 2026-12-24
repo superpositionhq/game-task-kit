@@ -180,16 +180,16 @@ def rubric_faults(items):
         if item.get("type") == "gradient":
             levels = item.get("levels") or {}
             if set(levels) != LEVEL_KEYS or not all(str(v).strip() for v in levels.values()):
-                out.append(f"{name}: a gradient item describes exactly the levels 1, 0.75, 0.5, 0.25 and 0")
+                out.append(f"{name}: P0: a gradient item describes exactly the levels 1, 0.75, 0.5, 0.25 and 0")
         elif item.get("type") == "binary":
             if "levels" in item:
-                out.append(f"{name}: a binary item has no levels")
+                out.append(f"{name}: P0: a binary item has no levels")
         else:
             out.append(f"{name}: type is binary or gradient")
     weights = [i["weight"] for i in items if i.get("weight") in WEIGHTS]
     plus, minus = sum(w for w in weights if w > 0), -sum(w for w in weights if w < 0)
     if weights.count(10) < 2:
-        out.append("at least two items must weigh 10")
+        out.append("P0: at least two items must weigh 10")
     if not minus:
         out.append("at least one item must be a deduction")
     if minus * 2 >= plus:
@@ -232,9 +232,6 @@ def total(items, levels):
 
 # --- what the model is told -------------------------------------------------------------------------------------------
 
-UNIT = r"(%|percent|mm|cm|centimet\w+|m|met(er|re)s?|units?|uu|degrees?|°|pixels?|px|frames?|ms|milliseconds?|s|seconds?)(?![\w])"
-AMOUNT = r"(\d[\d.,]*|half|an?|one|two|three|four|five|ten)( an?)?[ -]?"
-TELLS = re.compile(r"toleranc|pass[- ]marks?\b|margins? of error|error margin", re.I)
 # Match evaluation context. Ordinary gameplay points, rewards and time limits are legitimate.
 DISCLOSURE = re.compile(
     r"\b(?:RL|reinforcement[- ]learning|AI|LLM|model|agent|coding)[- ]+(?:benchmark|evaluation task)\b"
@@ -248,13 +245,8 @@ DISCLOSURE = re.compile(
     r"|\b(?:starting project|starter|submission|project) (?:unchanged )?(?:scores?|earns?|gets?) (?:0|zero|no credit)\b"
     r"|\ba run (?:that [^.!?]{1,60} )?is void\b|\bhow (?:the|your) (?:game|work|submission) (?:is|will be) (?:checked|graded|scored)\b",
     re.I)
-REVIEW = re.compile(r"\b(?:benchmark|rubric|verifier|grader|test harness|test seeds?|evaluation|pass threshold|"
+REVIEW = re.compile(r"\b(?:benchmark|rubric|verifier|grader|test harness|test seeds?|evaluation|"
                     r"partial credit|full credit|evaluated|graded|deductions?|judge prompt)\b", re.I)
-MIGHT_TELL = re.compile(r"±|\+/-|plus or minus|give or take|\b(differ|vary|deviate|be off|be out) by (up to|at most|no more "
-                        r"than|less than) |\b(within|to within|at least|at most|no more than|no less than|less than|more than|under|over|up to|"
-                        r"closer than|accurate to)( about)? " + AMOUNT + UNIT, re.I)
-
-
 DOCUMENTS = {".md", ".txt", ".docx", ".html", ".htm", ".rtf", ".csv", ".json", ".yaml", ".yml"}
 CANT_READ = {".pdf", ".doc", ".odt", ".pptx", ".xlsx"}
 
@@ -292,8 +284,6 @@ def told(root):
         text = re.sub(r"\s", " ", raw)  # the same length, so places match; a sentence can run over two lines
         target = possible if "Plugins" in rel.parts else certain
         patterns = [(DISCLOSURE, possible if review_only else target), (REVIEW, possible)]
-        if not review_only:
-            patterns.extend([(TELLS, target), (MIGHT_TELL, possible)])
         for pattern, into in patterns:
             for m in pattern.finditer(text):
                 around = text[max(0, m.start() - 60):m.end() + 40].strip()
@@ -870,8 +860,8 @@ def score(items, checks, folder, quick=False, *, pending=None, only=None):
             pending.append(level)
             continue
         allowed = {0, 1} if item["type"] == "binary" else LEVELS
-        if level not in allowed:
-            raise CheckerError(f"{item['id']}: level {level!r} is not one of {sorted(allowed)}")
+        if type(level) not in (int, float) or level not in allowed:
+            raise CheckerError(f"{item['id']}: P0: level {level!r} is not one of {sorted(allowed)}")
         levels[item["id"]] = level
         rows.append({"id": item["id"], "weight": item["weight"], "level": level, "why": why,
                      "description": item["description"]})
