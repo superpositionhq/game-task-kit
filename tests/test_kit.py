@@ -938,7 +938,7 @@ class LauncherAndDeadlineContract(unittest.TestCase):
         self.g.PROJECT.mkdir(parents=True)
         (self.g.PROJECT / "UEGame.uproject").write_text("{}", encoding="utf-8")
 
-        out_root = self.g.ARTIFACTS / "package"
+        out_root = self.g.ARTIFACTS / "packaged-build"
         outer = out_root / "run-001/archive/Windows/UEGame.exe"
         inner = out_root / "run-001/archive/Windows/UEGame/Binaries/Win64/UEGame.exe"
         inner.parent.mkdir(parents=True)
@@ -963,6 +963,9 @@ class LauncherAndDeadlineContract(unittest.TestCase):
         self.assertEqual(exe.parts[-4:], ("Windows", "UEGame", "Binaries", "Win64", "UEGame.exe")[-4:])
         self.assertEqual(exe.name, "UEGame.exe")
         self.assertIn("Binaries", exe.parts)
+        given = Path(seen_cmd[0][seen_cmd[0].index("--out") + 1])
+        self.assertEqual(given, out_root)
+        self.assertGreater(len(given.name), 8, "a name of up to 8 characters is looked up in a folder the build may not list")
         # Command was wrapped through winbox and staged package.py outside grader dir.
         self.assertIn("run", seen_cmd[0])
         self.assertIn("--", seen_cmd[0])
