@@ -417,6 +417,8 @@ review. Require the predicted median on controls. Preserve every reading. Never 
 For Sol pilots and scoring, omit generation-token caps. Use the approved provider default.
 Keep the verifier deadline and report timeouts and incomplete responses separately from judgments.
 Freeze the prompts, effort and evidence transformation with the grader. See [Sol setup](visual-judging.md#package-and-run).
+Review [Faults that stopped our graders](checker.md#faults-that-stopped-our-graders) when writing checks.
+
 **Hard kit limit** — at most 20% of all available positive rubric points may depend on an LLM.
 Declare every such ID in tests/grader/sol_items.json. All deductions stay deterministic. Then use
 one criterion per independent outcome. **P0 (BLOCK)** if fewer than two items weigh +10 or the rubric or grader
