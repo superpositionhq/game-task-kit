@@ -96,8 +96,11 @@ Use your judgment about the mix. Avoid packs that do all the creative and techni
 
 - Single player and offline, played with keyboard and mouse. No online services and no paid plugins.
 - A full loop: a menu, a round that can be won and lost, pause, restart and quit. Doing nothing must not win.
-- It runs as a packaged Windows game, not only in the editor, and plays in a window of 1200 by 675.
+- It runs as a packaged Windows game, not only in the editor, and plays in a window of 1200 by 675. Lock or clip the mouse cursor inside the gameplay viewport (releasing on pause, menus, or Alt-Tab) so aiming never drags or resizes the window, and keep camera and reticle aiming aligned.
 - Anything random comes from a seed, so the same start can be played again.
+- Keep core mechanics reachable within 5 to 15 seconds of starting a round (or from clean, ordinary stage starts) with fast retries—no long intro walks or idle waits before the player can act.
+- Make distinct mechanics, object classes, and state changes visually unmistakable in the scene itself (silhouettes, motion, VFX, and animation cues—not just HUD text).
+- Keep maps, textures, and plugins lean so a cold Windows package builds and cooks in roughly 5 to 10 minutes.
 
 **Everything else is up to them:** what the game is, how it plays, looks and sounds, how big it gets and when it is done.
 Help them make the game they have in mind. Don't steer them towards a genre, a style or a way of working.
@@ -107,7 +110,7 @@ Help them make the game they have in mind. Don't steer them towards a genre, a s
 - If they haven't said what the game is, ask. How to go about building it is their choice too.
 - Tell them when there is something to play, and ask what is wrong with it.
 - Don't say something is fixed until you have run the game and checked.
-- Commit each time something works, and say what changed. Tag each finished version: later features and fixes start there.
+- Commit each time something works, and say what changed. Tag each finished version: later features and fixes start there. Keep each tagged version clean of stubs, dead hooks, or unused assets for planned future upgrades. When adding a major upgrade you may later turn into a benchmark task, favor interlocking mechanics (where multiple systems interact) over isolated single-mechanic tweaks.
 
 ## When the game is finished
 
