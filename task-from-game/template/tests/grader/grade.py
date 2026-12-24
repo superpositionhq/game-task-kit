@@ -44,6 +44,7 @@ for piece in ("win_engine", "win_game_exit", "win_tesseract"):
 sys.path.insert(0, str(HERE))
 from desktop_guard import INTERRUPTED, NO_PRECACHE, NO_UDP, Interrupted
 import job_slots
+import live_read
 import visual_judge
 import sol_client
 import score_inputs
@@ -461,22 +462,10 @@ def play_mark(checks, play):
     files = [p for p in sorted((HERE / "inputs").rglob("*")) if p.is_file() and
              any("{grader}" in a and p.name in a for a in play["args"])]
     if any(row[1] == "focus_loss" for row in play.get("timeline") or []):
-        files.extend(HERE / name for name in ("focus_probe.py", "desktop_guard.py", "window_play.py"))
+        files.extend(HERE / name for name in ("focus_probe.py", "desktop_guard.py", "live_read.py", "window_play.py"))
     return mark([{k: v for k, v in play.items() if k != "quick"}, checks.ENDED,
                  checks.WINDOW_TITLE if play.get("timeline") else None,
                  [hashlib.sha256(p.read_bytes()).hexdigest() for p in files]])
-
-
-def open_shared(path, limit_s=1.0):
-    """Open a file the game may be writing. Unreal holds it alone for each row, and Windows refuses a read just then."""
-    until = time.monotonic() + limit_s
-    while True:
-        try:
-            return open(path, "rb")
-        except PermissionError:
-            if time.monotonic() >= until:
-                raise
-            time.sleep(0.002)
 
 
 def rows_of(path, tail=None):
@@ -486,16 +475,11 @@ def rows_of(path, tail=None):
     if not Path(path).is_file():
         return []
     try:
-        file = open_shared(path)
+        text = live_read.read(path, tail).decode("utf-8-sig", errors="replace")
     except PermissionError:
         if tail:
             return []
         raise
-    with file as f:
-        if tail:
-            f.seek(0, 2)
-            f.seek(max(0, f.tell() - tail))
-        text = f.read().decode("utf-8-sig", errors="replace")
     rows = []
     for line in text.splitlines():
         try:
