@@ -438,6 +438,12 @@ all job files and instrumented builds out of the game and submission. Formal val
 
 ## Stage 5: test it on models, then judge if it is fair
 
+If the maker wants to compare gameplay across returns, use the [local video review](review/guide.md)
+after the first review and checker proofs. Count the saved first look once. Use the existing
+run by default. Only add trials for an explicitly requested comparison that follows the
+launch and reconciliation rules below. Let the maker review the clips before any automated
+critique. Keep the review folder outside the task. Resume here to reconcile the results.
+
 Keep the weights locked in stage 4. If a model score exposes a faulty check, follow the correction
 and revalidation guidance in [checker.md](checker.md#prove-it). Never tune the rubric to the model's score.
 

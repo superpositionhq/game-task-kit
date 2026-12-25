@@ -1,0 +1,103 @@
+{
+  "campaign_id": "review01",
+  "task_id": null,
+  "reviewer": null,
+  "task": "C:/author/task",
+  "kit": null,
+  "python": null,
+  "game": "C:/author/source",
+  "starter": "C:/author/starter",
+  "scenes": {
+    "cargo/window/window.webm": {
+      "id": "cargo",
+      "requirement": "Cargo falls when unsupported.",
+      "published_at": "instruction.md, cargo section",
+      "initial_state": "Crate resting on a pallet",
+      "target_role": "Supported crate",
+      "preconditions": [
+        "Crate resting in contact"
+      ],
+      "allowed_actions": [
+        "Move the pallet"
+      ],
+      "navigation_variations": [
+        "Approach from either side"
+      ],
+      "success": [
+        "Crate falls after losing support"
+      ],
+      "protected_invariants": [
+        "Player stays controllable"
+      ],
+      "valid_variations": [
+        "Slide before falling"
+      ],
+      "failure_examples": [
+        "Hover after support leaves"
+      ],
+      "required_evidence": [
+        "Continuous video before and after contact"
+      ],
+      "control_change": "Leave pallet under crate",
+      "control_expected": "Crate stays supported",
+      "regression": "Remove support again after a reset and observe the fall."
+    }
+  },
+  "controls": [
+    {
+      "path": "C:/author/controls/alternative",
+      "role": "alternative",
+      "operator": "eq",
+      "target": 1
+    },
+    {
+      "path": "C:/author/controls/defect",
+      "role": "defect",
+      "operator": "lt",
+      "target": 1
+    },
+    {
+      "path": "C:/author/controls/flat-box",
+      "role": "control",
+      "operator": "lt",
+      "target": 0.7
+    },
+    {
+      "path": "C:/author/controls/art-only",
+      "role": "control",
+      "operator": "lt",
+      "target": 0.5
+    },
+    {
+      "path": "C:/author/controls/stripped",
+      "role": "control",
+      "operator": "lt",
+      "target": 0.65
+    }
+  ],
+  "author_model": null,
+  "gpt": null,
+  "gemini": null,
+  "initial_auto_qa": false,
+  "frames": 24,
+  "review_tokens": 4096,
+  "workers": 1,
+  "solve_hours": 12,
+  "grade_seconds": 18000,
+  "author_seconds": 7200,
+  "minimum_free_gib": 50,
+  "solvers": [
+    {
+      "model": "gpt-6.2-astra",
+      "harness_version": null,
+      "attempts": 1,
+      "saved_runs": [
+        "astra"
+      ]
+    }
+  ],
+  "mode": "T2",
+  "cycles": 2,
+  "fresh_check": false,
+  "extra_private_roots": []
+}
