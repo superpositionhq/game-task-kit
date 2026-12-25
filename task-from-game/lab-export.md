@@ -17,7 +17,7 @@ patch. Ask the Lab team to bake and verify a new version before authoring for it
 
 Set `gpus = 1` and optionally `gpu_types = ["l4", "t4"]` in `[environment]`. Place task
 files and small offline dependencies in `environment/inputs/`. Keep the engine, OS and
-toolchain unchanged. Do not request a custom `docker_image`, add setup scripts or depend
+toolchain unchanged. Do not request a custom `docker_image`, declare `[[environment.mcp_servers]]`, add setup scripts or depend
 on downloads. The historical scratch placeholder has no effect. The audit checks declarations
 and file layout. Verify actual tool availability on the baked runner before delivery.
 

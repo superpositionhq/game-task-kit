@@ -98,21 +98,45 @@ class Export(unittest.TestCase):
                     self.assertEqual(files[src.relative_to(self.root).as_posix()], src.read_bytes())
                 self.out.unlink()
 
-    def test_preserve_frozen_solver_tools_only(self):
+    def test_reject_mcp_servers(self):
         source = tomllib.loads((self.root / "task.toml").read_text())
         tools = [dict(name=n, transport="stdio", command=rf"C:\ProgramData\AgentRemotes\mcp\{n}\launch.cmd", args=[])
                  for n in ("unreal", "node-repl")]
-        source["environment"]["mcp_servers"] = tools
-        with self.assertRaises(ValueError):
-            lab.manifest(source)
-        with self.assertWarnsRegex(UserWarning, "cannot execute"):
-            output = tomllib.loads(lab.manifest(source, preserve_grader=True))
-        self.assertEqual(output["environment"]["mcp_servers"], tools)
-        self.assertNotIn("mcp_servers", output["verifier"]["environment"])
-        for change in (dict(command="other"), dict(args=["unexpected"]), dict(env={"X": "1"})):
-            source["environment"]["mcp_servers"] = [tools[0] | change, tools[1]]
-            with self.assertRaisesRegex(ValueError, "MCP"):
-                lab.manifest(source, preserve_grader=True)
+        expected = r"remove \[\[environment\.mcp_servers\]\].*not installed on the runner image"
+        for declaration in (
+            tools,
+            [tools[0]],
+            [tools[1]],
+            [],
+            [tools[0] | dict(command="other"), tools[1]],
+            [tools[0] | dict(args=["unexpected"]), tools[1]],
+            [tools[0] | dict(env={"X": "1"}), tools[1]],
+        ):
+            source["environment"]["mcp_servers"] = declaration
+            for frozen in (False, True):
+                with self.subTest(declaration=declaration, preserve_grader=frozen):
+                    with self.assertRaisesRegex(ValueError, expected):
+                        lab.manifest(source, preserve_grader=frozen)
+        del source["environment"]["mcp_servers"]
+        source["verifier"]["environment"] = {"mcp_servers": tools}
+        for frozen in (False, True):
+            with self.subTest(table="verifier.environment", preserve_grader=frozen):
+                with self.assertRaisesRegex(ValueError, expected):
+                    lab.manifest(source, preserve_grader=frozen)
+        manifest_path = self.root / "task.toml"
+        manifest_path.write_text(
+            manifest_path.read_text(encoding="utf8")
+            + '\n[[environment.mcp_servers]]\nname = "unreal"\ntransport = "stdio"\n'
+            + 'command = "C:\\\\ProgramData\\\\AgentRemotes\\\\mcp\\\\unreal\\\\launch.cmd"\nargs = []\n'
+            + '\n[[environment.mcp_servers]]\nname = "node-repl"\ntransport = "stdio"\n'
+            + 'command = "C:\\\\ProgramData\\\\AgentRemotes\\\\mcp\\\\node-repl\\\\launch.cmd"\nargs = []\n',
+            encoding="utf8",
+        )
+        for frozen in (False, True):
+            with self.subTest(export_preserve_grader=frozen):
+                with self.assertRaisesRegex(ValueError, expected):
+                    self.build(preserve_grader=frozen)
+                self.assertFalse(self.out.exists())
 
     def test_invalid_legacy_headers(self):
         source = lab.read(self.root / "task.toml")

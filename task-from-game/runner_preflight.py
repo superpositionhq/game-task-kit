@@ -67,12 +67,6 @@ def check_projects(files, configured, override):
         raise ValueError(f"unbound starter requires --ue-version and matching solution: {unbound}")
 
 
-def frozen_tools():
-    """Historical declarations are data for static review, never permission to run a command."""
-    return [dict(name=name, transport="stdio", command=rf"C:\ProgramData\AgentRemotes\mcp\{name}\launch.cmd", args=[])
-            for name in ("unreal", "node-repl")]
-
-
 def buyer_environment(source, override=None, *, preserve_grader=False):
     """The buyer launcher and grader in this kit require Windows UE5."""
     meta = source["metadata"]
@@ -103,6 +97,11 @@ def buyer_environment(source, override=None, *, preserve_grader=False):
         for key, value in table.items():
             if key == "docker_image" and (table is env or table is other) and value == "scratch":
                 continue
+            if key == "mcp_servers":
+                raise ValueError(
+                    "Unsupported mcp_servers in task.toml: remove [[environment.mcp_servers]] "
+                    "because those MCP launchers are not installed on the runner image."
+                )
             if (key in {"image", "image_family", "image_override", "patch_images", "dockerfile", "build", "tools",
                         "required_tools", "toolchain", "packages", "setup_script", "dependencies"}
                     or key.endswith(("_image", "_image_family", "_image_override"))):
@@ -124,10 +123,6 @@ def buyer_environment(source, override=None, *, preserve_grader=False):
     for table in (env, other):
         extra = table.keys() - {"os", "gpus", "gpu_types", "cpus", "memory_mb", "storage_mb", "workdir",
                                 "network_mode", "docker_image", "target_platform"}
-        if table is env and preserve_grader and "mcp_servers" in extra:
-            if table["mcp_servers"] != frozen_tools():
-                raise ValueError("Unsupported frozen MCP declaration")
-            extra.remove("mcp_servers")
         if extra:
             raise ValueError(f"Unsupported environment keys {sorted(extra)}. Use gpus and gpu_types for GPU requests")
         if table.get("workdir", "/workspace") != "/workspace" or table.get("network_mode", "no-network") != "no-network":

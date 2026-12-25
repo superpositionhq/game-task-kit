@@ -116,6 +116,24 @@ class Buyer(unittest.TestCase):
                 self.reject()
                 path.unlink()
 
+    def test_reject_mcp_servers(self):
+        mcp_block = (
+            '\n[[environment.mcp_servers]]\nname = "unreal"\ntransport = "stdio"\n'
+            'command = "C:\\\\ProgramData\\\\AgentRemotes\\\\mcp\\\\unreal\\\\launch.cmd"\nargs = []\n'
+            '\n[[environment.mcp_servers]]\nname = "node-repl"\ntransport = "stdio"\n'
+            'command = "C:\\\\ProgramData\\\\AgentRemotes\\\\mcp\\\\node-repl\\\\launch.cmd"\nargs = []\n'
+        )
+        self.path.write_text(self.source + mcp_block, encoding="utf8")
+        findings = self.findings()
+        self.assertTrue(findings)
+        self.assertIn("[[environment.mcp_servers]]", findings[0]["message"])
+        self.assertIn("not installed on the runner image", findings[0]["message"])
+        for frozen in (False, True):
+            with self.subTest(preserve_grader=frozen):
+                with self.assertRaisesRegex(ValueError, r"remove \[\[environment\.mcp_servers\]\]"):
+                    export_lab_package.export(self.root, self.out, preserve_grader=frozen, ue_version="5.8.4")
+                self.assertFalse(self.out.exists())
+
     def test_frozen_placeholder_and_gpu_preferences(self):
         self.path.write_text(self.source + '\ndocker_image = "scratch"\ngpu_types = ["t4", "l4"]\n', encoding="utf8")
         dep = self.root / "environment/inputs/library.py"
