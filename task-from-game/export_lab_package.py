@@ -10,7 +10,6 @@ import tempfile
 import tomllib
 import unicodedata
 import zipfile
-import warnings
 
 from runner_preflight import OPTIONS, buyer_environment, check_environment_file, check_projects
 from template.tests.grader import score_inputs
@@ -86,12 +85,6 @@ def manifest(source, research=None, bundle=None, ue_version=None, *, preserve_gr
         if name:
             lines.append(f"\n[{name}]")
         lines.extend(f"{k} = {json.dumps(v, ensure_ascii=False)}" for k, v in fields.items())
-    if "mcp_servers" in source["environment"]:
-        warnings.warn("Frozen stdio MCP declarations preserved for static validation. Lab cannot execute this ZIP.",
-                      stacklevel=2)
-        for server in source["environment"]["mcp_servers"]:
-            lines.append("\n[[environment.mcp_servers]]")
-            lines.extend(f"{key} = {json.dumps(value)}" for key, value in server.items())
     return "\n".join(lines) + "\n"
 
 
