@@ -20,6 +20,11 @@ For Harbor, target the [verified game runners and resource limits](task-from-gam
 
 **This is an early version.** If something breaks, tell us what you were doing and what it said.
 
+**Review several versions of the same game.** Once the checker works, ask the agent to
+[open the local video review](task-from-game/review/guide.md). It can reuse saved runs,
+record gameplay, collect timestamped feedback and compare the original and revised checks.
+The review desk works without AI reviewer keys.
+
 ## For the agent
 
 Someone has asked you to set up this kit and use it. Do this yourself; don't hand them these steps.

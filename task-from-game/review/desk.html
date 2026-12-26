@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game review · Private desk</title>
+<style>
+*{box-sizing:border-box}body{background:#f5f6fa;color:#182037;font:15px/1.5 system-ui;margin:0 auto;padding:24px;max-width:1500px}
+header,nav,.line{display:flex;align-items:center;flex-wrap:wrap;gap:10px}header{justify-content:space-between}nav{margin:16px 0 24px;border-bottom:1px solid #dde2ee;padding-bottom:14px}
+h1,h2,p{margin:0}h1{font-size:25px;letter-spacing:-.7px}h2{font-size:17px}small,.hint{color:#596780}
+button,select,textarea{font:inherit;border-radius:8px;border:1px solid #d7ddeb;background:white;color:inherit;padding:8px 12px;max-width:100%}
+button,select{cursor:pointer}button:hover{border-color:#6859c6}button[aria-pressed=true],.primary{background:#5a46cf;color:white;border-color:#5a46cf}button:disabled{opacity:.48;cursor:default}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}article,form,.box{background:white;border:1px solid #dfe3ed;border-radius:14px;padding:16px;margin:12px 0}
+video{display:block;width:100%;aspect-ratio:16/9;background:#101322;border-radius:8px;margin:14px 0}
+article.zoom{grid-column:1/-1}article.zoom video{aspect-ratio:auto}textarea{width:100%;margin:12px 0;min-height:90px}
+p{white-space:pre-wrap;overflow-wrap:anywhere}output{font-variant-numeric:tabular-nums}#status{font-size:14px;color:#5235aa}#warning{color:#9f4815;margin-top:10px}
+@media(max-width:780px){body{padding:14px}.pair{grid-template-columns:1fr}article{margin:0}.pair{margin:14px 0}}
+</style></head>
+<body>
+<header><h1>Game review</h1><span id="mode"></span></header>
+<nav><button data-tab="runs">Runs</button><button data-tab="compare">Compare</button><button data-tab="reviews">My reviews</button><button data-tab="scores" id="scoreTab" disabled>Scores · locked</button></nav>
+<main>
+<section id="runs" hidden><h2>Review queue</h2><p class="hint">Counts reflect the supplied playlist. A note records review activity, never acceptance.</p><div id="queue"></div></section>
+<section id="compare">
+<div class="line"><label>Scene <select id="scene"></select></label><button id="next">Next unreviewed</button><button id="play">Play pair</button><button id="pause">Pause</button><button id="sync">Seek right to left time</button><button id="swap">Swap sides</button></div>
+<p id="warning"></p>
+<div class="pair" id="players"></div>
+<form id="editor">
+<div class="line"><h2 id="heading">New observation</h2><select id="side" aria-label="Player"><option value="0">Left</option><option value="1">Right</option></select>
+<select id="choice" aria-label="Disposition"><option value="noted">Observation</option><option value="works">Works</option><option value="concern">Concern</option><option value="missing">Missing evidence</option><option value="abstain">Abstain</option></select><output id="time"></output></div>
+<textarea id="note" maxlength="8000" aria-label="Review note" placeholder="Name the subject, what happened, what you expected and what worked. Save multiple observations separately."></textarea>
+<div class="line"><button id="save" class="primary">Save at playhead</button><button type="button" id="cancel">Clear draft</button><span role="status" id="status"></span></div>
+</form>
+</section>
+<section id="reviews" hidden><h2>Saved observations</h2><div id="entries"></div></section>
+<section id="scores" hidden><h2>Sealed build grades</h2><p class="hint">Only supplied grade records appear here. Compare each item with the recorded gameplay.</p><div id="grades"></div></section>
+</main><script src="desk.js"></script></body></html>
