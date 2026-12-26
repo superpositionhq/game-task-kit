@@ -42,6 +42,7 @@ SHARED = HERE / "shared"
 for piece in ("win_engine", "win_game_exit", "win_tesseract"):
     sys.path.insert(0, str(SHARED / piece))
 sys.path.insert(0, str(HERE))
+import desktop_guard
 from desktop_guard import INTERRUPTED, NO_PRECACHE, NO_UDP, Interrupted
 import job_slots
 import live_read
@@ -909,6 +910,23 @@ def finish(reward, rows, reason="", quick=False):
     say(f"{'estimate' if quick else 'score'} {reward} {reason}")
 
 
+def _preflight_desktop_if_needed(plays, artifacts_dir):
+    """Fail fast on Windows if scheduled desktop plays would record a solid-black screen."""
+    if not any(p.get("timeline") for p in plays):
+        return None
+    try:
+        result = desktop_guard.preflight_desktop_capture(artifacts_dir=artifacts_dir)
+    except Exception as exc:
+        msg = str(exc)
+        if not msg.startswith("Desktop capture preflight failed:"):
+            msg = f"Desktop capture preflight failed: {msg}"
+        raise CheckerError(msg) from None
+    if result.get("mode") not in ("skipped", "non-windows"):
+        say(f"desktop capture preflight ok ({result['width']}x{result['height']}, "
+            f"max={result['max_channel']}, non_black={result['non_black_ratio']:.4f})")
+    return result
+
+
 def grade(items, checks, quick):
     started = time.monotonic()
     CLOCK["started"] = started
@@ -929,6 +947,8 @@ def grade(items, checks, quick):
             winbox.preflight_isolation(grader_root=HERE, logs_root=REWARD.parent, cand_dir=PROJECT)
         except Exception as exc:
             raise CheckerError(f"isolation preflight failed: {exc}") from None
+    planned = [p for p in checks.PLAYS if p.get("quick")] if quick else checks.PLAYS
+    _preflight_desktop_if_needed(planned, ARTIFACTS)
     exe, why = package()
     CLOCK["done_stages"].add("package")
     if exe is None:
@@ -996,6 +1016,8 @@ def update(items, checks, folder, quick):
     if old:
         if json.loads((folder / "project.json").read_text(encoding="utf-8")) != digest(PROJECT):
             raise CheckerError(f"{PROJECT} is not the project this result was made from")
+        pending_plays = [p for p in chosen(checks, quick) if p["name"] in old]
+        _preflight_desktop_if_needed(pending_plays, folder)
         for name in old:
             if (folder / "plays" / name).exists():
                 (folder / "plays" / name).rename(folder / f"old-{name}-{time.strftime('%Y%m%d-%H%M%S')}")
@@ -1004,7 +1026,7 @@ def update(items, checks, folder, quick):
             raise CheckerError("this project built before and does not now: " + why)
         if winbox.is_enabled():
             winbox.prepare_packaged_root(exe)
-        play_all(exe, checks, [p for p in chosen(checks, quick) if p["name"] in old], folder / "plays")
+        play_all(exe, checks, pending_plays, folder / "plays")
     say(f"{len(old)} plays made, the others kept")
     write_rescore(items, checks, folder, quick)
 

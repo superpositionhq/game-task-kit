@@ -82,6 +82,10 @@ an agreed slot. A request for time is not permission. Never infer permission fro
 Use the package's guarded `grade.py` and `window_play.py`. The underlying input library alone lacks
 the guard. Follow these steps for local recording batches, including custom runners and resumed sessions.
 
+On Windows, `grade.py` runs a fail-fast non-black desktop frame preflight (`desktop_guard.preflight_desktop_capture`)
+before building or playing whenever windowed plays are scheduled. A missing display adapter or non-interactive desktop
+session fails in seconds with exit code 2 and `desktop-preflight.json` diagnostics instead of hours of black recordings.
+
 1. **Stage each build once.** Keep separate fixed launch folders for the reference, submission
    and any other build that needs desktop input. Record the resolved launcher and actual game
    executable paths, verified package manifest and build identity in the private run notes.
