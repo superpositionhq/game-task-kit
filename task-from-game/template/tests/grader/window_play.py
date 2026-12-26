@@ -23,7 +23,7 @@ os.environ.setdefault("REAL_INPUT_GPU", "")  # optional GPU filter; DXGI DX12 ch
 
 import play  # noqa: E402
 from grade import CANDIDATE_CRASH_EXIT, rows_of  # noqa: E402
-from desktop_guard import Desktop, Interrupted, NO_PRECACHE, NO_UDP  # noqa: E402
+from desktop_guard import Desktop, Interrupted, NO_PRECACHE, NO_UDP, preflight_desktop_capture  # noqa: E402
 import focus_probe  # noqa: E402
 import job_slots  # noqa: E402
 import winbox  # noqa: E402
@@ -198,6 +198,7 @@ def protected_display(args, events):
     guard = Desktop(play.xdo)
     if not guard.unlocked():
         raise Interrupted("desktop locked or unavailable")
+    preflight_desktop_capture()
     guard.install(play)
     wrap_game_for_winbox(args)
     try:

@@ -98,7 +98,7 @@ class Kit(unittest.TestCase):
         isolated = patch.object(g.job_slots, "slot", partial(g.job_slots.slot, namespace=self.dir.name))
         isolated.start()
         self.addCleanup(isolated.stop)
-        no_winbox = patch.dict(os.environ, {"WINBOX_DISABLE": "1"})
+        no_winbox = patch.dict(os.environ, {"WINBOX_DISABLE": "1", "GRADER_SKIP_DESKTOP_PREFLIGHT": "1"})
         no_winbox.start()
         self.addCleanup(no_winbox.stop)
         g.PROJECT, g.REWARD = self.dir / "project", self.dir / "logs/verifier/reward.json"
@@ -844,9 +844,103 @@ class LauncherAndDeadlineContract(unittest.TestCase):
             ("play: game exited during window startup (3)", "crashed"),
             ("play: game or capture ended early (game=0, video=None)", "closed"),
             ("play: Hardware DX12 device unavailable", None),
+            ("play: Desktop capture preflight failed: captured frame is solid black", None),
         ]
         for why, want in cases:
             self.assertEqual(self.g.window_ending(why), want, why)
+
+    def test_desktop_capture_preflight_blocks_build_and_play_when_black(self):
+        from unittest.mock import patch
+
+        rubric = json.loads((GRADER.parent / "rubric.json").read_text(encoding="utf-8"))
+        rubric = json.loads(json.dumps(rubric).replace("FILL (example): ", ""))
+        self.g.PROJECT.mkdir(parents=True)
+        (self.g.PROJECT / "UEGame.uproject").write_text("{}", encoding="utf-8")
+
+        windowed_checks = SimpleNamespace(
+            CHECKS={item["id"]: (lambda plays: (1, "ok")) for item in rubric},
+            PLAYS=[
+                {"name": "h1", "args": []},
+                {"name": "menu", "quick": True, "args": [], "timeline": [[1, "shot", "a"]]},
+            ],
+            ENDED={"phase": "ended"},
+            WINDOW_TITLE="Game",
+        )
+
+        # 1) Black desktop frame fails BEFORE package() and play_all() run.
+        black = bytes(16 * 16 * 4)
+        with patch.object(self.g, "load_rubric", return_value=rubric), \
+             patch.dict(sys.modules, {"checks": windowed_checks}), \
+             patch.object(self.g.desktop_guard, "_is_windows", return_value=True), \
+             patch.object(self.g.desktop_guard, "capture_desktop_frame_gdi", return_value=(black, 16, 16)), \
+             patch.object(self.g, "package", side_effect=AssertionError("package must not run when desktop is black")) as pkg, \
+             patch.object(self.g, "play_all", side_effect=AssertionError("play_all must not run when desktop is black")) as play_all, \
+             patch.dict(os.environ, {"GRADER_SKIP_DESKTOP_PREFLIGHT": ""}, clear=False), \
+             patch.object(sys, "argv", ["grade.py", "--no-winbox"]):
+            rc = self.g.main()
+        self.assertEqual(rc, 2)
+        pkg.assert_not_called()
+        play_all.assert_not_called()
+        self.assertFalse(self.g.REWARD.exists())
+        self.assertFalse((self.g.REWARD.parent / "reward.txt").exists())
+        st = json.loads((self.g.REWARD.parent / "status.json").read_text(encoding="utf-8"))
+        self.assertEqual(st["status"], "error")
+        self.assertEqual(st["unfinished_stages"], ["package", "plays", "score"])
+        self.assertIn("Desktop capture preflight failed", st["reason"])
+        self.assertIn("solid black", st["reason"])
+        diag = json.loads((self.g.ARTIFACTS / "desktop-preflight.json").read_text(encoding="utf-8"))
+        self.assertFalse(diag["ok"])
+        self.assertEqual(diag["max_channel"], 0)
+
+        # 2) Non-black desktop frame passes preflight and proceeds to package().
+        shutil.rmtree(self.g.ARTIFACTS, ignore_errors=True)
+        good = bytes([40, 90, 140, 255]) * (16 * 16)
+        with patch.object(self.g, "load_rubric", return_value=rubric), \
+             patch.dict(sys.modules, {"checks": windowed_checks}), \
+             patch.object(self.g.desktop_guard, "_is_windows", return_value=True), \
+             patch.object(self.g.desktop_guard, "capture_desktop_frame_gdi", return_value=(good, 16, 16)), \
+             patch.object(self.g, "package", return_value=(None, "compile error")) as pkg_ok, \
+             patch.dict(os.environ, {"GRADER_SKIP_DESKTOP_PREFLIGHT": ""}, clear=False), \
+             patch.object(sys, "argv", ["grade.py", "--no-winbox"]):
+            rc = self.g.main()
+        self.assertEqual(rc, 0)
+        pkg_ok.assert_called_once()
+        diag_ok = json.loads((self.g.ARTIFACTS / "desktop-preflight.json").read_text(encoding="utf-8"))
+        self.assertTrue(diag_ok["ok"])
+        self.assertEqual(diag_ok["max_channel"], 140)
+
+        # 3) Headless-only plays skip desktop capture preflight completely.
+        shutil.rmtree(self.g.ARTIFACTS, ignore_errors=True)
+        headless_checks = SimpleNamespace(
+            CHECKS={item["id"]: (lambda plays: (1, "ok")) for item in rubric},
+            PLAYS=[{"name": "h1", "args": []}],
+            ENDED={"phase": "ended"},
+            WINDOW_TITLE="Game",
+        )
+        with patch.object(self.g, "load_rubric", return_value=rubric), \
+             patch.dict(sys.modules, {"checks": headless_checks}), \
+             patch.object(self.g.desktop_guard, "preflight_desktop_capture", side_effect=AssertionError("should skip for headless-only")), \
+             patch.object(self.g, "package", return_value=(None, "compile error")), \
+             patch.object(sys, "argv", ["grade.py", "--no-winbox"]):
+            rc = self.g.main()
+        self.assertEqual(rc, 0)
+        self.assertEqual(json.loads(self.g.REWARD.read_text(encoding="utf-8")), {"reward": 0.0})
+
+        # 3) --update with a pending windowed play also fails fast before package() when desktop is black.
+        saved = self.tmp / "saved_result"
+        saved.mkdir()
+        (saved / "project.json").write_text(json.dumps(self.g.digest(self.g.PROJECT)), encoding="utf-8")
+        with patch.object(self.g, "load_rubric", return_value=rubric), \
+             patch.dict(sys.modules, {"checks": windowed_checks}), \
+             patch.object(self.g.desktop_guard, "_is_windows", return_value=True), \
+             patch.object(self.g.desktop_guard, "capture_desktop_frame_gdi", return_value=(black, 16, 16)), \
+             patch.object(self.g, "package", side_effect=AssertionError("package must not run on black desktop during --update")) as pkg_upd, \
+             patch.dict(os.environ, {"GRADER_SKIP_DESKTOP_PREFLIGHT": ""}, clear=False), \
+             patch.object(sys, "argv", ["grade.py", "--no-winbox", "--update", str(saved)]):
+            rc = self.g.main()
+        self.assertEqual(rc, 2)
+        pkg_upd.assert_not_called()
+        self.assertFalse(json.loads((saved / "desktop-preflight.json").read_text(encoding="utf-8"))["ok"])
 
     def test_window_exit_42_candidate_crash_vs_infra_error(self):
         from unittest.mock import MagicMock, patch
